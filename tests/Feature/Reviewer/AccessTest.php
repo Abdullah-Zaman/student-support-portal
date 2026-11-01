@@ -52,3 +52,10 @@ test('the seeded HOD and Dean belong to the SE department and the Faculty of CS 
         ->and($dean->hasRole('dean'))->toBeTrue()
         ->and($dean->faculty_id)->toBe(Faculty::query()->where('code', 'FOC')->value('id'));
 });
+
+test('HOD and Dean dashboards show a greeting', function (string $role, string $expected) {
+    $user = $role === 'hod' ? createHod() : createDean();
+    $user->update(['name' => $expected === 'Dean' ? 'Dean' : 'Head of Department']);
+
+    $this->actingAs($user)->get(route($role.'.dashboard'))->assertOk()->assertSee(', '.($role === 'hod' ? 'HOD' : 'Dean'), false);
+})->with([['hod', 'HOD'], ['dean', 'Dean']]);

@@ -80,3 +80,10 @@ test('an application with an unread student response appears in needs attention'
         return $needsAttention->contains('id', $application->id);
     });
 });
+
+test('the dashboard shows a greeting', function () {
+    $admin = createAdminOfficer();
+    $admin->update(['name' => 'SE Admin Officer']);
+
+    $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertSee(', Admin Officer', false);
+});

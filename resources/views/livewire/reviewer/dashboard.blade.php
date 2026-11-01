@@ -5,8 +5,10 @@
 @endphp
 
 <div class="flex flex-col gap-6 py-7">
+    <x-staff-greeting :support="$counts['awaiting'] > 0 ? trans_choice('{1} :count application is waiting for your remark.|[2,*] :count applications are waiting for your remark.', $counts['awaiting']) : null" class="-mb-3" />
+
     <x-page-header
-        :title="__('Welcome, :name', ['name' => explode(' ', $user->name)[0]])"
+        :title="__('Forwarded applications')"
         :subtitle="__('Applications forwarded to you for review · :scope', ['scope' => $scope])"
     >
         <x-slot:actions>

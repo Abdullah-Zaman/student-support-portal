@@ -34,3 +34,10 @@ test('the super admin dashboard shows totals across every department', function 
             && $stats['applications'] === 2;
     });
 });
+
+test('the super admin dashboard shows a greeting', function () {
+    $superAdmin = createSuperAdmin();
+    $superAdmin->update(['name' => 'Zeeshan Ahmed']);
+
+    $this->actingAs($superAdmin)->get(route('super-admin.dashboard'))->assertOk()->assertSee(', Zeeshan', false);
+});

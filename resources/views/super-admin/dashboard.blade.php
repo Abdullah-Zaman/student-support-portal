@@ -1,5 +1,7 @@
 <x-layouts::admin :title="__('Super Admin Dashboard')">
     <div class="flex flex-col gap-6 py-7">
+        <x-staff-greeting :support="$stats['applications'] > 0 ? trans_choice('{1} :count application across all departments.|[2,*] :count applications across all departments.', $stats['applications']) : null" class="-mb-3" />
+
         <x-page-header :title="__('System overview')" :subtitle="__('All departments · :date', ['date' => now()->format('l, j F Y')])" />
 
         <section aria-label="{{ __('Summary') }}" class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3.5">
