@@ -12,7 +12,7 @@
     $dashboardRoute = $routePrefix.'dashboard';
     $inboxUnreadCount = ! $isSuperAdmin && auth()->user() ? app(\App\Support\Correspondence\CorrespondenceInbox::class)->unreadCount(auth()->user()) : 0;
     $openSupportCount = $isSuperAdmin ? \App\Models\SupportRequest::query()->where('status', \App\Enums\SupportRequestStatus::Open)->count() : 0;
-    $navItemClass = 'h-11! rounded-lg! px-3! text-white/85! data-current:border-transparent! data-current:bg-white/22! data-current:font-semibold! data-current:text-white! data-current:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.28)] hover:text-white! hover:bg-white/10!';
+    $navItemClass = 'h-9! rounded-lg! px-3! text-white/85! data-current:border-transparent! data-current:bg-white/22! data-current:font-semibold! data-current:text-white! data-current:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.28)] hover:text-white! hover:bg-white/10!';
 @endphp
 
 <!DOCTYPE html>
@@ -21,7 +21,7 @@
         @include('partials.head')
     </head>
     <body class="min-h-screen bg-page">
-        <flux:sidebar collapsible="mobile" sticky class="flex w-64 flex-col gap-7 border-e-0 bg-plum-dark p-4 text-white">
+        <flux:sidebar collapsible="mobile" sticky class="flex w-64 flex-col gap-4 border-e-0 bg-plum-dark p-4 text-white">
             <div class="flex items-center justify-between gap-2 px-2">
                 <a href="{{ route($dashboardRoute) }}" wire:navigate class="flex items-center">
                     <x-superior-logo white class="h-8 w-auto" />
@@ -29,7 +29,7 @@
                 <flux:sidebar.collapse class="text-white/70 hover:text-white lg:hidden" />
             </div>
 
-            <flux:sidebar.nav class="gap-1">
+            <flux:sidebar.nav class="gap-0.5">
                 <span class="px-3 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-white/60 uppercase">{{ __('Workspace') }}</span>
 
                 <flux:sidebar.item icon="layout-grid" :href="route($dashboardRoute)" :current="request()->routeIs($dashboardRoute)" wire:navigate :class="$navItemClass">
@@ -222,7 +222,7 @@
                     wire:navigate
                     :class="$navItemClass"
                 >
-                    {{ __('Notifications') }}
+                    <span class="flex items-center gap-2">{{ __('Notifications') }}<livewire:notifications.sidebar-count /></span>
                 </flux:sidebar.item>
 
                 @if ($isSuperAdmin)
