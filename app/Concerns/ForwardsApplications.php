@@ -77,8 +77,8 @@ trait ForwardsApplications
     }
 
     /**
-     * Active offices with their active contacts that this user may
-     * forward to.
+     * Active offices this user may see, with their active contacts; an
+     * office without contacts is still listed but cannot be chosen.
      *
      * @return Collection<int, Office>
      */
@@ -87,7 +87,6 @@ trait ForwardsApplications
     {
         return Office::query()
             ->selectableBy(Auth::user(), $this->application->department_id)
-            ->whereHas('contacts', fn ($query) => $query->where('is_active', true))
             ->with(['contacts' => fn ($query) => $query->where('is_active', true)->orderBy('name')])
             ->orderBy('name')
             ->get();

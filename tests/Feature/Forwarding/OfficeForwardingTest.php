@@ -140,3 +140,34 @@ test('only the Admin Officer manages offices and contact emails are validated', 
     $otherOffice = Office::factory()->create();
     Livewire::actingAs($s['admin'])->test(Index::class)->call('startEditOffice', $otherOffice->id)->assertNotFound();
 });
+
+test('an office with no contacts is still listed as not selectable, with a manage link for the Admin only', function () {
+    $s = officeSetup();
+    Office::factory()->create(['department_id' => $s['office']->department_id, 'name' => 'Library', 'available_to_hod' => true]);
+
+    Livewire::actingAs($s['admin'])
+        ->test(AdminShow::class, ['application' => $s['application']])
+        ->assertSee('Library')
+        ->assertSee('No contact added')
+        ->assertSee(route('admin.offices.index'), false);
+
+    Livewire::actingAs($s['hod'])
+        ->test(ReviewerShow::class, ['application' => $s['application']])
+        ->assertSee('Library')
+        ->assertSee('No contact added')
+        ->assertDontSee(route('admin.offices.index'), false);
+});
+
+test('the picker lists each office contact and hands the chips their name and office', function () {
+    $s = officeSetup();
+    $value = 'contact:'.$s['contact']->id;
+
+    Livewire::actingAs($s['admin'])
+        ->test(AdminShow::class, ['application' => $s['application']])
+        ->assertSee('1 contact')
+        ->assertSee('ali@superior.edu.pk')
+        ->assertSeeHtml('value="'.$value.'"')
+        ->assertSeeHtml(str_replace('"', '\\u0022', '"'.$value.'":{"name":"Ali Raza","office":"Accounts"}'))
+        ->set('forward_recipients', [$value])
+        ->assertSet('forward_recipients', [$value]);
+});
