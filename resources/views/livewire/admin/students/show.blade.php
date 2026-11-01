@@ -36,7 +36,7 @@
 
             <x-panel :title="__('Applications')">
                 @if ($this->applications->isEmpty())
-                    <div class="px-[22px] py-6 text-center text-sm text-subtle">{{ __('No applications yet.') }}</div>
+                    <x-empty-note>{{ __('No applications yet.') }}</x-empty-note>
                 @else
                     <ul class="m-0 flex flex-col">
                         @foreach ($this->applications as $application)

@@ -121,9 +121,9 @@
 
             <x-panel :title="__('Messages')">
                 @if ($this->isFinal)
-                    <div class="px-[22px] py-6 text-center text-sm text-subtle">
+                    <x-empty-note>
                         {{ __('This application is :status. No further messages can be sent.', ['status' => \Illuminate\Support\Str::headline($application->status->value)]) }}
-                    </div>
+                    </x-empty-note>
                 @else
                     <div
                         x-data="{
@@ -231,7 +231,7 @@
                             @endif
                         </div>
                     @empty
-                        <div class="px-[22px] py-6 text-center text-sm text-subtle">{{ __('No internal notes yet.') }}</div>
+                        <x-empty-note>{{ __('No internal notes yet.') }}</x-empty-note>
                     @endforelse
                 </div>
 
@@ -383,7 +383,7 @@
 
             <x-panel :title="__('Timeline')">
                 @if ($this->timeline->isEmpty())
-                    <div class="px-[22px] py-6 text-center text-sm text-subtle">{{ __('No activity yet.') }}</div>
+                    <x-empty-note>{{ __('No activity yet.') }}</x-empty-note>
                 @else
                     <div class="flex flex-col">
                         @foreach ($this->timeline as $item)

@@ -3,10 +3,10 @@
         <x-page-header :title="__('System overview')" :subtitle="__('All departments · :date', ['date' => now()->format('l, j F Y')])" />
 
         <section aria-label="{{ __('Summary') }}" class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3.5">
-            <x-stat-tile :href="route('super-admin.students.index')" :label="__('Departments')" :value="$stats['departments']" />
-            <x-stat-tile :href="route('super-admin.admins.index')" :label="__('Admin Officers')" :value="$stats['admin_officers']" :note="__('Across all departments')" />
-            <x-stat-tile :href="route('super-admin.students.index')" :label="__('Students')" :value="$stats['students']" :note="__('Registered accounts')" />
-            <x-stat-tile :href="route('super-admin.applications.index')" :label="__('All applications')" :value="$stats['applications']" :note="__('All time')" />
+            <x-stat-tile :href="route('super-admin.students.index')" :label="__('Departments')" icon="building-office" :value="$stats['departments']" />
+            <x-stat-tile :href="route('super-admin.admins.index')" :label="__('Admin Officers')" icon="user-group" :value="$stats['admin_officers']" :note="__('Across all departments')" />
+            <x-stat-tile :href="route('super-admin.students.index')" :label="__('Students')" icon="users" :value="$stats['students']" :note="__('Registered accounts')" />
+            <x-stat-tile :href="route('super-admin.applications.index')" :label="__('All applications')" icon="clipboard-document-list" :value="$stats['applications']" :note="__('All time')" />
         </section>
 
         <div class="flex flex-wrap items-start gap-6">
@@ -20,7 +20,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="px-[22px] py-6 text-center text-sm text-subtle">{{ __('No recent activity.') }}</div>
+                    <x-empty-note>{{ __('No recent activity.') }}</x-empty-note>
                 @endforelse
             </x-panel>
 

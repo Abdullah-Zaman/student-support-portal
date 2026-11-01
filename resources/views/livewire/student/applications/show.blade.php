@@ -109,9 +109,9 @@
                         <flux:button variant="primary" class="self-end" wire:click="respond">{{ __('Send response') }}</flux:button>
                     </div>
                 @else
-                    <div class="px-[22px] py-6 text-center text-sm text-subtle">
+                    <x-empty-note>
                         {{ __('There is no open request from the Admin Office right now.') }}
-                    </div>
+                    </x-empty-note>
                 @endif
 
                 @foreach ($this->timeline->filter(fn ($item) => $item instanceof \App\Models\ApplicationMessage) as $conversationMessage)
@@ -123,7 +123,7 @@
         <aside class="flex min-w-0 flex-1 basis-80 flex-col gap-6">
             <x-panel :title="__('Timeline')">
                 @if ($this->timeline->isEmpty())
-                    <div class="px-[22px] py-6 text-center text-sm text-subtle">{{ __('No activity yet.') }}</div>
+                    <x-empty-note>{{ __('No activity yet.') }}</x-empty-note>
                 @else
                     <div class="flex flex-col">
                         @foreach ($this->timeline as $item)

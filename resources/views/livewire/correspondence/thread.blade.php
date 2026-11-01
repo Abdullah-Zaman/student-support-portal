@@ -22,7 +22,7 @@
         @endforeach
 
         @if ($this->conversations->isEmpty())
-            <div class="px-[22px] py-6 text-center text-sm text-subtle">{{ __('No conversations yet. Forward the application to start one.') }}</div>
+            <x-empty-note>{{ __('No conversations yet. Forward the application to start one.') }}</x-empty-note>
         @else
             <div class="flex min-h-[26rem] flex-col lg:flex-row">
                 {{-- Conversation list --}}

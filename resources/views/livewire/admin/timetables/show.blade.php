@@ -74,7 +74,7 @@
                     </thead>
                     <tbody>
                         @foreach ($unparsedCells as $cell)
-                            <tr class="border-t border-border-soft">
+                            <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
                                 <td class="px-[22px] py-3.5 whitespace-nowrap text-ink-soft">{{ $cell['sheet'] }}</td>
                                 <td class="px-3 py-3.5 font-semibold text-ink tabular-nums">{{ $cell['cell'] }}</td>
                                 <td class="px-3 py-3.5 text-ink-soft">{{ $cell['text'] }}</td>
@@ -107,7 +107,7 @@
         </x-slot:actions>
 
         @if ($this->classes->isEmpty())
-            <div class="px-[22px] py-10 text-center text-sm text-subtle">{{ __('No classes match these filters.') }}</div>
+            <x-empty-note>{{ __('No classes match these filters.') }}</x-empty-note>
         @else
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[960px] border-collapse text-sm">
@@ -123,7 +123,7 @@
                     </thead>
                     <tbody>
                         @foreach ($this->classes as $class)
-                            <tr class="border-t border-border-soft" wire:key="class-{{ $class->id }}">
+                            <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]" wire:key="class-{{ $class->id }}">
                                 <td class="px-[22px] py-3 whitespace-nowrap">
                                     <span class="flex flex-col gap-0.5">
                                         <span class="font-semibold text-ink">{{ __($class->dayName()) }}</span>

@@ -73,7 +73,7 @@
                                 };
                                 $unparsedCount = count($version->unparsed_cells ?? []);
                             @endphp
-                            <tr class="border-t border-border-soft" wire:key="version-{{ $version->id }}">
+                            <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]" wire:key="version-{{ $version->id }}">
                                 <td class="px-[22px] py-3.5">
                                     <a href="{{ route($this->routePrefix().'timetable.show', ['version' => $version->id]) }}" wire:navigate class="flex flex-col gap-0.5 no-underline">
                                         <span class="font-semibold text-ink">{{ __('Version :number', ['number' => $version->version_no]) }}</span>

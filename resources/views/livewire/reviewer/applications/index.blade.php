@@ -40,7 +40,7 @@
                                 $latestForward = $application->forwards->first();
                                 $myRemark = $application->remarks->first();
                             @endphp
-                            <tr class="border-t border-border-soft" wire:key="application-{{ $application->id }}">
+                            <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]" wire:key="application-{{ $application->id }}">
                                 <td class="px-[22px] py-3.5">
                                     <a href="{{ route($this->routePrefix().'applications.show', $application) }}" wire:navigate class="flex flex-col gap-0.5 no-underline">
                                         <span class="font-semibold text-ink">{{ $application->subject }}</span>

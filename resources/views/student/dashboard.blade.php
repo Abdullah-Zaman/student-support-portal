@@ -60,10 +60,10 @@
         <x-timetable-today-card :schedule="$schedule" />
 
         <section aria-label="{{ __('Summary') }}" class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-            <x-stat-tile :label="__('Total applications')" :value="$stats['total']" />
-            <x-stat-tile :label="__('Waiting on you')" :value="$stats['waiting_on_you']" :note="__('Information requested')" />
-            <x-stat-tile :label="__('Being processed')" :value="$stats['processing']" :note="__('Under review or in progress')" />
-            <x-stat-tile :label="__('Resolved')" :value="$stats['resolved']" />
+            <x-stat-tile :label="__('Total applications')" icon="clipboard-document-list" :value="$stats['total']" />
+            <x-stat-tile :label="__('Waiting on you')" icon="exclamation-circle" :value="$stats['waiting_on_you']" :note="__('Information requested')" />
+            <x-stat-tile :label="__('Being processed')" icon="arrow-path" :value="$stats['processing']" :note="__('Under review or in progress')" />
+            <x-stat-tile :label="__('Resolved')" icon="check-circle" :value="$stats['resolved']" />
         </section>
 
         <div class="flex flex-wrap items-start gap-6">
@@ -73,9 +73,9 @@
                 </x-slot:actions>
 
                 @if ($applications->isEmpty())
-                    <div class="px-[22px] py-10 text-center text-sm text-subtle">
+                    <x-empty-note>
                         {{ __("You haven't submitted any applications yet.") }}
-                    </div>
+                    </x-empty-note>
                 @else
                     <div class="overflow-x-auto">
                         <table class="w-full min-w-[640px] border-collapse text-sm">
@@ -89,7 +89,7 @@
                             </thead>
                             <tbody>
                                 @foreach ($applications as $application)
-                                    <tr class="border-t border-border-soft">
+                                    <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
                                         <td class="px-[22px] py-3.5">
                                             <a href="{{ route('student.applications.show', $application) }}" wire:navigate class="flex flex-col gap-0.5 no-underline">
                                                 <span class="font-semibold text-ink">{{ $application->subject }}</span>
@@ -130,15 +130,15 @@
                             <span class="text-[13px] text-subtle">{{ ($announcement->publish_at ?? $announcement->created_at)->format('j M Y') }}</span>
                         </a>
                     @empty
-                        <div class="px-[22px] py-6 text-center text-sm text-subtle">
+                        <x-empty-note>
                             {{ __('No announcements yet.') }}
-                        </div>
+                        </x-empty-note>
                     @endforelse
                 </x-panel>
 
                 <x-panel :title="__('Latest updates')">
                     @if ($latestEvents->isEmpty())
-                        <div class="px-[22px] py-6 text-center text-sm text-subtle">{{ __('No activity yet.') }}</div>
+                        <x-empty-note>{{ __('No activity yet.') }}</x-empty-note>
                     @else
                         @foreach ($latestEvents as $event)
                             <div class="flex gap-3 border-t border-border-soft px-[22px] py-3.5 first:border-t-0">

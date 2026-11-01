@@ -74,7 +74,7 @@
                     </thead>
                     <tbody>
                         @foreach ($this->students as $student)
-                            <tr class="border-t border-border-soft">
+                            <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
                                 <td class="px-[22px] py-3.5">
                                     <a href="{{ route($routePrefix.'students.show', $student) }}" wire:navigate class="flex flex-col gap-0.5 no-underline">
                                         <span class="flex flex-wrap items-center gap-2 font-semibold text-ink">{{ $student->user->name }} @if ($student->user->is_test)<x-test-badge />@endif</span>

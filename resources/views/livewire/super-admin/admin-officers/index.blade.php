@@ -21,7 +21,7 @@
                     </thead>
                     <tbody>
                         @foreach ($this->admins as $admin)
-                            <tr class="border-t border-border-soft">
+                            <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
                                 <td class="px-[22px] py-3.5">
                                     <span class="flex flex-wrap items-center gap-2 font-semibold text-ink">{{ $admin->name }} @if ($admin->is_test)<x-test-badge />@endif</span>
                                     <span class="block text-[13px] text-subtle">{{ $admin->email }}</span>

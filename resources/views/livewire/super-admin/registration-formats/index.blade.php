@@ -19,7 +19,7 @@
 
     <x-panel :title="__('Formats')">
         @if ($this->formats->isEmpty())
-            <div class="px-[22px] py-6 text-center text-sm text-subtle">{{ __('No additional formats yet. Only the current program-based format is accepted.') }}</div>
+            <x-empty-note>{{ __('No additional formats yet. Only the current program-based format is accepted.') }}</x-empty-note>
         @else
             <ul class="m-0 flex list-none flex-col p-0">
                 @foreach ($this->formats as $format)

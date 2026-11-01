@@ -17,10 +17,10 @@
     </x-page-header>
 
     <section aria-label="{{ __('Summary') }}" class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-        <x-stat-tile :label="__('Forwarded to me')" :value="$counts['forwarded']" />
-        <x-stat-tile :label="__('Awaiting my remark')" :value="$counts['awaiting']" :urgent="$counts['awaiting'] > 0" />
-        <x-stat-tile :label="__('Remarked')" :value="$counts['remarked']" />
-        <x-stat-tile :label="__('Forwarded onward')" :value="$counts['onward']" />
+        <x-stat-tile :label="__('Forwarded to me')" icon="inbox-arrow-down" :value="$counts['forwarded']" />
+        <x-stat-tile :label="__('Awaiting my remark')" icon="clock" :value="$counts['awaiting']" :urgent="$counts['awaiting'] > 0" />
+        <x-stat-tile :label="__('Remarked')" icon="chat-bubble-left-ellipsis" :value="$counts['remarked']" />
+        <x-stat-tile :label="__('Forwarded onward')" icon="arrow-right-circle" :value="$counts['onward']" />
     </section>
 
     <x-panel :title="__('Recently forwarded')">
@@ -41,7 +41,7 @@
                 <x-status-badge :status="$application->status" />
             </a>
         @empty
-            <div class="px-[22px] py-10 text-center text-sm text-subtle">{{ __('Nothing has been forwarded to you yet.') }}</div>
+            <x-empty-note>{{ __('Nothing has been forwarded to you yet.') }}</x-empty-note>
         @endforelse
     </x-panel>
 </div>

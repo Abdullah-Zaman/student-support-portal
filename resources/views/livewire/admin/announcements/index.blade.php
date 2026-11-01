@@ -33,7 +33,7 @@
                                     'Inactive' => 'red',
                                 };
                             @endphp
-                            <tr class="border-t border-border-soft">
+                            <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
                                 <td class="px-[22px] py-3.5">
                                     <span class="font-semibold text-ink">{{ $announcement->title }}</span>
                                     @if ($announcement->requires_acknowledgement)
@@ -147,7 +147,7 @@
                         </thead>
                         <tbody>
                             @foreach ($this->acknowledgements as $acknowledgement)
-                                <tr class="border-t border-border-soft">
+                                <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
                                     <td class="py-2 pe-3 text-ink">{{ $acknowledgement->user->name }}</td>
                                     <td class="px-3 py-2 whitespace-nowrap text-ink-soft">{{ $acknowledgement->user->student?->registration_no }}</td>
                                     <td class="px-3 py-2 whitespace-nowrap text-ink-soft">{{ $acknowledgement->acknowledged_at->format('j M Y, g:i A') }}</td>

@@ -118,7 +118,7 @@
                     </thead>
                     <tbody>
                         @foreach ($this->applications as $application)
-                            <tr class="border-t border-border-soft">
+                            <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
                                 <td class="px-[22px] py-3.5">
                                     <a href="{{ route($routePrefix.'applications.show', $application) }}" wire:navigate class="flex flex-col gap-0.5 no-underline">
                                         <span class="flex items-center gap-2">
