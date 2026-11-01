@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Student;
 
 use App\Enums\ApplicationStatus;
+use App\Enums\MessageType;
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use App\Models\Application;
 use App\Models\ApplicationEvent;
+use App\Models\ApplicationMessage;
 use App\Support\Timetable\StudentSchedule;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -25,12 +27,14 @@ class DashboardController extends Controller
             ->take(4)
             ->get();
 
-        $actionNeeded = Application::query()
-            ->where('student_id', $student->id)
-            ->where('status', ApplicationStatus::InfoRequired)
-            ->with('category')
+        $openRequests = ApplicationMessage::query()
+            ->whereIn('type', [MessageType::InfoRequest->value, MessageType::DocumentRequest->value])
+            ->whereNull('responded_at')
+            ->whereNull('cancelled_at')
+            ->whereHas('application', fn ($query) => $query->where('student_id', $student->id))
+            ->with('application')
             ->latest()
-            ->first();
+            ->get();
 
         $latestEvents = ApplicationEvent::query()
             ->whereHas('application', fn ($query) => $query->where('student_id', $student->id))
@@ -57,7 +61,8 @@ class DashboardController extends Controller
         return view('student.dashboard', [
             'schedule' => StudentSchedule::for($student, Auth::user()->department_id),
             'applications' => $applications,
-            'actionNeeded' => $actionNeeded,
+            'openRequest' => $openRequests->first(),
+            'openRequestCount' => $openRequests->count(),
             'latestEvents' => $latestEvents,
             'stats' => $stats,
             'announcements' => $announcements,

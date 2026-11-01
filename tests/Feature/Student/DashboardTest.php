@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\MessageType;
 use App\Models\Announcement;
+use App\Models\ApplicationMessage;
 
 beforeEach(function () {
     createRoles();
@@ -45,4 +47,57 @@ test('the dashboard shows the latest 3 visible announcements for the department,
     $response->assertOk()
         ->assertSeeInOrder(['Newest visible', 'Oldest visible'])
         ->assertDontSee('Hidden draft');
+});
+
+test('the dashboard highlights an open request with a link to respond', function () {
+    $student = createStudentUser();
+    $application = createApplicationForStudent($student);
+    ApplicationMessage::create([
+        'application_id' => $application->id,
+        'sender_id' => createAdminOfficer($student->department)->id,
+        'type' => MessageType::DocumentRequest,
+        'body' => 'Please upload your fee challan.',
+    ]);
+
+    $this->actingAs($student)->get(route('student.dashboard'))
+        ->assertOk()
+        ->assertSee('Needs your response')
+        ->assertSee($application->application_no)
+        ->assertSee('Please upload your fee challan.')
+        ->assertSee('Respond now')
+        ->assertSee(route('student.applications.show', $application), false)
+        ->assertSee('1 request waiting for your response');
+});
+
+test('the needs-response box is hidden when nothing is waiting or the request is answered', function () {
+    $student = createStudentUser();
+    $application = createApplicationForStudent($student);
+    ApplicationMessage::create([
+        'application_id' => $application->id,
+        'sender_id' => createAdminOfficer($student->department)->id,
+        'type' => MessageType::InfoRequest,
+        'body' => 'Already answered request.',
+        'responded_at' => now(),
+    ]);
+
+    $this->actingAs($student)->get(route('student.dashboard'))
+        ->assertOk()
+        ->assertDontSee('Respond now')
+        ->assertDontSee('Already answered request.')
+        ->assertSee('Nothing is waiting for your response');
+});
+
+test('the needs-response box never shows another student\'s request', function () {
+    $student = createStudentUser();
+    $other = createStudentUser();
+    ApplicationMessage::create([
+        'application_id' => createApplicationForStudent($other)->id,
+        'sender_id' => createAdminOfficer($student->department)->id,
+        'type' => MessageType::InfoRequest,
+        'body' => 'Private request for someone else.',
+    ]);
+
+    $this->actingAs($student)->get(route('student.dashboard'))
+        ->assertOk()
+        ->assertDontSee('Private request for someone else.');
 });

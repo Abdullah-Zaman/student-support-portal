@@ -1,11 +1,17 @@
 @php
     $firstName = explode(' ', auth()->user()->name)[0];
     $greeting = \App\Support\Greeting::for();
+    $student = auth()->user()->student;
+    $supportingLine = collect([
+        $student?->current_semester !== null ? __('Semester :n', ['n' => $student->current_semester]) : null,
+        filled($student?->section) ? __('Section :section', ['section' => $student->section]) : null,
+        $openRequestCount > 0 ? trans_choice('{1} :count request waiting for your response|[2,*] :count requests waiting for your response', $openRequestCount) : __('Nothing is waiting for your response'),
+    ])->filter()->implode(' · ');
 @endphp
 
 <x-layouts::student :title="__('Student Dashboard')">
     <div class="flex flex-col gap-6 py-8">
-        <x-page-header :title="__(':greeting, :name', ['greeting' => $greeting, 'name' => $firstName])" :subtitle="__('Here is where your applications stand today.')">
+        <x-page-header :title="__(':greeting, :name', ['greeting' => $greeting, 'name' => $firstName])" :subtitle="$supportingLine">
             <x-slot:actions>
                 <flux:button :href="route('student.applications.create')" variant="primary" icon="plus" wire:navigate>
                     {{ __('New application') }}
@@ -42,17 +48,17 @@
             </dl>
         </section>
 
-        @if ($actionNeeded)
-            <section aria-label="{{ __('Action needed') }}" class="flex flex-wrap items-center gap-4 rounded-[14px] border border-[#F1D9A6] bg-[#FFF7E8] px-5.5 py-4.5">
+        @if ($openRequest)
+            <section aria-label="{{ __('Needs your response') }}" class="flex flex-wrap items-center gap-4 rounded-[14px] border border-[#F1D9A6] bg-[#FFF7E8] px-6 py-5" data-test="needs-response">
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-[#FBE7BF] text-[#8A5300]">
                     <flux:icon icon="exclamation-circle" variant="outline" class="size-5" />
                 </span>
-                <div class="flex flex-1 basis-80 flex-col gap-0.5">
-                    <span class="text-[15px] font-bold text-[#5C3A00]">{{ __('The Admin Office needs more information from you') }}</span>
-                    <span class="text-sm text-[#6E4A10]">{{ $actionNeeded->application_no }} &middot; {{ $actionNeeded->category->name }} â€” {{ $actionNeeded->subject }}</span>
+                <div class="flex min-w-0 flex-1 basis-80 flex-col gap-1">
+                    <span class="text-[15px] font-bold text-[#5C3A00]">{{ __('Needs your response') }} &middot; {{ $openRequest->application->application_no }}</span>
+                    <span class="text-sm text-[#5C3A00]">{{ \Illuminate\Support\Str::limit($openRequest->body, 200) }}</span>
                 </div>
-                <flux:button :href="route('student.applications.show', $actionNeeded)" variant="primary" class="bg-[#8A5300]! hover:bg-[#6E4210]!" wire:navigate>
-                    {{ __('View application') }}
+                <flux:button :href="route('student.applications.show', $openRequest->application)" variant="primary" class="bg-[#8A5300]! hover:bg-[#6E4210]!" wire:navigate>
+                    {{ __('Respond now') }}
                 </flux:button>
             </section>
         @endif
