@@ -154,3 +154,40 @@ test('clearFilters resets search and every dropdown', function () {
     expect($component->get('semester'))->toBe('');
     expect($component->get('status'))->toBe('');
 });
+
+test('an admin officer sees totals and status breakdown for their own department only', function () {
+    $department = Department::factory()->create();
+    $otherDepartment = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+
+    createStudentUser($department);
+    createStudentUser($department);
+    createStudentUser($department)->update(['status' => UserStatus::Suspended]);
+    createStudentUser($department)->update(['status' => UserStatus::PendingVerification]);
+    createStudentUser($otherDepartment);
+    createStudentUser($otherDepartment)->update(['status' => UserStatus::Suspended]);
+
+    $component = Livewire::actingAs($admin)->test(Index::class);
+
+    expect($component->instance()->totals())->toBe([
+        'total' => 4,
+        'active' => 2,
+        'pending_verification' => 1,
+        'suspended' => 1,
+    ]);
+
+    $component->set('status', 'suspended');
+
+    expect($component->instance()->totals()['total'])->toBe(4);
+    $component->assertSee('Showing 1 of 4');
+});
+
+test('a super admin sees totals across all departments', function () {
+    createStudentUser(Department::factory()->create());
+    createStudentUser(Department::factory()->create());
+    createStudentUser(Department::factory()->create())->update(['status' => UserStatus::Suspended]);
+
+    $component = Livewire::actingAs(createSuperAdmin())->test(Index::class);
+
+    expect($component->instance()->totals())->toMatchArray(['total' => 3, 'active' => 2, 'suspended' => 1]);
+});

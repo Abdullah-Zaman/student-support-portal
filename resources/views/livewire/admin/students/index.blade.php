@@ -5,6 +5,13 @@
 <div class="flex flex-col gap-6 py-7">
     <x-page-header :title="__('Students')" :subtitle="$this->isSuperAdmin ? __('Every student across all departments.') : __('Every student registered in your department.')" />
 
+    <section aria-label="{{ __('Student totals') }}" class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3.5">
+        <x-stat-tile :label="__('Total students')" icon="users" :value="$this->totals['total']" />
+        <x-stat-tile :label="__('Active')" icon="check-circle" :value="$this->totals['active']" />
+        <x-stat-tile :label="__('Pending verification')" icon="clock" :value="$this->totals['pending_verification']" />
+        <x-stat-tile :label="__('Suspended')" icon="no-symbol" :value="$this->totals['suspended']" />
+    </section>
+
     <div class="flex flex-wrap items-end gap-4 rounded-[14px] border border-border bg-white px-6 py-5">
         <div class="flex min-w-0 flex-1 basis-64 flex-col gap-1">
             <flux:input wire:model.live.debounce.400ms="search" :label="__('Search')" icon="magnifying-glass" :placeholder="__('Name, reg. no. or email')" />
@@ -53,6 +60,10 @@
             <flux:button variant="ghost" wire:click="clearFilters">{{ __('Clear filters') }}</flux:button>
         @endif
     </div>
+
+    @if ($this->hasActiveFilters)
+        <p class="-mt-2 text-sm text-muted">{{ __('Showing :count of :total', ['count' => $this->students->total(), 'total' => $this->totals['total']]) }}</p>
+    @endif
 
     @if ($this->students->isEmpty())
         <x-empty-state icon="users" :title="__('No students found')" :description="__('Try a different search or filter.')" />

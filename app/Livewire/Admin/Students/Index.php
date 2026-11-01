@@ -111,6 +111,28 @@ class Index extends Component
     }
 
     /**
+     * Overall totals for the viewer's scope, unaffected by search and filters.
+     *
+     * @return array{total: int, active: int, pending_verification: int, suspended: int}
+     */
+    #[Computed]
+    public function totals(): array
+    {
+        $counts = Student::query()
+            ->join('users', 'users.id', '=', 'students.user_id')
+            ->selectRaw('users.status as account_status, count(*) as aggregate')
+            ->groupBy('users.status')
+            ->pluck('aggregate', 'account_status');
+
+        return [
+            'total' => (int) $counts->sum(),
+            'active' => (int) ($counts[UserStatus::Active->value] ?? 0),
+            'pending_verification' => (int) ($counts[UserStatus::PendingVerification->value] ?? 0),
+            'suspended' => (int) ($counts[UserStatus::Suspended->value] ?? 0),
+        ];
+    }
+
+    /**
      * @return array<string, string>
      */
     #[Computed]
