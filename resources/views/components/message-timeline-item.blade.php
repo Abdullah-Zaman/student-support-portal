@@ -1,5 +1,6 @@
 @props([
     'message',
+    'rail' => false,
 ])
 
 @php
@@ -18,11 +19,25 @@
         (bool) $message->responded_at => ['label' => __('Answered'), 'color' => '#1F6A3A'],
         default => ['label' => __('Waiting for response'), 'color' => '#7A4A00'],
     };
+
+    $railIcon = match ($message->type) {
+        \App\Enums\MessageType::Message => 'chat-bubble-left-ellipsis',
+        \App\Enums\MessageType::InfoRequest => 'question-mark-circle',
+        \App\Enums\MessageType::DocumentRequest => 'document-text',
+        \App\Enums\MessageType::StudentResponse => 'arrow-uturn-left',
+    };
 @endphp
 
-<div class="flex gap-3 border-t border-border-soft px-[22px] py-3.5 first:border-t-0">
-    <span class="mt-1.5 size-2 shrink-0 rounded-full bg-plum-link"></span>
-    <div class="flex flex-col gap-1">
+<div @class([
+    'flex gap-3',
+    'border-t border-border-soft px-[22px] py-3.5 first:border-t-0' => ! $rail,
+])>
+    @if ($rail)
+        <x-timeline-marker :icon="$railIcon" />
+    @else
+        <span class="mt-1.5 size-2 shrink-0 rounded-full bg-plum-link"></span>
+    @endif
+    <div class="flex min-w-0 flex-col gap-1">
         <span class="text-[13px] font-semibold text-subtle">{{ $message->sender->name }} &middot; {{ $label }}</span>
 
         @if ($message->body !== '')

@@ -125,21 +125,43 @@
                 @if ($this->timeline->isEmpty())
                     <x-empty-note>{{ __('No activity yet.') }}</x-empty-note>
                 @else
-                    <div class="flex flex-col">
+                    <ol class="m-0 flex list-none flex-col px-6 py-5">
                         @foreach ($this->timeline as $item)
-                            @if ($item instanceof \App\Models\ApplicationEvent)
-                                <div class="flex gap-3 border-t border-border-soft px-[22px] py-3.5 first:border-t-0">
-                                    <span class="mt-1.5 size-2 shrink-0 rounded-full bg-plum"></span>
-                                    <div class="flex flex-col gap-0.5">
-                                        <span class="text-sm leading-relaxed text-ink-soft">{{ $item->timelineDescription() }}</span>
-                                        <span class="text-[13px] text-subtle">{{ $item->created_at->format('j M Y, g:i A') }}</span>
+                            <li class="relative pb-6 last:pb-0">
+                                @unless ($loop->last)
+                                    <span class="absolute start-4 top-8 bottom-0 w-px -translate-x-1/2 bg-border" aria-hidden="true"></span>
+                                @endunless
+
+                                @if ($item instanceof \App\Models\ApplicationEvent)
+                                    @php
+                                        $eventIcon = match ($item->event_type) {
+                                            \App\Enums\ApplicationEventType::Submitted => 'paper-airplane',
+                                            \App\Enums\ApplicationEventType::StatusChanged => 'arrow-path',
+                                            \App\Enums\ApplicationEventType::PriorityChanged => 'flag',
+                                            \App\Enums\ApplicationEventType::MessageSent => 'chat-bubble-left-ellipsis',
+                                            \App\Enums\ApplicationEventType::InfoRequested => 'question-mark-circle',
+                                            \App\Enums\ApplicationEventType::DocumentRequested => 'document-text',
+                                            \App\Enums\ApplicationEventType::StudentResponded => 'arrow-uturn-left',
+                                            \App\Enums\ApplicationEventType::AttachmentUploaded => 'paper-clip',
+                                            \App\Enums\ApplicationEventType::Resolved => 'check-circle',
+                                            \App\Enums\ApplicationEventType::Closed => 'lock-closed',
+                                            \App\Enums\ApplicationEventType::Rejected => 'x-circle',
+                                            \App\Enums\ApplicationEventType::Forwarded => 'arrow-right-circle',
+                                        };
+                                    @endphp
+                                    <div class="flex gap-3">
+                                        <x-timeline-marker :icon="$eventIcon" />
+                                        <div class="flex min-w-0 flex-col gap-0.5 pt-1">
+                                            <span class="text-sm leading-relaxed font-medium text-ink-soft">{{ $item->timelineDescription() }}</span>
+                                            <span class="text-[13px] text-subtle">{{ $item->created_at->format('j M Y, g:i A') }}</span>
+                                        </div>
                                     </div>
-                                </div>
-                            @else
-                                <x-message-timeline-item :message="$item" />
-                            @endif
+                                @else
+                                    <x-message-timeline-item :message="$item" rail />
+                                @endif
+                            </li>
                         @endforeach
-                    </div>
+                    </ol>
                 @endif
             </x-panel>
         </aside>
