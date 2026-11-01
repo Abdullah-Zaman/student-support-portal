@@ -35,6 +35,9 @@
                         @endunless
                         <div class="flex flex-col gap-0.5 {{ $notification->read_at ? 'ps-3.5' : '' }}">
                             <span class="text-sm {{ $notification->read_at ? 'text-ink-soft' : 'font-semibold text-ink' }}">{{ $notification->data['message'] ?? '' }}</span>
+                            @if (! empty($notification->data['admin_message']))
+                                <span class="line-clamp-2 text-xs text-ink-soft">{{ $notification->data['admin_message'] }}</span>
+                            @endif
                             <span class="text-xs text-subtle">{{ $notification->created_at->diffForHumans() }}</span>
                         </div>
                     </div>

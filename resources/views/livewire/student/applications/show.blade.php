@@ -113,6 +113,10 @@
                         {{ __('There is no open request from the Admin Office right now.') }}
                     </div>
                 @endif
+
+                @foreach ($this->timeline->filter(fn ($item) => $item instanceof \App\Models\ApplicationMessage) as $conversationMessage)
+                    <x-message-timeline-item :message="$conversationMessage" />
+                @endforeach
             </x-panel>
         </div>
 

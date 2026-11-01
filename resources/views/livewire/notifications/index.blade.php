@@ -20,6 +20,9 @@
                             @endunless
                             <div class="flex flex-col gap-0.5 {{ $notification->read_at ? 'ps-5' : '' }}">
                                 <span class="text-sm {{ $notification->read_at ? 'text-ink-soft' : 'font-semibold text-ink' }}">{{ $notification->data['message'] ?? '' }}</span>
+                                @if (! empty($notification->data['admin_message']))
+                                    <span class="text-sm whitespace-pre-line text-ink-soft">{{ $notification->data['admin_message'] }}</span>
+                                @endif
                                 <span class="text-[13px] text-subtle">{{ $notification->created_at->format('j M Y, g:i A') }}</span>
                             </div>
                         </button>

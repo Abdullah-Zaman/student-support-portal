@@ -330,10 +330,27 @@ class Show extends Component
 
         unset($this->timeline, $this->hasOpenRequest);
 
-        $this->application->student->user->notify(new ApplicationClosed($this->application, $closingMessage ?: null));
+        $this->application->student->user->notify(new ApplicationClosed(
+            $this->application,
+            $closingMessage ?: $this->latestAdminMessageBody(),
+        ));
 
         $this->modal('confirm-close')->close();
         Flux::toast(variant: 'success', text: __('Application closed.'));
+    }
+
+    /**
+     * The newest free-text message the Admin Office already sent on this
+     * application, so closing right after sending still carries it in the
+     * student's notification and email.
+     */
+    private function latestAdminMessageBody(): ?string
+    {
+        return $this->application->messages()
+            ->where('type', MessageType::Message)
+            ->where('sender_id', Auth::id())
+            ->latest('id')
+            ->value('body');
     }
 
     public function sendMessage(): void

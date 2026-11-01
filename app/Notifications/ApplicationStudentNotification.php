@@ -63,6 +63,7 @@ abstract class ApplicationStudentNotification extends Notification implements Sh
             'application_id' => $this->application->id,
             'application_no' => $this->application->application_no,
             'message' => $this->message(),
+            'admin_message' => $this->adminMessage(),
             'url' => route('student.applications.show', $this->application),
         ];
     }
@@ -85,7 +86,8 @@ abstract class ApplicationStudentNotification extends Notification implements Sh
 
     /**
      * The Admin Office's own words (a message or an info/document
-     * request), shown in a highlighted box above the button. Mail only.
+     * request), shown in a highlighted box above the button in the mail
+     * and under the one-liner in the notification list.
      */
     protected function adminMessage(): ?string
     {

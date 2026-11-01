@@ -204,3 +204,29 @@ test('a message typed while closing an application is saved and sent with the cl
         ->test(StudentShow::class, ['application' => $application])
         ->assertSee('Your fee has been adjusted.');
 });
+
+test('a message sent before closing stays visible to the student and in the closed notification', function () {
+    Notification::fake();
+
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $student = createStudentUser($department);
+    $application = createApplicationInDepartment($department, $student);
+
+    Livewire::actingAs($admin)
+        ->test(Show::class, ['application' => $application])
+        ->set('message_body', 'Enrollment is over, try next year.')
+        ->call('sendMessage')
+        ->call('close')
+        ->assertHasNoErrors();
+
+    Notification::assertSentTo(
+        $student,
+        ApplicationClosed::class,
+        fn (ApplicationClosed $notification) => $notification->toArray($student)['admin_message'] === 'Enrollment is over, try next year.',
+    );
+
+    Livewire::actingAs($student)
+        ->test(StudentShow::class, ['application' => $application])
+        ->assertSee('Enrollment is over, try next year.');
+});
