@@ -63,6 +63,9 @@
                         :href="route($routePrefix.'inbox')"
                         :current="request()->routeIs($routePrefix.'inbox')"
                         :badge="$inboxUnreadCount > 0 ? $inboxUnreadCount : null"
+                        badge:variant="solid"
+                        badge:color="red"
+                        badge:class="min-w-6 justify-center whitespace-nowrap bg-red-600 px-1.5 text-center font-bold tabular-nums text-white"
                         wire:navigate
                         :class="$navItemClass"
                         data-test="sidebar-inbox"
@@ -98,6 +101,9 @@
                         :href="route('super-admin.support.index')"
                         :current="request()->routeIs('super-admin.support.*')"
                         :badge="$openSupportCount > 0 ? $openSupportCount : null"
+                        badge:variant="solid"
+                        badge:color="red"
+                        badge:class="min-w-6 justify-center whitespace-nowrap bg-red-600 px-1.5 text-center font-bold tabular-nums text-white"
                         wire:navigate
                         :class="$navItemClass"
                         data-test="sidebar-support-requests"
