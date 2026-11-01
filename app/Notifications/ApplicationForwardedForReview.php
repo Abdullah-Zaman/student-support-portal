@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Concerns\RetriesQueuedDelivery;
 use App\Enums\ForwardTarget;
 use App\Models\Application;
 use Illuminate\Bus\Queueable;
@@ -15,6 +16,7 @@ use Illuminate\Notifications\Notification;
 class ApplicationForwardedForReview extends Notification implements ShouldQueue
 {
     use Queueable;
+    use RetriesQueuedDelivery;
 
     public function __construct(public Application $application, public ForwardTarget $target) {}
 

@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Concerns\RetriesQueuedDelivery;
 use App\Enums\UserStatus;
 use App\Models\SupportRequest;
 use App\Models\User;
@@ -19,6 +20,7 @@ use Illuminate\Notifications\Notification;
 class SupportRequestCreated extends Notification implements ShouldQueue
 {
     use Queueable;
+    use RetriesQueuedDelivery;
 
     public function __construct(public SupportRequest $supportRequest) {}
 

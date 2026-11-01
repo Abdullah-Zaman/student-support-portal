@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Concerns\RetriesQueuedDelivery;
 use App\Enums\CorrespondenceType;
 use App\Models\Application;
 use App\Models\CorrespondenceMessage;
@@ -17,6 +18,7 @@ use Illuminate\Notifications\Notification;
 class CorrespondenceReceived extends Notification implements ShouldQueue
 {
     use Queueable;
+    use RetriesQueuedDelivery;
 
     public function __construct(public Application $application, public CorrespondenceMessage $message) {}
 

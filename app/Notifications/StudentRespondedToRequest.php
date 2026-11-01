@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Concerns\RetriesQueuedDelivery;
 use App\Models\Application;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -15,6 +16,7 @@ use Illuminate\Notifications\Notification;
 class StudentRespondedToRequest extends Notification implements ShouldQueue
 {
     use Queueable;
+    use RetriesQueuedDelivery;
 
     public function __construct(public Application $application) {}
 

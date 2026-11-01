@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Concerns\RetriesQueuedDelivery;
 use App\Enums\UserStatus;
 use App\Models\SupportRequest;
 use App\Models\User;
@@ -19,6 +20,7 @@ use Illuminate\Notifications\Notification;
 class SupportRequestUpdated extends Notification implements ShouldQueue
 {
     use Queueable;
+    use RetriesQueuedDelivery;
 
     public const IN_PROGRESS = 'in_progress';
 
