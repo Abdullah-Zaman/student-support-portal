@@ -17,7 +17,8 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Emails one correspondence message from the sender's own Gmail and
+ * Emails one correspondence message (a forward to several recipients is
+ * one email; the outcome is recorded on all its rows) from the sender's own Gmail and
  * records the outcome on it. Only a message in "sending" is sent, and
  * only one job per message runs at a time, so it never goes out twice.
  * The sender's earlier Gmail thread for this conversation is reused so
@@ -56,21 +57,23 @@ class SendCorrespondenceEmail implements ShouldBeUnique, ShouldQueue
 
         $message->increment('email_attempts');
 
-        $currentAddress = $builder->recipientEmail($message);
+        foreach ($message->forwardGroupRows()->get() as $row) {
+            $currentAddress = $builder->recipientEmail($row);
 
-        if ($message->to_user_id === null && $message->to_email !== $currentAddress) {
-            $message->update(['to_email' => $currentAddress]);
+            if ($row->to_user_id === null && $row->to_email !== $currentAddress) {
+                $row->update(['to_email' => $currentAddress]);
+            }
         }
 
         try {
             $sent = $this->send($gmail, $builder, $message);
         } catch (GmailNotConnected $exception) {
-            $message->update(['email_status' => CorrespondenceEmailStatus::AwaitingGmail, 'email_error' => $exception->getMessage()]);
+            $message->forwardGroupRows()->update(['email_status' => CorrespondenceEmailStatus::AwaitingGmail, 'email_error' => $exception->getMessage()]);
 
             return;
         } catch (ConnectionException|RequestException $exception) {
             if ($this->isTemporary($exception) && $this->attempts() < $this->tries) {
-                $message->update(['email_error' => $this->reason($exception)]);
+                $message->forwardGroupRows()->update(['email_error' => $this->reason($exception)]);
                 $this->release($this->backoff()[$this->attempts() - 1] ?? 300);
 
                 return;
@@ -81,7 +84,7 @@ class SendCorrespondenceEmail implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        $message->update([
+        $message->forwardGroupRows()->update([
             'email_status' => CorrespondenceEmailStatus::Sent,
             'email_error' => null,
             'emailed_at' => now(),
@@ -129,7 +132,7 @@ class SendCorrespondenceEmail implements ShouldBeUnique, ShouldQueue
 
     private function markFailed(string $reason): void
     {
-        $this->message->update([
+        $this->message->forwardGroupRows()->update([
             'email_status' => CorrespondenceEmailStatus::Failed,
             'email_error' => Str::limit($reason, 480),
         ]);

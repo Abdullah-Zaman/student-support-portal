@@ -21,6 +21,7 @@ use Symfony\Component\Mime\Email;
  * files attached); a reply or remark is "Re: …" with the message, the
  * signature and the previous message of the same conversation quoted.
  * Only this conversation's messages are ever used, never another one's.
+ * A forward to several recipients is one email with all of them in To.
  * Message-ID / In-Reply-To / References follow the conversation. The
  * sender's address is set by the GmailSender.
  */
@@ -44,6 +45,8 @@ class CorrespondenceEmailBuilder
         $application = $message->application;
         $isForward = $message->type === CorrespondenceType::Forward;
 
+        $group = $message->forwardGroupRows()->with('recipient')->orderBy('id')->get();
+
         $earlier = CorrespondenceMessage::query()
             ->where('conversation_id', $message->conversation_id)
             ->where('id', '<', $message->id)
@@ -64,13 +67,13 @@ class CorrespondenceEmailBuilder
             'isForward' => $isForward,
             'quoted' => $isForward ? null : $earlier->last(),
             'signature' => $message->sender?->emailSignature() ?? '',
-            'greetingName' => $message->recipientName(),
+            'greetingName' => $group->map(fn (CorrespondenceMessage $row) => $row->recipientName())->unique()->join(', '),
             'notAttached' => $notAttached,
-            'portalUrl' => $this->portalUrl($message),
+            'portalUrl' => $group->count() === 1 ? $this->portalUrl($message) : null,
         ];
 
         $email = (new Email)
-            ->to($this->recipientEmail($message))
+            ->to(...$this->recipientEmails($group))
             ->subject(self::subject($message))
             ->html(view('mail.gmail.correspondence', $data)->render())
             ->text(view('mail.gmail.correspondence-text', $data)->render());
@@ -96,6 +99,21 @@ class CorrespondenceEmailBuilder
         $prefix = $message->type === CorrespondenceType::Forward ? 'Fwd: ' : 'Re: ';
 
         return $prefix.$message->application->subject.' ('.$message->application->application_no.')';
+    }
+
+    /**
+     * Every recipient of a forward group, once each, for the To header.
+     *
+     * @param  Collection<int, CorrespondenceMessage>  $group
+     * @return array<int, string>
+     */
+    public function recipientEmails(Collection $group): array
+    {
+        return $group
+            ->map(fn (CorrespondenceMessage $row) => $this->recipientEmail($row))
+            ->unique(fn (string $address) => mb_strtolower($address))
+            ->values()
+            ->all();
     }
 
     /**

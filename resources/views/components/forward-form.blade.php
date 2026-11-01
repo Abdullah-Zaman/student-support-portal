@@ -1,5 +1,5 @@
 {{--
-    Forward an application. The Livewire component provides forward_target,
+    Forward an application. The Livewire component provides forward_recipients,
     forward_note and a forward() action. $options maps each target this user
     may forward to onto the reason it is unavailable right now (or null).
 --}}
@@ -20,30 +20,24 @@
     @if (collect($options)->filter(fn ($reason) => $reason === null)->isEmpty())
         <p class="m-0 text-sm text-subtle">{{ __('There is no one to forward this application to right now.') }}</p>
     @else
-        <flux:select wire:model.live="forward_target" :label="__('Forward to')">
-            <flux:select.option value="">{{ __('Choose…') }}</flux:select.option>
+        <flux:checkbox.group wire:model="forward_recipients" :label="__('Forward to')" :description="__('Choose one or more. Everyone you choose gets the same email.')" data-test="forward-recipients">
             @foreach ($options as $value => $reason)
-                @if ($reason === null)
-                    <flux:select.option :value="$value">{{ __(\App\Enums\ForwardTarget::from($value)->label()) }}</flux:select.option>
+                @if ($reason === null && $value !== \App\Enums\ForwardTarget::Office->value)
+                    <flux:checkbox :value="$value" :label="__(\App\Enums\ForwardTarget::from($value)->label())" />
                 @endif
             @endforeach
-        </flux:select>
 
-        @if ($this->forward_target === \App\Enums\ForwardTarget::Office->value)
-            <flux:select wire:model.live="forward_office_id" :label="__('Office')">
-                <flux:select.option value="">{{ __('Choose…') }}</flux:select.option>
+            @if (($options[\App\Enums\ForwardTarget::Office->value] ?? 'unavailable') === null)
                 @foreach ($this->forwardOffices as $office)
-                    <flux:select.option :value="(string) $office->id">{{ $office->name }}</flux:select.option>
+                    <p class="m-0 mt-2 text-[13px] font-semibold text-ink-soft">{{ $office->name }}</p>
+                    @foreach ($office->contacts as $contact)
+                        <flux:checkbox :value="'contact:'.$contact->id" :label="$contact->name.($contact->designation ? ' — '.$contact->designation : '')" />
+                    @endforeach
                 @endforeach
-            </flux:select>
+            @endif
+        </flux:checkbox.group>
 
-            <flux:select wire:model="forward_contact_id" :label="__('Contact')" :disabled="$this->forwardContacts->isEmpty()">
-                <flux:select.option value="">{{ __('Choose…') }}</flux:select.option>
-                @foreach ($this->forwardContacts as $contact)
-                    <flux:select.option :value="(string) $contact->id">{{ $contact->name }}{{ $contact->designation ? ' — '.$contact->designation : '' }}</flux:select.option>
-                @endforeach
-            </flux:select>
-        @endif
+        <flux:error name="forward_recipients" />
 
         <flux:textarea wire:model="forward_note" :label="__('Note')" rows="3" maxlength="1000" :placeholder="__('Why you are forwarding it and what you need.')" />
 

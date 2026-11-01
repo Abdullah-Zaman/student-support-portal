@@ -45,6 +45,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $gmail_message_id
  * @property string|null $gmail_thread_id
  * @property string $idempotency_key
+ * @property string|null $forward_group
  * @property Carbon|null $seen_at
  * @property int|null $seen_by_id
  * @property Carbon $created_at
@@ -81,6 +82,7 @@ class CorrespondenceMessage extends Model
         'gmail_message_id',
         'gmail_thread_id',
         'idempotency_key',
+        'forward_group',
         'seen_at',
         'seen_by_id',
     ];
@@ -174,6 +176,23 @@ class CorrespondenceMessage extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(CorrespondenceAttachment::class);
+    }
+
+    /**
+     * Every row of the forward this message belongs to (all recipients
+     * of one multi-recipient forward, including this one); just this
+     * message when it is not part of a group. They go out as one email.
+     *
+     * @return Builder<self>
+     */
+    public function forwardGroupRows(): Builder
+    {
+        return self::query()
+            ->when(
+                $this->forward_group !== null,
+                fn (Builder $query) => $query->where('application_id', $this->application_id)->where('forward_group', $this->forward_group),
+                fn (Builder $query) => $query->whereKey($this->getKey()),
+            );
     }
 
     /**

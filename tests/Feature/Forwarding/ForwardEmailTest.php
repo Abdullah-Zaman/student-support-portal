@@ -50,7 +50,7 @@ test('without a connected Gmail a forward is saved and waits to be emailed', fun
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please review.')
         ->call('forward')
         ->assertHasNoErrors();
@@ -76,7 +76,7 @@ test('a forward from someone whose Gmail needs reconnecting is saved and waits t
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please review.')
         ->call('forward')
         ->assertHasNoErrors();
@@ -141,7 +141,7 @@ test('a forward is a personal-looking email with the sender\'s note, signature, 
 
     Livewire::actingAs($hod)
         ->test(ReviewerShow::class, ['application' => $application])
-        ->set('forward_target', 'dean')
+        ->set('forward_recipients', ['dean'])
         ->set('forward_note', 'Recommended for a fee waiver.')
         ->call('forward')
         ->assertHasNoErrors();
@@ -226,7 +226,7 @@ test('attachments beyond the size limit are listed by name instead of attached',
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please review.')
         ->call('forward');
 
@@ -245,7 +245,7 @@ test('outside production MAIL_ALWAYS_TO catches forward emails too', function ()
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please review.')
         ->call('forward');
 
@@ -263,7 +263,7 @@ test('an expired access token is refreshed before sending', function () {
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please review.')
         ->call('forward');
 
@@ -287,7 +287,7 @@ test('a refused refresh token puts the email back to pending, flags the account 
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please review.')
         ->call('forward')
         ->assertHasNoErrors();
@@ -315,7 +315,7 @@ test('an email Gmail refuses is marked failed and the sender can retry it', func
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please review.')
         ->call('forward');
 
@@ -365,7 +365,7 @@ test('a staff email goes to the recipient\'s mail_to_email when set, otherwise t
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please review.')
         ->call('forward');
 
@@ -388,7 +388,7 @@ test('in production no redirect applies to staff emails and mail_to_email is sti
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please review.')
         ->call('forward');
 
@@ -407,7 +407,7 @@ test('MAIL_STUDENTS_TO does not redirect staff Gmail emails', function () {
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please review.')
         ->call('forward');
 

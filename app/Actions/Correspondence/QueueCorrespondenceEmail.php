@@ -8,7 +8,8 @@ use App\Models\CorrespondenceMessage;
 use App\Models\User;
 
 /**
- * Queues a failed or Gmail-pending message's email again. The status
+ * Queues a failed or Gmail-pending message's email again (for a forward
+ * to several recipients, the one email of the whole group). The status
  * moves to "sending" with one conditional update, so a double click (or
  * a retry racing the automatic send after connecting Gmail) queues it
  * only once.
@@ -20,8 +21,7 @@ class QueueCorrespondenceEmail
      */
     public function handle(CorrespondenceMessage $message): bool
     {
-        $claimed = CorrespondenceMessage::query()
-            ->whereKey($message->id)
+        $claimed = $message->forwardGroupRows()
             ->whereIn('email_status', [CorrespondenceEmailStatus::Failed, CorrespondenceEmailStatus::AwaitingGmail])
             ->update(['email_status' => CorrespondenceEmailStatus::Sending, 'email_error' => null]);
 
@@ -29,7 +29,7 @@ class QueueCorrespondenceEmail
             return false;
         }
 
-        $message->refresh();
+        $message = $message->forwardGroupRows()->orderBy('id')->firstOrFail();
 
         activity()
             ->causedBy($message->sender)

@@ -168,12 +168,18 @@ class Thread extends Component
             ->where('from_party', '!=', CorrespondenceParty::AdminOfficer)
             ->where('to_party', '!=', CorrespondenceParty::AdminOfficer)
             ->orderBy('id')
-            ->get(['from_party', 'to_party', 'created_at'])
-            ->map(fn (CorrespondenceMessage $forward) => __(':from forwarded this to the :to on :date', [
-                'from' => $forward->from_party->label(),
-                'to' => $forward->to_party->label(),
-                'date' => $forward->created_at->format('j M'),
-            ]))
+            ->get(['id', 'from_party', 'to_party', 'forward_group', 'created_at'])
+            ->groupBy(fn (CorrespondenceMessage $forward) => $forward->forward_group ?? 'single-'.$forward->id)
+            ->map(function ($group) {
+                $first = $group->first();
+
+                return __(':from forwarded this to the :to on :date', [
+                    'from' => $first->from_party->label(),
+                    'to' => $group->map(fn (CorrespondenceMessage $forward) => __($forward->to_party->label()))->unique()->join(', '),
+                    'date' => $first->created_at->format('j M'),
+                ]);
+            })
+            ->values()
             ->all();
     }
 

@@ -36,7 +36,7 @@ test('an admin officer forwards an application to their HOD without changing its
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please check the fee instalment request.')
         ->call('forward')
         ->assertHasNoErrors();
@@ -74,10 +74,10 @@ test('a forward is blocked with a clear message when the department has no activ
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
         ->assertSee('No active HOD for this department.')
-        ->set('forward_target', 'hod')
+        ->set('forward_recipients', ['hod'])
         ->set('forward_note', 'Please review.')
         ->call('forward')
-        ->assertHasErrors(['forward_target']);
+        ->assertHasErrors(['forward_recipients']);
 
     expect(CorrespondenceMessage::query()->count())->toBe(0);
 });
@@ -102,7 +102,7 @@ test('an HOD forwards to the Registrar by email and the admin officers are told'
 
     Livewire::actingAs($hod)
         ->test(ReviewerShow::class, ['application' => $application])
-        ->set('forward_target', 'registrar')
+        ->set('forward_recipients', ['registrar'])
         ->set('forward_note', 'Recommended. Please process.')
         ->call('forward')
         ->assertHasNoErrors();
@@ -126,10 +126,10 @@ test('a forward to the Registrar is blocked until the Registrar email is set', f
     Livewire::actingAs($hod)
         ->test(ReviewerShow::class, ['application' => $application])
         ->assertSee('The Registrar email is not set.')
-        ->set('forward_target', 'registrar')
+        ->set('forward_recipients', ['registrar'])
         ->set('forward_note', 'Please process.')
         ->call('forward')
-        ->assertHasErrors(['forward_target']);
+        ->assertHasErrors(['forward_recipients']);
 });
 
 test('only the allowed forwarding paths are permitted', function (string $sender, ForwardTarget $target, bool $allowed) {
@@ -172,7 +172,7 @@ test('forwarding to yourself is rejected by the action', function () {
 
     Livewire::actingAs($admin)
         ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_target', 'admin_officer')
+        ->set('forward_recipients', ['admin_officer'])
         ->set('forward_note', 'Forwarding to myself.')
         ->call('forward')
         ->assertForbidden();

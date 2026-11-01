@@ -391,7 +391,7 @@
                                 <div class="flex gap-3 border-t border-border-soft px-[22px] py-3.5 first:border-t-0">
                                     <span class="mt-1.5 size-2 shrink-0 rounded-full bg-plum"></span>
                                     <div class="flex flex-col gap-0.5">
-                                        <span class="text-sm leading-relaxed text-ink-soft">{{ $item->timelineDescription() }}</span>
+                                        <span class="text-sm leading-relaxed text-ink-soft">{{ $item->timelineDescription(forStaff: true) }}</span>
                                         <span class="text-[13px] text-subtle">{{ $item->created_at->format('j M Y, g:i A') }}</span>
                                     </div>
                                 </div>

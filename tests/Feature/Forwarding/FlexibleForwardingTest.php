@@ -101,7 +101,7 @@ test('nobody can forward to themselves, by policy or by the action', function (s
 
     Livewire::actingAs($from)
         ->test($sender === 'admin' ? Show::class : App\Livewire\Reviewer\Applications\Show::class, ['application' => $staff['application']])
-        ->set('forward_target', $self->value)
+        ->set('forward_recipients', [$self->value])
         ->set('forward_note', 'To myself.')
         ->call('forward')
         ->assertForbidden();

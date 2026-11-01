@@ -4,9 +4,11 @@ namespace App\Actions\Forwarding;
 
 use App\Actions\Correspondence\PostCorrespondence;
 use App\Enums\ApplicationEventType;
+use App\Enums\CorrespondenceEmailStatus;
 use App\Enums\CorrespondenceParty;
 use App\Enums\CorrespondenceType;
 use App\Enums\ForwardTarget;
+use App\Jobs\SendCorrespondenceEmail;
 use App\Models\Application;
 use App\Models\ApplicationEvent;
 use App\Models\CorrespondenceMessage;
@@ -16,22 +18,26 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\ApplicationForwardedForReview;
 use App\Notifications\ApplicationForwardedOnward;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Records one forward of an application as a message in the private
- * conversation between the sender and the recipient (who may forward
- * where is the ApplicationPolicy's job; the caller authorizes first).
- * The status is left unchanged. The recipient is notified, the student
- * gets a short notice with no note (not when it goes back to the Admin
- * Officer), and the Admin Officers get a neutral notice when others pass
- * it on. The email goes from the sender's own Gmail, or waits until they
- * connect it.
+ * Records a forward of an application as one message per recipient, each
+ * in the private conversation between the sender and that recipient (who
+ * may forward where is the ApplicationPolicy's job; the caller authorizes
+ * every recipient first). The status is left unchanged. Each recipient is
+ * notified, the student gets a short notice with no note (not when it
+ * goes back to the Admin Officer), and the Admin Officers get a neutral
+ * notice when others pass it on. One email with every recipient in To
+ * goes from the sender's own Gmail, or waits until they connect it.
  */
 class ForwardApplication
 {
     public const REGISTRAR_EMAIL_SETTING = 'forwarding.registrar_email';
+
+    public const MAX_RECIPIENTS = 10;
 
     public function __construct(private PostCorrespondence $post) {}
 
@@ -78,77 +84,176 @@ class ForwardApplication
     }
 
     /**
+     * Forward to a single recipient.
+     *
      * @throws ValidationException when the target has no recipient
      */
     public function handle(Application $application, User $sender, ForwardTarget $target, string $note, string $idempotencyKey, ?OfficeContact $contact = null): CorrespondenceMessage
     {
-        $reason = $this->unavailableReason($application, $target, $sender);
+        return $this->handleMany($application, $sender, [['target' => $target, 'contact' => $contact]], $note, $idempotencyKey)->firstOrFail();
+    }
 
-        if ($reason !== null) {
-            throw ValidationException::withMessages(['forward_target' => $reason]);
-        }
-
+    /**
+     * Forward to up to MAX_RECIPIENTS recipients at once: one message per
+     * recipient (each in its own conversation, holding its own copy of the
+     * recipient's details), one "forwarded" event, and one email with every
+     * recipient in To. Everything is checked before anything is written.
+     * Duplicate recipients and duplicate email addresses are dropped.
+     *
+     * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null}>  $recipients
+     * @return Collection<int, CorrespondenceMessage> in the order of the recipients
+     *
+     * @throws ValidationException when there is no recipient, too many, or one is not allowed or available
+     */
+    public function handleMany(Application $application, User $sender, array $recipients, string $note, string $idempotencyKey): Collection
+    {
         $fromParty = CorrespondenceParty::forRole($sender->staffRole());
 
         if ($fromParty === null) {
-            throw ValidationException::withMessages(['forward_target' => __('Only the Admin Officer, HOD or Dean can forward.')]);
+            throw ValidationException::withMessages(['forward_recipients' => __('Only the Admin Officer, HOD or Dean can forward.')]);
         }
 
-        $toParty = CorrespondenceParty::fromForwardTarget($target);
+        $resolved = $this->resolveRecipients($application, $sender, $fromParty, $recipients);
+        $targets = $resolved->pluck('target')->unique()->values();
+        $group = $resolved->count() > 1 ? $idempotencyKey : null;
 
-        if (! $fromParty->canConverseWith($toParty)) {
-            throw ValidationException::withMessages(['forward_target' => __('You cannot forward an application to yourself.')]);
+        $messages = new Collection($resolved->map(function (array $recipient, int $index) use ($application, $sender, $fromParty, $note, $idempotencyKey, $group, $targets) {
+            return $this->post->handle($application, $sender, [
+                'type' => CorrespondenceType::Forward,
+                'from_party' => $fromParty,
+                'from_user_id' => $sender->id,
+                'to_party' => $recipient['party'],
+                'to_user_id' => $recipient['user']?->id,
+                'to_email' => $recipient['target'] === ForwardTarget::Registrar ? $recipient['email'] : null,
+                'forward_group' => $group,
+                ...$recipient['office'],
+                'body' => $note,
+            ], $index === 0 ? $idempotencyKey : $idempotencyKey.'-'.$index, alsoInTransaction: $index === 0
+                ? fn () => $this->recordForwardOnApplication($application, $sender, $fromParty, $targets)
+                : null, dispatchEmail: false);
+        })->all());
+
+        $lead = $messages->first();
+
+        if ($lead === null || ! $lead->wasRecentlyCreated) {
+            return $messages;
         }
 
-        $officeAttributes = $target === ForwardTarget::Office ? $this->officeAttributes($sender, $application, $contact) : [];
+        foreach ($messages as $forward) {
+            $target = ForwardTarget::from($forward->to_party->value);
 
-        $recipient = $this->post->recipientFor($application, $toParty, $fromParty);
-
-        $forward = $this->post->handle($application, $sender, [
-            'type' => CorrespondenceType::Forward,
-            'from_party' => $fromParty,
-            'from_user_id' => $sender->id,
-            'to_party' => $toParty,
-            'to_user_id' => $recipient?->id,
-            'to_email' => $target === ForwardTarget::Registrar ? self::registrarEmail() : null,
-            ...$officeAttributes,
-            'body' => $note,
-        ], $idempotencyKey, alsoInTransaction: function (CorrespondenceMessage $forward) use ($application, $sender, $fromParty, $target) {
-            if ($target !== ForwardTarget::Office) {
-                $application->update(['forwarded_to' => $target === ForwardTarget::AdminOfficer ? null : $target]);
+            if ($target === ForwardTarget::Office) {
+                activity()
+                    ->causedBy($sender)
+                    ->performedOn($forward)
+                    ->withProperties(['application_id' => $application->id, 'office' => $forward->to_office_name, 'to_email' => $forward->to_email])
+                    ->log('forwarded to office');
             }
 
-            ApplicationEvent::create([
-                'application_id' => $application->id,
-                'user_id' => $sender->id,
-                'event_type' => ApplicationEventType::Forwarded,
-                'from_value' => $fromParty->value,
-                'to_value' => $target->value,
-                'visible_to_student' => ! in_array($target, [ForwardTarget::AdminOfficer, ForwardTarget::Office], true),
-            ]);
-        });
-
-        if (! $forward->wasRecentlyCreated) {
-            return $forward;
+            if ($fromParty !== CorrespondenceParty::AdminOfficer && $target !== ForwardTarget::AdminOfficer) {
+                Notification::send(User::adminOfficersInDepartment($application->department_id), new ApplicationForwardedOnward($application, $forward));
+            }
         }
 
-        if ($target === ForwardTarget::Office) {
-            activity()
-                ->causedBy($sender)
-                ->performedOn($forward)
-                ->withProperties(['application_id' => $application->id, 'office' => $forward->to_office_name, 'to_email' => $forward->to_email])
-                ->log('forwarded to office');
-        }
-
-        if (! in_array($target, [ForwardTarget::AdminOfficer, ForwardTarget::Office], true)) {
+        foreach ($targets->reject(fn (ForwardTarget $target) => in_array($target, [ForwardTarget::AdminOfficer, ForwardTarget::Office], true)) as $target) {
             $application->student->user->notify(new ApplicationForwardedForReview($application, $target));
         }
 
-        if ($fromParty !== CorrespondenceParty::AdminOfficer && $target !== ForwardTarget::AdminOfficer) {
-            Notification::send(User::adminOfficersInDepartment($application->department_id), new ApplicationForwardedOnward($application, $forward));
+        if ($lead->email_status === CorrespondenceEmailStatus::Sending) {
+            SendCorrespondenceEmail::dispatch($lead);
         }
 
-        return $forward;
+        return $messages;
+    }
+
+    /**
+     * Check every recipient (available, allowed for this sender, not the
+     * sender's own side) and drop duplicates, before anything is written.
+     *
+     * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null}>  $recipients
+     * @return BaseCollection<int, array{target: ForwardTarget, party: CorrespondenceParty, user: User|null, email: string, office: array{}|array{office_contact_id: int, to_name: string, to_designation: string|null, to_office_name: string, to_email: string}}>
+     *
+     * @throws ValidationException
+     */
+    private function resolveRecipients(Application $application, User $sender, CorrespondenceParty $fromParty, array $recipients): BaseCollection
+    {
+        $unique = collect($recipients)
+            ->unique(fn (array $recipient) => $recipient['target']->value.':'.($recipient['contact']->id ?? ''))
+            ->values();
+
+        if ($unique->isEmpty()) {
+            throw ValidationException::withMessages(['forward_recipients' => __('Choose at least one recipient.')]);
+        }
+
+        if ($unique->count() > self::MAX_RECIPIENTS) {
+            throw ValidationException::withMessages(['forward_recipients' => __('You can forward to at most :max recipients at once.', ['max' => self::MAX_RECIPIENTS])]);
+        }
+
+        return $unique
+            ->map(function (array $recipient) use ($application, $sender, $fromParty) {
+                $target = $recipient['target'];
+                $reason = $this->unavailableReason($application, $target, $sender);
+
+                if ($reason !== null) {
+                    throw ValidationException::withMessages(['forward_recipients' => $reason]);
+                }
+
+                $party = CorrespondenceParty::fromForwardTarget($target);
+
+                if (! $fromParty->canConverseWith($party)) {
+                    throw ValidationException::withMessages(['forward_recipients' => __('You cannot forward an application to yourself.')]);
+                }
+
+                $office = $target === ForwardTarget::Office ? $this->officeAttributes($sender, $application, $recipient['contact'] ?? null) : [];
+                $user = $this->post->recipientFor($application, $party, $fromParty);
+
+                return [
+                    'target' => $target,
+                    'party' => $party,
+                    'user' => $user,
+                    'email' => $this->emailFor($target, $user, $office),
+                    'office' => $office,
+                ];
+            })
+            ->unique(fn (array $recipient) => mb_strtolower($recipient['email']))
+            ->values();
+    }
+
+    /**
+     * @param  array{to_email?: string}  $office
+     */
+    private function emailFor(ForwardTarget $target, ?User $user, array $office): string
+    {
+        return match (true) {
+            $user !== null => $user->mail_to_email ?? $user->email,
+            $target === ForwardTarget::Registrar => (string) self::registrarEmail(),
+            default => (string) ($office['to_email'] ?? ''),
+        };
+    }
+
+    /**
+     * The application's "with …" marker and the one forwarded event. The
+     * student sees the event unless every target is the Admin Officer or
+     * an office.
+     *
+     * @param  BaseCollection<int, ForwardTarget>  $targets
+     */
+    private function recordForwardOnApplication(Application $application, User $sender, CorrespondenceParty $fromParty, BaseCollection $targets): void
+    {
+        $studentVisible = $targets->first(fn (ForwardTarget $target) => ! in_array($target, [ForwardTarget::AdminOfficer, ForwardTarget::Office], true));
+
+        if ($studentVisible !== null || $targets->contains(ForwardTarget::AdminOfficer)) {
+            $application->update(['forwarded_to' => $studentVisible]);
+        }
+
+        ApplicationEvent::create([
+            'application_id' => $application->id,
+            'user_id' => $sender->id,
+            'event_type' => ApplicationEventType::Forwarded,
+            'from_value' => $fromParty->value,
+            'to_value' => $targets->map(fn (ForwardTarget $target) => $target->value)->implode(','),
+            'visible_to_student' => $studentVisible !== null,
+        ]);
     }
 
     /**
@@ -168,7 +273,7 @@ class ForwardApplication
             : null;
 
         if ($contact === null || $office === null) {
-            throw ValidationException::withMessages(['forward_contact_id' => __('Choose an available office and contact.')]);
+            throw ValidationException::withMessages(['forward_recipients' => __('Choose an available office and contact.')]);
         }
 
         return [

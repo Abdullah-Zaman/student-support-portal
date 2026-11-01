@@ -35,9 +35,10 @@ use RuntimeException;
 class PostCorrespondence
 {
     /**
-     * @param  array{type: CorrespondenceType, from_party: CorrespondenceParty, from_user_id: int|null, from_email?: string|null, to_party: CorrespondenceParty, to_user_id: int|null, to_email?: string|null, office_contact_id?: int|null, to_name?: string|null, to_designation?: string|null, to_office_name?: string|null, remark_type?: RemarkType|null, body: string|null}  $attributes
+     * @param  array{type: CorrespondenceType, from_party: CorrespondenceParty, from_user_id: int|null, from_email?: string|null, to_party: CorrespondenceParty, to_user_id: int|null, to_email?: string|null, office_contact_id?: int|null, forward_group?: string|null, to_name?: string|null, to_designation?: string|null, to_office_name?: string|null, remark_type?: RemarkType|null, body: string|null}  $attributes
      * @param  array<int, UploadedFile>  $files
      * @param  (Closure(CorrespondenceMessage): void)|null  $alsoInTransaction  further writes that belong with a new message
+     * @param  bool  $dispatchEmail  false when the caller queues the email itself (one email for a group of messages)
      */
     public function handle(
         Application $application,
@@ -46,6 +47,7 @@ class PostCorrespondence
         string $idempotencyKey,
         array $files = [],
         ?Closure $alsoInTransaction = null,
+        bool $dispatchEmail = true,
     ): CorrespondenceMessage {
         $existing = $this->existing($author, $idempotencyKey);
 
@@ -90,7 +92,7 @@ class PostCorrespondence
         $recipients = $this->notifiableRecipients($application, $message)->reject(fn (User $user) => $user->is($author));
         Notification::send($recipients, new CorrespondenceReceived($application, $message));
 
-        if ($message->email_status === CorrespondenceEmailStatus::Sending) {
+        if ($dispatchEmail && $message->email_status === CorrespondenceEmailStatus::Sending) {
             SendCorrespondenceEmail::dispatch($message);
         }
 

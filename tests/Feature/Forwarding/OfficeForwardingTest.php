@@ -64,9 +64,7 @@ test('an inactive contact or a hidden office cannot be chosen', function () {
 
     Livewire::actingAs($s['admin'])
         ->test(AdminShow::class, ['application' => $s['application']])
-        ->set('forward_target', 'office')
-        ->set('forward_office_id', (string) $s['office']->id)
-        ->set('forward_contact_id', (string) $s['contact']->id)
+        ->set('forward_recipients', ['contact:'.$s['contact']->id])
         ->set('forward_note', 'Please check.')
         ->call('forward')
         ->assertHasErrors();
@@ -76,9 +74,7 @@ test('an inactive contact or a hidden office cannot be chosen', function () {
 
     Livewire::actingAs($s['hod'])
         ->test(ReviewerShow::class, ['application' => $s['application']])
-        ->set('forward_target', 'office')
-        ->set('forward_office_id', (string) $s['office']->id)
-        ->set('forward_contact_id', (string) $s['contact']->id)
+        ->set('forward_recipients', ['contact:'.$s['contact']->id])
         ->set('forward_note', 'Please check.')
         ->call('forward')
         ->assertHasErrors();
@@ -93,9 +89,7 @@ test('an HOD forward goes from the HOD own Gmail and keeps a snapshot of the con
 
     Livewire::actingAs($s['hod'])
         ->test(ReviewerShow::class, ['application' => $s['application']])
-        ->set('forward_target', 'office')
-        ->set('forward_office_id', (string) $s['office']->id)
-        ->set('forward_contact_id', (string) $s['contact']->id)
+        ->set('forward_recipients', ['contact:'.$s['contact']->id])
         ->set('forward_note', 'Please confirm the fee.')
         ->call('forward')
         ->assertHasNoErrors();

@@ -78,7 +78,7 @@ class ApplicationEvent extends Model
      * A human-readable description for a single application's own timeline,
      * where naming the application again on every row is just noise.
      */
-    public function timelineDescription(): string
+    public function timelineDescription(bool $forStaff = false): string
     {
         return match ($this->event_type) {
             ApplicationEventType::Submitted => __('Application submitted.'),
@@ -98,17 +98,36 @@ class ApplicationEvent extends Model
             ApplicationEventType::Resolved => __('Application resolved.'),
             ApplicationEventType::Closed => __('Application closed.'),
             ApplicationEventType::Rejected => __('Application rejected.'),
-            ApplicationEventType::Forwarded => __('Forwarded to the :target.', ['target' => $this->forwardTargetLabel()]),
+            ApplicationEventType::Forwarded => __('Forwarded to the :target.', ['target' => $this->forwardTargetLabel($forStaff)]),
         };
     }
 
     /**
-     * "HOD", "Dean" or "Registrar" for a Forwarded event. Only the
-     * destination is ever shown; the note and remarks stay staff-only.
+     * The destinations of a Forwarded event, e.g. "HOD, Dean and Registrar".
+     * Only destinations are ever shown, never the note, remarks or email
+     * addresses. A student-visible event leaves out the Admin Officer and
+     * offices unless staff are reading it.
      */
-    private function forwardTargetLabel(): string
+    private function forwardTargetLabel(bool $forStaff = false): string
     {
-        return ForwardTarget::tryFrom((string) $this->to_value)?->label() ?? self::humanizeValue((string) $this->to_value);
+        $targets = collect(explode(',', (string) $this->to_value))
+            ->map(fn (string $value) => ForwardTarget::tryFrom($value))
+            ->filter()
+            ->unique()
+            ->when(
+                ! $forStaff && $this->visible_to_student,
+                fn ($targets) => $targets->reject(fn (ForwardTarget $target) => in_array($target, [ForwardTarget::AdminOfficer, ForwardTarget::Office], true)),
+            )
+            ->map(fn (ForwardTarget $target) => $target->label())
+            ->values();
+
+        if ($targets->isEmpty()) {
+            return self::humanizeValue((string) $this->to_value);
+        }
+
+        return $targets->count() === 1
+            ? $targets->first()
+            : $targets->slice(0, -1)->join(', ').' '.__('and').' '.$targets->last();
     }
 
     /**
