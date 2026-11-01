@@ -1,11 +1,6 @@
 @php
     $firstName = explode(' ', auth()->user()->name)[0];
-    $hour = now()->hour;
-    $greeting = match (true) {
-        $hour < 12 => __('Good morning'),
-        $hour < 17 => __('Good afternoon'),
-        default => __('Good evening'),
-    };
+    $greeting = \App\Support\Greeting::for();
 @endphp
 
 <x-layouts::student :title="__('Student Dashboard')">
