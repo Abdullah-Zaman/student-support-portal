@@ -44,13 +44,17 @@ class DashboardController extends Controller
             ->take(6)
             ->get();
 
-        $needsAttention = $openQuery()
-            ->with(['student.user', 'unreadStudentResponses'])
+        $needsAttentionQuery = fn () => $openQuery()
             ->where(function (Builder $query) {
                 $query->where('priority', ApplicationPriority::Urgent)
                     ->orWhere('updated_at', '<=', now()->subDays(3))
                     ->orWhereHas('unreadStudentResponses');
-            })
+            });
+
+        $needsAttentionTotal = $needsAttentionQuery()->count();
+
+        $needsAttention = $needsAttentionQuery()
+            ->with(['student.user', 'unreadStudentResponses'])
             ->orderByPrioritySeverity('desc')
             ->orderBy('updated_at')
             ->take(5)
@@ -68,6 +72,7 @@ class DashboardController extends Controller
             'openTotal' => $openTotal,
             'openApplications' => $openApplications,
             'needsAttention' => $needsAttention,
+            'needsAttentionTotal' => $needsAttentionTotal,
             'recentActivity' => $recentActivity,
         ]);
     }

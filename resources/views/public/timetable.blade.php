@@ -1,7 +1,7 @@
 @php
     $dayName = fn (int $d): string => __(\App\Models\TimetableClass::DAY_NAMES[$d]);
 @endphp
-<x-public-layout :title="__('Timetable')" :heading="$department.' · '.__('Timetable')">
+<x-public-layout :title="__('Timetable')" :heading="$department.' Â· '.__('Timetable')">
     @if ($explorer === null)
         <x-empty-state icon="calendar-days" :title="__('No published timetable')" :description="__('The timetable has not been published yet. Please check back later.')" />
     @else
@@ -58,7 +58,7 @@
                             <span>{{ __('Classes per week') }}: <strong>{{ $item['total'] }}</strong></span>
                             <span>{{ __('Teaching days') }}: <strong>{{ $item['teachingDays'] }}</strong></span>
                             <span>{{ __('Free days') }}: <strong>{{ $item['freeDays'] === [] ? __('None') : collect($item['freeDays'])->map(fn ($d) => $dayName($d))->implode(', ') }}</strong></span>
-                            <span>{{ __('Per day') }}: <strong>{{ collect($item['perDay'])->map(fn ($count, $d) => $dayName($d).' '.$count)->implode(' · ') }}</strong></span>
+                            <span>{{ __('Per day') }}: <strong>{{ collect($item['perDay'])->map(fn ($count, $d) => $dayName($d).' '.$count)->implode(' Â· ') }}</strong></span>
                         </div>
                         @foreach ($item['byDay'] as $d => $dayClasses)
                             @include('livewire.admin.timetables.partials.class-rows', ['title' => $dayName($d), 'classes' => $dayClasses, 'columns' => ['time', 'course', 'sections', 'room']])

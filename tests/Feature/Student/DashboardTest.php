@@ -101,3 +101,14 @@ test('the needs-response box never shows another student\'s request', function (
         ->assertOk()
         ->assertDontSee('Private request for someone else.');
 });
+
+test('the greeting supporting line uses a proper middle dot separator', function () {
+    $student = createStudentUser();
+    $student->student->update(['current_semester' => 8, 'section' => 'BSSE-8A']);
+
+    $content = $this->actingAs($student)->get(route('student.dashboard'))->assertOk()->getContent();
+
+    expect($content)
+        ->toContain('Semester 8 · Section BSSE-8A · Nothing is waiting for your response')
+        ->not->toContain("\u{FFFD}");
+});

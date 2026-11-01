@@ -87,3 +87,33 @@ test('the dashboard shows a greeting', function () {
 
     $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertSee(', Admin Officer', false);
 });
+
+test('the needs attention line uses the real total, not the capped list', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $student = createStudentUser($department);
+    $category = ApplicationCategory::factory()->create(['department_id' => $department->id]);
+
+    Application::factory()->count(7)->create([
+        'student_id' => $student->student->id,
+        'department_id' => $department->id,
+        'category_id' => $category->id,
+        'status' => ApplicationStatus::UnderReview,
+        'priority' => ApplicationPriority::Urgent,
+    ]);
+
+    $otherDepartment = Department::factory()->create();
+    $otherStudent = createStudentUser($otherDepartment);
+    Application::factory()->create([
+        'student_id' => $otherStudent->student->id,
+        'department_id' => $otherDepartment->id,
+        'category_id' => ApplicationCategory::factory()->create(['department_id' => $otherDepartment->id])->id,
+        'status' => ApplicationStatus::UnderReview,
+        'priority' => ApplicationPriority::Urgent,
+    ]);
+
+    $response = $this->actingAs($admin)->get(route('admin.dashboard'));
+
+    $response->assertOk()->assertSee('7 applications need your attention.');
+    $response->assertViewHas('needsAttention', fn ($list) => $list->count() === 5);
+});

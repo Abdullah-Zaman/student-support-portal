@@ -1,6 +1,6 @@
 <x-layouts::admin :title="__('Admin Dashboard')">
     <div class="flex flex-col gap-6 py-7">
-        <x-staff-greeting :support="$needsAttention->isNotEmpty() ? trans_choice('{1} :count application needs your attention.|[2,*] :count applications need your attention.', $needsAttention->count()) : null" class="-mb-3" />
+        <x-staff-greeting :support="$needsAttentionTotal > 0 ? trans_choice('{1} :count application needs your attention.|[2,*] :count applications need your attention.', $needsAttentionTotal) : null" class="-mb-3" />
 
         <x-page-header :title="__('Applications overview')" :subtitle="__(':department · :date', ['department' => auth()->user()->department?->name ?? __('No department assigned'), 'date' => now()->format('l, j F Y')])" />
 

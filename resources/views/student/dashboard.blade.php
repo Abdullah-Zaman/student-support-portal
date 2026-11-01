@@ -6,7 +6,7 @@
         $student?->current_semester !== null ? __('Semester :n', ['n' => $student->current_semester]) : null,
         filled($student?->section) ? __('Section :section', ['section' => $student->section]) : null,
         $openRequestCount > 0 ? trans_choice('{1} :count request waiting for your response|[2,*] :count requests waiting for your response', $openRequestCount) : __('Nothing is waiting for your response'),
-    ])->filter()->implode(' · ');
+    ])->filter()->implode(' Â· ');
 @endphp
 
 <x-layouts::student :title="__('Student Dashboard')">
