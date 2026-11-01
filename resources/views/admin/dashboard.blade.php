@@ -1,6 +1,6 @@
 <x-layouts::admin :title="__('Admin Dashboard')">
     <div class="flex flex-col gap-6 py-7">
-        <x-page-header :title="__('Applications overview')" :subtitle="__(':department &middot; :date', ['department' => auth()->user()->department?->name ?? __('No department assigned'), 'date' => now()->format('l, j F Y')])" />
+        <x-page-header :title="__('Applications overview')" :subtitle="__(':department · :date', ['department' => auth()->user()->department?->name ?? __('No department assigned'), 'date' => now()->format('l, j F Y')])" />
 
         <section aria-label="{{ __('Queue summary') }}" class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3.5">
             <x-stat-tile :href="route('admin.applications.index', ['status' => 'submitted'])" :label="__('New')" icon="inbox-arrow-down" :value="$stats['new']" />

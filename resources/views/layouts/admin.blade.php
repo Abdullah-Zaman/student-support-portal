@@ -62,15 +62,11 @@
                         icon="inbox"
                         :href="route($routePrefix.'inbox')"
                         :current="request()->routeIs($routePrefix.'inbox')"
-                        :badge="$inboxUnreadCount > 0 ? $inboxUnreadCount : null"
-                        badge:variant="solid"
-                        badge:color="red"
-                        badge:class="min-w-6 justify-center whitespace-nowrap bg-red-600 px-1.5 text-center font-bold tabular-nums text-white"
                         wire:navigate
                         :class="$navItemClass"
                         data-test="sidebar-inbox"
                     >
-                        {{ __('Inbox') }}
+                        <span class="flex items-center gap-2">{{ __('Inbox') }}<x-sidebar-count :count="$inboxUnreadCount" /></span>
                     </flux:sidebar.item>
                 @endunless
 
@@ -100,15 +96,11 @@
                         icon="lifebuoy"
                         :href="route('super-admin.support.index')"
                         :current="request()->routeIs('super-admin.support.*')"
-                        :badge="$openSupportCount > 0 ? $openSupportCount : null"
-                        badge:variant="solid"
-                        badge:color="red"
-                        badge:class="min-w-6 justify-center whitespace-nowrap bg-red-600 px-1.5 text-center font-bold tabular-nums text-white"
                         wire:navigate
                         :class="$navItemClass"
                         data-test="sidebar-support-requests"
                     >
-                        {{ __('Support requests') }}
+                        <span class="flex items-center gap-2">{{ __('Support requests') }}<x-sidebar-count :count="$openSupportCount" /></span>
                     </flux:sidebar.item>
 
                     @can('createTest', \App\Models\User::class)
@@ -258,37 +250,7 @@
 
             <flux:spacer />
 
-            <flux:dropdown position="top" align="start" class="mt-auto">
-                <button type="button" class="flex w-full items-center gap-3 rounded-xl bg-white/8 p-3 text-left" data-test="sidebar-user-menu-button">
-                    <flux:avatar size="sm" :name="auth()->user()->name" :initials="auth()->user()->initials()" />
-                    <span class="flex flex-1 flex-col leading-tight">
-                        <span class="text-sm font-semibold">{{ auth()->user()->name }}</span>
-                        <span class="text-xs text-white/72">
-                            @if ($isSuperAdmin)
-                                {{ __('Super Admin') }}
-                            @elseif ($staffRole === \App\Enums\RoleName::Dean)
-                                {{ __('Dean').' · '.(auth()->user()->faculty?->code ?? '') }}
-                            @else
-                                {{ __($staffRole?->label() ?? 'Admin Officer').' · '.(auth()->user()->department?->code ?? '') }}
-                            @endif
-                        </span>
-                    </span>
-                    <flux:icon icon="ellipsis-vertical" variant="mini" class="size-4.5 text-white/80" />
-                </button>
-
-                <flux:menu>
-                    <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>
-                        {{ __('Settings') }}
-                    </flux:menu.item>
-
-                    <form method="POST" action="{{ route('logout') }}" class="w-full">
-                        @csrf
-                        <flux:menu.item as="button" type="submit" icon="arrow-right-start-on-rectangle" class="w-full cursor-pointer" data-test="logout-button">
-                            {{ __('Log out') }}
-                        </flux:menu.item>
-                    </form>
-                </flux:menu>
-            </flux:dropdown>
+            <x-staff-user-menu />
         </flux:sidebar>
 
         <flux:header class="border-b border-border bg-white">
