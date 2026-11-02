@@ -150,6 +150,15 @@ function createApplicationInDepartment(Department $department, User $student): A
 }
 
 /**
+ * An application owned by the given student user, in the student's own
+ * department.
+ */
+function createApplicationForStudent(User $student): Application
+{
+    return createApplicationInDepartment($student->department, $student);
+}
+
+/**
  * A small timetable workbook written to a temp file, shaped like the real
  * department file: a weekday sheet with a merged two-slot class, a floor
  * merged down over two rooms, a time override, a whole-semester

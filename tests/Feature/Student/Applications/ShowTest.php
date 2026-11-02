@@ -4,8 +4,6 @@ use App\Enums\ApplicationEventType;
 use App\Enums\ApplicationPriority;
 use App\Enums\ApplicationStatus;
 use App\Livewire\Student\Applications\Show;
-use App\Models\Application;
-use App\Models\ApplicationCategory;
 use App\Models\ApplicationEvent;
 use App\Models\InternalNote;
 use Livewire\Livewire;
@@ -13,17 +11,6 @@ use Livewire\Livewire;
 beforeEach(function () {
     createRoles();
 });
-
-function createApplicationForStudent($student): Application
-{
-    $category = ApplicationCategory::factory()->create(['department_id' => $student->department_id]);
-
-    return Application::factory()->create([
-        'student_id' => $student->student->id,
-        'department_id' => $student->department_id,
-        'category_id' => $category->id,
-    ]);
-}
 
 test('a student can view their own application', function () {
     $student = createStudentUser();

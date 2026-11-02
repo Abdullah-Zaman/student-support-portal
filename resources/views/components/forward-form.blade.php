@@ -143,7 +143,7 @@
                                 <span class="font-semibold" x-text="labels[value]?.name ?? value"></span>
                                 <span class="text-muted" x-show="labels[value]?.office" x-text="'· ' + (labels[value]?.office ?? '')"></span>
                             </span>
-                            <button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-full text-plum-dark hover:bg-white" x-on:click="remove(value)" x-bind:aria-label="@js(__('Remove')) + ' ' + (labels[value]?.name ?? value)">
+                            <button type="button" class="-my-2.5 -me-1 flex size-11 shrink-0 items-center justify-center rounded-full text-plum-dark hover:bg-white" x-on:click="remove(value)" x-bind:aria-label="@js(__('Remove')) + ' ' + (labels[value]?.name ?? value)">
                                 <flux:icon icon="x-mark" variant="micro" class="size-4" />
                             </button>
                         </li>
