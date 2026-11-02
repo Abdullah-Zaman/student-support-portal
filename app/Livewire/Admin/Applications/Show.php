@@ -47,6 +47,9 @@ class Show extends Component
 
     public const MESSAGE_MAX_LENGTH = 1000;
 
+    /** How recent an already-sent message must be to ride along with the closed notification. */
+    public const RECENT_MESSAGE_MINUTES = 10;
+
     public Application $application;
 
     public string $priority_input = '';
@@ -340,15 +343,16 @@ class Show extends Component
     }
 
     /**
-     * The newest free-text message the Admin Office already sent on this
-     * application, so closing right after sending still carries it in the
-     * student's notification and email.
+     * The newest free-text message the Admin Office sent on this application
+     * within the last RECENT_MESSAGE_MINUTES, so closing right after sending
+     * still carries it in the student's notification and email. An older
+     * message is unrelated to the closure and is never attached.
      */
     private function latestAdminMessageBody(): ?string
     {
         return $this->application->messages()
             ->where('type', MessageType::Message)
-            ->where('sender_id', Auth::id())
+            ->where('created_at', '>=', now()->subMinutes(self::RECENT_MESSAGE_MINUTES))
             ->latest('id')
             ->value('body');
     }

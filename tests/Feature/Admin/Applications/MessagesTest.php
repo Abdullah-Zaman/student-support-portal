@@ -230,3 +230,57 @@ test('a message sent before closing stays visible to the student and in the clos
         ->test(StudentShow::class, ['application' => $application])
         ->assertSee('Enrollment is over, try next year.');
 });
+
+test('a message sent within the last 10 minutes is attached to the closed notification', function () {
+    Notification::fake();
+
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $student = createStudentUser($department);
+    $application = createApplicationInDepartment($department, $student);
+    $message = ApplicationMessage::create([
+        'application_id' => $application->id,
+        'sender_id' => $admin->id,
+        'type' => MessageType::Message,
+        'body' => 'Recent note about your case.',
+    ]);
+    $message->forceFill(['created_at' => now()->subMinutes(9)])->save();
+
+    Livewire::actingAs($admin)
+        ->test(Show::class, ['application' => $application])
+        ->call('close')
+        ->assertHasNoErrors();
+
+    Notification::assertSentTo(
+        $student,
+        ApplicationClosed::class,
+        fn (ApplicationClosed $notification) => $notification->body === 'Recent note about your case.',
+    );
+});
+
+test('an older admin message is not attached to the closed notification', function () {
+    Notification::fake();
+
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $student = createStudentUser($department);
+    $application = createApplicationInDepartment($department, $student);
+    $message = ApplicationMessage::create([
+        'application_id' => $application->id,
+        'sender_id' => $admin->id,
+        'type' => MessageType::Message,
+        'body' => 'Weeks old note.',
+    ]);
+    $message->forceFill(['created_at' => now()->subMinutes(11)])->save();
+
+    Livewire::actingAs($admin)
+        ->test(Show::class, ['application' => $application])
+        ->call('close')
+        ->assertHasNoErrors();
+
+    Notification::assertSentTo(
+        $student,
+        ApplicationClosed::class,
+        fn (ApplicationClosed $notification) => $notification->body === null,
+    );
+});
