@@ -434,14 +434,14 @@ class Show extends Component
         $this->authorize('reopen', $this->application);
 
         $validated = $this->validate([
-            'reopen_reason' => ['required', 'string', 'max:500'],
+            'reopen_reason' => ['nullable', 'string', 'max:500'],
             'reopen_message' => ['nullable', 'string', 'max:'.self::MESSAGE_MAX_LENGTH],
         ]);
 
         $reopenApplication->handle(
             $this->application,
             Auth::user(),
-            $validated['reopen_reason'],
+            filled($validated['reopen_reason']) ? trim($validated['reopen_reason']) : null,
             trim((string) $validated['reopen_message']),
         );
 

@@ -15,7 +15,7 @@
 
         <flux:textarea
             wire:model="reopen_reason"
-            :label="__('Reason for reopening')"
+            :label="__('Reason for reopening (optional)')"
             :description="__('Visible only to staff. Never shown to the student.')"
             rows="3"
             maxlength="500"
