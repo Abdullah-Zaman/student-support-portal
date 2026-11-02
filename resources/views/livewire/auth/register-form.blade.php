@@ -12,7 +12,7 @@
             <button type="button" wire:click="cancelGoogle" class="min-h-11 shrink-0 text-[13px] font-semibold text-plum-dark">{{ __('Use another way') }}</button>
         </div>
     @elseif (filled(config('services.google.client_id')))
-        <x-google-sign-in-button :href="route('google.student')" :label="__('Register with Google')" test="google-register-button" />
+        <x-google-sign-in-button :href="route('google.login')" :label="__('Register with Google')" test="google-register-button" />
 
         <div class="flex items-center gap-3 text-[13px] text-placeholder">
             <span class="h-px flex-1 bg-border-soft"></span>

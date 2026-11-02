@@ -50,10 +50,8 @@ test('google sign-in is refused, and never creates a user, for', function (Closu
     $this->assertGuest();
     expect(User::query()->count())->toBe($usersBefore);
 })->with([
-    'an unregistered university account' => [fn () => 'new.person@superior.edu.pk', 'Your account is not registered in the portal.'],
-    'a student' => [fn () => withUniversityEmail(createStudentUser())->email, 'Google sign-in is for staff only. Students log in with their university email and password.'],
     'a suspended staff member' => [fn () => tap(withUniversityEmail(createHod()))->update(['status' => 'suspended'])->email, 'Your account has been suspended. Contact the SE Department Admin Office.'],
-    'an account outside the staff domains' => [fn () => 'someone@gmail.com', 'Use your university Google account (@superior.edu.pk).'],
+    'an unknown account outside the university domain' => [fn () => 'someone@gmail.com', 'Use your university Google account ending in @superior.edu.pk.'],
 ]);
 
 test('a staff member is matched by their connected Google email only when mismatch is allowed', function (bool $allowMismatch) {
@@ -76,7 +74,7 @@ test('with staff password login off, only the Super Admin and students may use a
     if ($allowed) {
         $this->assertAuthenticatedAs($user);
     } else {
-        $response->assertSessionHasErrors(['email' => 'Staff sign in with Google. Use the "Sign in with Google" button.']);
+        $response->assertSessionHasErrors(['email' => 'Staff sign in with Google. Use the "Continue with Google" button.']);
         $this->assertGuest();
     }
 })->with([

@@ -46,7 +46,7 @@ class ResolveStudentForGoogleSignIn
         }
 
         if ($user->staffRole() !== null || ! $user->hasRole(RoleName::Student->value)) {
-            $this->fail(__('This is a staff account. Use the staff sign-in on the login page.'));
+            $this->fail(__('This account cannot use Google sign-in. Log in with your email and password.'));
         }
 
         if ($user->status === UserStatus::Suspended) {

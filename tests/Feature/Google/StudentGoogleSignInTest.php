@@ -29,7 +29,7 @@ function fakeStudentGoogle(string $email, array $overrides = []): void
 
 function studentGoogleCallback(): TestResponse
 {
-    return test()->withSession(['google_oauth_intent' => 'student'])->get(route('google.callback'));
+    return test()->withSession(['google_oauth_intent' => 'login'])->get(route('google.callback'));
 }
 
 /**
@@ -76,16 +76,14 @@ test('a suspended student is refused with the password-login message', function 
     $this->assertGuest();
 });
 
-test('a staff account is pointed to the staff sign-in', function () {
+test('a staff email goes through the staff rules and lands on the staff dashboard', function () {
     $admin = createAdminOfficer();
     $admin->update(['email' => 'office@superior.edu.pk']);
     fakeStudentGoogle('office@superior.edu.pk');
 
-    studentGoogleCallback()
-        ->assertRedirect(route('login'))
-        ->assertSessionHasErrors(['email' => 'This is a staff account. Use the staff sign-in on the login page.']);
+    studentGoogleCallback()->assertRedirect(route('dashboard'));
 
-    $this->assertGuest();
+    $this->assertAuthenticatedAs($admin);
 });
 
 test('the Google account is refused when', function (string $email, array $overrides, string $error) {
@@ -203,22 +201,26 @@ test('a student without a password can set one without confirming a current pass
     expect($student->refresh()->has_password)->toBeTrue();
 });
 
-test('the student redirect asks Google for the basic scopes only', function () {
+test('the single sign-in redirect asks Google for the basic scopes only', function () {
     config(['services.google.client_id' => 'client-id', 'services.google.client_secret' => 'secret']);
 
-    $location = $this->get(route('google.student'))->assertRedirect()->headers->get('Location');
+    $location = $this->get(route('google.login'))->assertRedirect()->headers->get('Location');
 
     parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
 
     expect(explode(' ', $query['scope']))->toEqualCanonicalizing(['openid', 'email', 'profile'])
         ->and($location)->not->toContain('gmail')
-        ->and(session('google_oauth_intent'))->toBe('student');
+        ->and(session('google_oauth_intent'))->toBe('login');
 });
 
-test('the Google buttons show on the login and registration pages', function () {
+test('the login page shows one Google button and the registration page its own', function () {
     seedAcademicStructure();
     config(['services.google.client_id' => 'client-id']);
 
-    $this->get(route('login'))->assertSee('google-student-button', false);
+    $this->get(route('login'))
+        ->assertSee('google-student-button', false)
+        ->assertDontSee('google-login-button', false)
+        ->assertDontSee('Sign in with Google');
+    expect(substr_count($this->get(route('login'))->getContent(), route('google.login')))->toBe(1);
     $this->get(route('register'))->assertSee('google-register-button', false);
 });

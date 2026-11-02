@@ -5,7 +5,7 @@ namespace App\Livewire\Auth;
 use App\Actions\Fortify\CreateNewUser;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\RegistrationValidationRules;
-use App\Http\Controllers\Auth\StudentGoogleAuthController;
+use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Models\Program;
 use App\Support\Registration\RegistrationFormats;
 use App\Support\Registration\StudentEmailDomain;
@@ -51,7 +51,7 @@ class Register extends Component
 
     public function mount(): void
     {
-        $google = session(StudentGoogleAuthController::REGISTRATION_SESSION_KEY);
+        $google = session(GoogleAuthController::REGISTRATION_SESSION_KEY);
 
         if (is_array($google) && filled($google['email'] ?? null)) {
             $this->viaGoogle = true;
@@ -65,7 +65,7 @@ class Register extends Component
      */
     public function cancelGoogle(): void
     {
-        session()->forget(StudentGoogleAuthController::REGISTRATION_SESSION_KEY);
+        session()->forget(GoogleAuthController::REGISTRATION_SESSION_KEY);
 
         $this->redirect(route('register', absolute: false), navigate: true);
     }
@@ -233,7 +233,7 @@ class Register extends Component
 
     private function registerWithGoogle(StatefulGuard $guard): void
     {
-        $googleEmail = session(StudentGoogleAuthController::REGISTRATION_SESSION_KEY.'.email');
+        $googleEmail = session(GoogleAuthController::REGISTRATION_SESSION_KEY.'.email');
 
         if (blank($googleEmail)) {
             $this->cancelGoogle();
@@ -253,7 +253,7 @@ class Register extends Component
 
         activity()->causedBy($user)->performedOn($user)->log('student registered with google');
 
-        session()->forget(StudentGoogleAuthController::REGISTRATION_SESSION_KEY);
+        session()->forget(GoogleAuthController::REGISTRATION_SESSION_KEY);
 
         $guard->login($user);
 

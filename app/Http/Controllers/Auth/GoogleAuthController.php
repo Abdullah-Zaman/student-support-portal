@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Actions\Google\ConnectGmailAccount;
-use App\Actions\Google\FindStaffForGoogleSignIn;
+use App\Actions\Google\ResolveGoogleSignIn;
 use App\Http\Controllers\Controller;
 use App\Models\GoogleAccount;
 use Illuminate\Http\RedirectResponse;
@@ -22,13 +22,15 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * Google OAuth for staff, through one callback URL: "connect" links a
- * staff member's Gmail (gmail.send, offline access) and "login" signs a
- * staff member in (openid, email and profile only).
+ * Google OAuth through one callback URL: "login" is the single sign-in
+ * for every role (openid, email and profile only) and "connect" links a
+ * staff member's Gmail (gmail.send, offline access).
  */
 class GoogleAuthController extends Controller
 {
     private const INTENT_SESSION_KEY = 'google_oauth_intent';
+
+    public const REGISTRATION_SESSION_KEY = 'student_google_registration';
 
     public function connect(Request $request): SymfonyRedirectResponse
     {
@@ -52,6 +54,7 @@ class GoogleAuthController extends Controller
         $request->session()->put(self::INTENT_SESSION_KEY, 'login');
 
         return $this->google()
+            ->setScopes(['openid', 'email', 'profile'])
             ->with(['prompt' => 'select_account'])
             ->redirect();
     }
@@ -62,10 +65,6 @@ class GoogleAuthController extends Controller
 
         if ($intent === 'connect' && $request->user() !== null) {
             return $this->finishConnect($request);
-        }
-
-        if ($intent === StudentGoogleAuthController::INTENT && $request->user() === null) {
-            return app(StudentGoogleAuthController::class)->finish($request);
         }
 
         if ($intent === 'login' && $request->user() === null) {
@@ -103,9 +102,18 @@ class GoogleAuthController extends Controller
         }
 
         try {
-            $user = app(FindStaffForGoogleSignIn::class)->handle($googleUser);
+            $user = app(ResolveGoogleSignIn::class)->handle($googleUser);
         } catch (ValidationException $exception) {
             return redirect()->route('login')->withErrors($exception->errors());
+        }
+
+        if ($user === null) {
+            $request->session()->put(self::REGISTRATION_SESSION_KEY, [
+                'email' => strtolower(trim((string) $googleUser->getEmail())),
+                'name' => (string) $googleUser->getName(),
+            ]);
+
+            return redirect()->route('register');
         }
 
         Auth::login($user);

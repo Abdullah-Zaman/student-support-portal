@@ -5,7 +5,6 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\AnnouncementFileController;
 use App\Http\Controllers\ApplicationAttachmentController;
 use App\Http\Controllers\Auth\GoogleAuthController;
-use App\Http\Controllers\Auth\StudentGoogleAuthController;
 use App\Http\Controllers\CorrespondenceAttachmentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PublicTimetableController;
@@ -62,8 +61,8 @@ Route::get('/', function () {
 })->name('home');
 
 /*
- * Google OAuth for staff: sign in (guests) and connecting Gmail (staff;
- * the controller authorizes). Both come back through one callback URL.
+ * Google OAuth: one sign-in for every role (guests) and connecting Gmail
+ * (staff; the controller authorizes). Both come back through one callback URL.
  */
 Route::get('timetable/{token}', [PublicTimetableController::class, 'show'])
     ->middleware('throttle:60,1')
@@ -73,9 +72,6 @@ Route::get('timetable/{token}', [PublicTimetableController::class, 'show'])
 Route::get('auth/google/login', [GoogleAuthController::class, 'login'])
     ->middleware(['guest', 'throttle:10,1'])
     ->name('google.login');
-Route::get('auth/google/student', [StudentGoogleAuthController::class, 'redirect'])
-    ->middleware(['guest', 'throttle:10,1'])
-    ->name('google.student');
 Route::get('auth/google/connect', [GoogleAuthController::class, 'connect'])
     ->middleware(['auth', 'verified', 'throttle:10,1'])
     ->name('google.connect');

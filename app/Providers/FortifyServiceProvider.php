@@ -129,7 +129,7 @@ class FortifyServiceProvider extends ServiceProvider
 
             if (! config('google.staff_password_login') && $user->isGoogleOnlyStaff()) {
                 throw ValidationException::withMessages([
-                    Fortify::username() => 'Staff sign in with Google. Use the "Sign in with Google" button.',
+                    Fortify::username() => 'Staff sign in with Google. Use the "Continue with Google" button.',
                 ]);
             }
 
