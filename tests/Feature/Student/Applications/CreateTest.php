@@ -34,7 +34,7 @@ test('a student can submit an application without attachments', function () {
 
     $application = Application::query()->where('student_id', $student->student->id)->firstOrFail();
 
-    expect($application->application_no)->toMatch('/^SC-\d{4}-\d{6}$/');
+    expect($application->application_no)->toMatch('/^[A-Z]+-\d{4}-\d{6}$/');
     expect($application->status)->toBe(ApplicationStatus::Submitted);
     expect($application->priority->value)->toBe('normal');
     expect($application->semester_at_submission)->toBe(5);

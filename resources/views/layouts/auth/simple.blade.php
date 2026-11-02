@@ -24,7 +24,7 @@
                             </span>
                             <div class="flex flex-col gap-0.5">
                                 <span class="text-[15px] font-semibold">One application, one tracking number</span>
-                                <span class="text-sm text-white/70">Every request gets an ID like SC-2026-000124.</span>
+                                <span class="text-sm text-white/70">Every request gets an ID like SE-2026-000124.</span>
                             </div>
                         </div>
                         <div class="flex items-start gap-3.5">

@@ -32,7 +32,7 @@ beforeEach(function () {
  */
 function numbered(Application $application): Application
 {
-    $application->update(['application_no' => sprintf('SC-2026-%06d', $application->id)]);
+    $application->update(['application_no' => sprintf('SE-2026-%06d', $application->id)]);
 
     return $application->refresh();
 }

@@ -14,7 +14,7 @@
             <flux:textarea wire:model="message" :label="__('Message')" rows="6" maxlength="3000" :placeholder="__('What happened, and what did you expect?')" required />
 
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <flux:input wire:model="application_no" :label="__('Related application (optional)')" :placeholder="__('SC-2026-000124')" />
+                <flux:input wire:model="application_no" :label="__('Related application (optional)')" :placeholder="__('SE-2026-000124')" />
                 <flux:input wire:model="student_registration_no" :label="__('Related student (optional)')" :placeholder="__('SU92-BSSEM-F22-171')" />
             </div>
 

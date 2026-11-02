@@ -242,9 +242,9 @@ test('the form validates its fields and only links an application or student the
     $hod = createHod($department);
     $student = createStudentUser($department);
     $application = createApplicationInDepartment($department, $student);
-    $application->update(['application_no' => 'SC-2026-000901']);
+    $application->update(['application_no' => 'SE-2026-000901']);
     $otherApplication = createApplicationInDepartment(Department::factory()->create(), createStudentUser());
-    $otherApplication->update(['application_no' => 'SC-2026-000902']);
+    $otherApplication->update(['application_no' => 'SE-2026-000902']);
 
     Livewire::actingAs($admin)->test(Create::class)
         ->set('category', 'nonsense')->set('subject', '')->set('message', '')

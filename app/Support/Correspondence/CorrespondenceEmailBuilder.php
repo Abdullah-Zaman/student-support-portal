@@ -16,7 +16,7 @@ use Symfony\Component\Mime\Email;
 /**
  * Builds the email for one correspondence message so it reads like a
  * personally written one: plain HTML plus a plain-text part, no logo or
- * styling. A forward is "Fwd: {subject} (SC-…)" with the sender's note,
+ * styling. A forward is "Fwd: {subject} (SE-…)" with the sender's note,
  * their signature and the forwarded application (the student's own
  * files attached); a reply or remark is "Re: …" with the message, the
  * signature and the previous message of the same conversation quoted.

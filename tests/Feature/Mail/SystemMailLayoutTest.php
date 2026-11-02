@@ -25,7 +25,7 @@ test('a system email embeds the logo inline once and puts the admin message abov
     $department = Department::factory()->create();
     $student = createStudentUser($department);
     $application = createApplicationInDepartment($department, $student);
-    $application->update(['application_no' => 'SC-2026-000124', 'subject' => 'Fee instalment request']);
+    $application->update(['application_no' => 'SE-2026-000124', 'subject' => 'Fee instalment request']);
 
     $student->notify(new AdminMessageReceived($application, "Please bring your fee slip.\nThe office is open till 3 PM."));
 

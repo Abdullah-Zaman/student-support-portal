@@ -90,21 +90,21 @@ class Application extends Model
     }
 
     /**
-     * Create an application and assign its application_no from its own
-     * auto-increment id, inside a transaction, so numbering never races.
+     * Create an application numbered {DEPARTMENT_CODE}-{YEAR}-{sequence}, with
+     * a per-department, per-year sequence taken under a row lock inside the
+     * transaction so numbering never races.
      *
      * @param  array<string, mixed>  $attributes
      */
     public static function createWithApplicationNumber(array $attributes): self
     {
         return DB::transaction(function () use ($attributes) {
-            $application = static::create($attributes);
+            $attributes['application_no'] = ApplicationCounter::nextApplicationNumber(
+                (int) $attributes['department_id'],
+                now()->year,
+            );
 
-            $application->update([
-                'application_no' => sprintf('SC-%d-%06d', $application->created_at->year, $application->id),
-            ]);
-
-            return $application;
+            return static::create($attributes);
         });
     }
 

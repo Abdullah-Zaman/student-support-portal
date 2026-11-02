@@ -158,7 +158,7 @@ test('every email of a thread carries the same subject and threading headers, an
     fakeGmailApi();
     ['admin' => $admin, 'hod' => $hod, 'department' => $department] = correspondenceChain();
     $application = createApplicationInDepartment($department, createStudentUser($department));
-    $application->update(['application_no' => 'SC-2026-000124', 'subject' => 'Fee instalment request']);
+    $application->update(['application_no' => 'SE-2026-000124', 'subject' => 'Fee instalment request']);
     connectGmail($admin);
     connectGmail($hod);
 
@@ -168,10 +168,10 @@ test('every email of a thread carries the same subject and threading headers, an
 
     [$forwardMail, $hodMail, $adminMail] = sentGmailRequests();
 
-    expect($forwardMail)->toContain('Subject: Fwd: Fee instalment request (SC-2026-000124)');
+    expect($forwardMail)->toContain('Subject: Fwd: Fee instalment request (SE-2026-000124)');
 
     foreach ([$hodMail, $adminMail] as $mail) {
-        expect($mail)->toContain('Subject: Re: Fee instalment request (SC-2026-000124)');
+        expect($mail)->toContain('Subject: Re: Fee instalment request (SE-2026-000124)');
     }
 
     expect($forwardMail)->toContain("Message-ID: <{$forward->rfc_message_id}>")
