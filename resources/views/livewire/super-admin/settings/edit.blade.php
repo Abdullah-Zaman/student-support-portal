@@ -10,6 +10,15 @@
         </div>
     </x-panel>
 
+    <x-panel :title="__('Closed applications')">
+        <div class="flex flex-col gap-4 px-[22px] py-5">
+            <flux:input type="number" wire:model="closed_visible_days_staff" :label="__('Staff: days on Recently closed')" :description="__('How long a finished application stays on the Recently closed tab of the Admin Officer, HOD and Dean. Each person can extend it for themselves. Between 1 and 365.')" min="1" max="365" />
+            <flux:input type="number" wire:model="closed_visible_days_student" :label="__('Students: days on Recently closed')" :description="__('How long a finished application stays in the Recently closed section of the student dashboard. It always stays in My applications. Between 1 and 365.')" min="1" max="365" />
+
+            <flux:button variant="primary" class="self-end" wire:click="save">{{ __('Save') }}</flux:button>
+        </div>
+    </x-panel>
+
     <x-panel :title="__('Forwarding')">
         <div class="flex flex-col gap-4 px-[22px] py-5">
             <flux:input type="email" wire:model="registrar_email" :label="__('Registrar email')" :description="__('HODs and Deans forward applications to this address. Leave blank to turn off forwarding to the Registrar.')" />

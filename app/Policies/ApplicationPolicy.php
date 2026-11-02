@@ -84,6 +84,31 @@ class ApplicationPolicy
         return $user->hasRole(RoleName::AdminOfficer->value) && $this->manages($user, $application);
     }
 
+    /**
+     * The Closed page (Recently closed and Archive) is for the Admin
+     * Officer, HOD and Dean. Which rows each sees is decided by the same
+     * scopes as their other lists.
+     */
+    public function viewClosed(User $user): bool
+    {
+        return $user->hasAnyRole([
+            RoleName::AdminOfficer->value,
+            RoleName::Hod->value,
+            RoleName::Dean->value,
+        ]);
+    }
+
+    /**
+     * Choosing how long a finished application stays on one's own
+     * "Recently closed" tab: only for an application the person can open.
+     */
+    public function keepVisible(User $user, Application $application): bool
+    {
+        return $this->viewClosed($user)
+            && $application->status->isFinished()
+            && $this->view($user, $application);
+    }
+
     public function create(User $user): bool
     {
         return $user->hasRole(RoleName::Student->value) && $user->status === UserStatus::Active;

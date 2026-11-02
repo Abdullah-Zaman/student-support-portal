@@ -64,7 +64,7 @@ class Dashboard extends Component
      */
     private function inbox(): Builder
     {
-        return Application::query()->forwardedTo(Auth::user());
+        return Application::query()->forwardedTo(Auth::user())->unfinished();
     }
 
     private function role(): string

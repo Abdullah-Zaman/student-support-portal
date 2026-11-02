@@ -72,6 +72,23 @@
             <x-stat-tile :label="__('Resolved')" icon="check-circle" :value="$stats['resolved']" />
         </section>
 
+        @if ($recentlyClosed->isNotEmpty())
+            <x-panel :title="__('Recently closed')" data-test="recently-closed">
+                @foreach ($recentlyClosed as $application)
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border-soft px-[22px] py-3.5 first:border-t-0" wire:key="closed-{{ $application->id }}">
+                        <a href="{{ route('student.applications.show', $application) }}" wire:navigate class="flex min-w-0 flex-col gap-0.5 no-underline">
+                            <span class="truncate font-semibold text-ink">{{ $application->subject }}</span>
+                            <span class="text-[13px] text-subtle tabular-nums">{{ $application->application_no }} &middot; {{ $application->finished_at->format('j M Y') }}</span>
+                        </a>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <x-status-badge :status="$application->status" />
+                            <x-final-message-button :application="$application" />
+                        </div>
+                    </div>
+                @endforeach
+            </x-panel>
+        @endif
+
         <div class="flex flex-wrap items-start gap-6">
             <x-panel :title="__('My applications')" class="min-w-0 flex-[999_1_640px]">
                 <x-slot:actions>

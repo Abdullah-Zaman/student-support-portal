@@ -439,6 +439,7 @@ class DemoSeeder extends Seeder
             'rejection_reason' => $appDef['rejection_reason'] ?? null,
             'resolved_at' => $status === ApplicationStatus::Resolved ? $concludedAt : null,
             'closed_at' => $status === ApplicationStatus::Closed ? $concludedAt : null,
+            'finished_at' => $status->isFinished() ? $concludedAt : null,
             'created_at' => $submittedAt,
             'updated_at' => $concludedAt,
         ];

@@ -48,6 +48,17 @@
 
                 @unless ($isSuperAdmin)
                     <flux:sidebar.item
+                        icon="archive-box"
+                        :href="route($routePrefix.'closed')"
+                        :current="request()->routeIs($routePrefix.'closed')"
+                        wire:navigate
+                        :class="$navItemClass"
+                        data-test="sidebar-closed"
+                    >
+                        {{ __('Closed') }}
+                    </flux:sidebar.item>
+
+                    <flux:sidebar.item
                         icon="lifebuoy"
                         :href="route('support.index')"
                         :current="request()->routeIs('support.*')"

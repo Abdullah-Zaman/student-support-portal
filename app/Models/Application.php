@@ -11,6 +11,7 @@ use App\Enums\ForwardTarget;
 use App\Enums\MessageType;
 use App\Enums\RoleName;
 use App\Models\Concerns\ScopedToAdminDepartment;
+use App\Support\ClosedApplications;
 use Carbon\CarbonInterface;
 use Database\Factories\ApplicationFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
@@ -29,6 +31,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property ApplicationPriority $priority
  * @property ForwardTarget|null $forwarded_to
  * @property int $department_id
+ * @property CarbonInterface|null $finished_at
  */
 class Application extends Model
 {
@@ -50,6 +53,7 @@ class Application extends Model
         'rejection_reason',
         'resolved_at',
         'closed_at',
+        'finished_at',
     ];
 
     protected function casts(): array
@@ -60,7 +64,22 @@ class Application extends Model
             'forwarded_to' => ForwardTarget::class,
             'resolved_at' => 'datetime',
             'closed_at' => 'datetime',
+            'finished_at' => 'datetime',
         ];
+    }
+
+    /**
+     * finished_at follows the status: stamped when the application moves
+     * into closed, resolved or rejected, cleared when it goes back to an
+     * open status. An explicitly assigned value is kept.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $application) {
+            if ($application->isDirty('status') && ! $application->isDirty('finished_at')) {
+                $application->finished_at = $application->status->isFinished() ? now() : null;
+            }
+        });
     }
 
     public function getActivitylogOptions(): LogOptions
@@ -133,6 +152,17 @@ class Application extends Model
     public function events(): HasMany
     {
         return $this->hasMany(ApplicationEvent::class);
+    }
+
+    /**
+     * Each staff member's own "Keep visible" choice. Always constrain by
+     * user_id: one person's row must never reach another person.
+     *
+     * @return HasMany<ApplicationClosedVisibility, $this>
+     */
+    public function closedVisibility(): HasMany
+    {
+        return $this->hasMany(ApplicationClosedVisibility::class);
     }
 
     /**
@@ -270,6 +300,76 @@ class Application extends Model
     public function isFinal(): bool
     {
         return in_array($this->status, [ApplicationStatus::Closed, ApplicationStatus::Rejected], true);
+    }
+
+    /**
+     * Closed, resolved and rejected applications.
+     *
+     * @param  Builder<Application>  $query
+     * @return Builder<Application>
+     */
+    public function scopeFinished(Builder $query): Builder
+    {
+        return $query->whereIn($query->qualifyColumn('status'), ApplicationStatus::finished());
+    }
+
+    /**
+     * Applications that are still being worked on.
+     *
+     * @param  Builder<Application>  $query
+     * @return Builder<Application>
+     */
+    public function scopeUnfinished(Builder $query): Builder
+    {
+        return $query->whereNotIn($query->qualifyColumn('status'), ApplicationStatus::finished());
+    }
+
+    /**
+     * Finished applications still inside this staff member's visible
+     * window: their own "Keep visible" date when they set one, else
+     * finished_at plus the staff default.
+     *
+     * @param  Builder<Application>  $query
+     * @return Builder<Application>
+     */
+    public function scopeRecentlyClosedFor(Builder $query, User $staff): Builder
+    {
+        $own = fn (QueryBuilder $visibility) => $visibility
+            ->select(DB::raw(1))
+            ->from('application_closed_visibility')
+            ->whereColumn('application_closed_visibility.application_id', $query->qualifyColumn('id'))
+            ->where('application_closed_visibility.user_id', $staff->id);
+
+        return $query->finished()->where(fn (Builder $window) => $window
+            ->whereExists(fn ($visibility) => $own($visibility)->where('application_closed_visibility.visible_until', '>', now()))
+            ->orWhere(fn (Builder $default) => $default
+                ->whereNotExists($own)
+                ->where($query->qualifyColumn('finished_at'), '>', now()->subDays(ClosedApplications::staffDays()))));
+    }
+
+    /**
+     * A student's own finished applications inside the dashboard window.
+     *
+     * @param  Builder<Application>  $query
+     * @return Builder<Application>
+     */
+    public function scopeRecentlyClosedForStudent(Builder $query): Builder
+    {
+        return $query->finished()
+            ->where($query->qualifyColumn('finished_at'), '>', now()->subDays(ClosedApplications::studentDays()));
+    }
+
+    /**
+     * When this finished application leaves the given staff member's
+     * "Recently closed" tab. Pass their own visibility row, if any.
+     */
+    public function closedVisibleUntil(?ApplicationClosedVisibility $own): ?CarbonInterface
+    {
+        if ($own !== null) {
+            return $own->visible_until;
+        }
+
+        return $this->finished_at?->copy()->addDays(ClosedApplications::staffDays());
     }
 
     /**

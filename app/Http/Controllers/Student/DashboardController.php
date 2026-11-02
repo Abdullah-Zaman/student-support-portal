@@ -27,6 +27,13 @@ class DashboardController extends Controller
             ->take(4)
             ->get();
 
+        $recentlyClosed = Application::query()
+            ->where('student_id', $student->id)
+            ->recentlyClosedForStudent()
+            ->with('category')
+            ->orderByDesc('finished_at')
+            ->get();
+
         $openRequests = ApplicationMessage::query()
             ->whereIn('type', [MessageType::InfoRequest->value, MessageType::DocumentRequest->value])
             ->whereNull('responded_at')
@@ -61,6 +68,7 @@ class DashboardController extends Controller
         return view('student.dashboard', [
             'schedule' => StudentSchedule::for($student, Auth::user()->department_id),
             'applications' => $applications,
+            'recentlyClosed' => $recentlyClosed,
             'openRequest' => $openRequests->first(),
             'openRequestCount' => $openRequests->count(),
             'latestEvents' => $latestEvents,

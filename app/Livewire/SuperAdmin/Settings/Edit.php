@@ -4,6 +4,7 @@ namespace App\Livewire\SuperAdmin\Settings;
 
 use App\Actions\Forwarding\ForwardApplication;
 use App\Models\Setting;
+use App\Support\ClosedApplications;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
@@ -16,6 +17,10 @@ class Edit extends Component
 
     public int $body_max_length;
 
+    public int $closed_visible_days_staff;
+
+    public int $closed_visible_days_student;
+
     /**
      * Where forwards to the Registrar go (emailed in Phase D).
      */
@@ -27,6 +32,8 @@ class Edit extends Component
 
         $this->subject_max_length = (int) Setting::get('applications.subject_max_length', '100');
         $this->body_max_length = (int) Setting::get('applications.body_max_length', '500');
+        $this->closed_visible_days_staff = ClosedApplications::staffDays();
+        $this->closed_visible_days_student = ClosedApplications::studentDays();
         $this->registrar_email = (string) ForwardApplication::registrarEmail();
     }
 
@@ -37,11 +44,15 @@ class Edit extends Component
         $validated = $this->validate([
             'subject_max_length' => ['required', 'integer', 'between:50,200'],
             'body_max_length' => ['required', 'integer', 'between:200,2000'],
+            'closed_visible_days_staff' => ['required', 'integer', 'between:1,365'],
+            'closed_visible_days_student' => ['required', 'integer', 'between:1,365'],
             'registrar_email' => ['nullable', 'string', 'email', 'max:255'],
         ]);
 
         Setting::set('applications.subject_max_length', (string) $validated['subject_max_length']);
         Setting::set('applications.body_max_length', (string) $validated['body_max_length']);
+        Setting::set(ClosedApplications::STAFF_DAYS_SETTING, (string) $validated['closed_visible_days_staff']);
+        Setting::set(ClosedApplications::STUDENT_DAYS_SETTING, (string) $validated['closed_visible_days_student']);
         Setting::set(ForwardApplication::REGISTRAR_EMAIL_SETTING, $validated['registrar_email'] ? strtolower($validated['registrar_email']) : null);
 
         Flux::toast(variant: 'success', text: __('Settings saved.'));

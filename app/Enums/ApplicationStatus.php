@@ -11,4 +11,20 @@ enum ApplicationStatus: string
     case Resolved = 'resolved';
     case Closed = 'closed';
     case Rejected = 'rejected';
+
+    /**
+     * Closed, resolved and rejected: the application's work is done.
+     */
+    public function isFinished(): bool
+    {
+        return in_array($this, self::finished(), true);
+    }
+
+    /**
+     * @return list<self>
+     */
+    public static function finished(): array
+    {
+        return [self::Resolved, self::Closed, self::Rejected];
+    }
 }

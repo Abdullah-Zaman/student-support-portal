@@ -27,6 +27,7 @@ use App\Livewire\Notifications\Index as NotificationsIndex;
 use App\Livewire\Reviewer\Applications\Index as ReviewerApplicationsIndex;
 use App\Livewire\Reviewer\Applications\Show as ReviewerApplicationsShow;
 use App\Livewire\Reviewer\Dashboard as ReviewerDashboard;
+use App\Livewire\Staff\Closed\Index as StaffClosedIndex;
 use App\Livewire\Student\Announcements\Index as StudentAnnouncementsIndex;
 use App\Livewire\Student\Applications\Create as ApplicationsCreate;
 use App\Livewire\Student\Applications\Index as ApplicationsIndex;
@@ -135,6 +136,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value])
 
         Route::livewire('applications', AdminApplicationsIndex::class)->name('applications.index');
         Route::livewire('applications/{application}', AdminApplicationsShow::class)->name('applications.show');
+        Route::livewire('closed', StaffClosedIndex::class)->name('closed');
         Route::livewire('inbox', CorrespondenceInbox::class)->name('inbox');
 
         Route::livewire('students', AdminStudentsIndex::class)->name('students.index');
@@ -204,6 +206,7 @@ foreach ([RoleName::Hod, RoleName::Dean] as $reviewerRole) {
             Route::livewire('dashboard', ReviewerDashboard::class)->name('dashboard');
             Route::livewire('applications', ReviewerApplicationsIndex::class)->name('applications.index');
             Route::livewire('applications/{application}', ReviewerApplicationsShow::class)->name('applications.show');
+            Route::livewire('closed', StaffClosedIndex::class)->name('closed');
             Route::livewire('inbox', CorrespondenceInbox::class)->name('inbox');
             Route::livewire('notifications', NotificationsIndex::class)->name('notifications.index');
 
