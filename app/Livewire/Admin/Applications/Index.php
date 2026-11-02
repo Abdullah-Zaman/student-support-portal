@@ -58,13 +58,6 @@ class Index extends Component
     #[Url]
     public string $forwarded = '';
 
-    /**
-     * Finished applications stay hidden until this is on, a status is
-     * chosen, or a search is typed (so search finds everything).
-     */
-    #[Url]
-    public bool $showFinished = false;
-
     #[Url]
     public string $sort = 'created_at';
 
@@ -78,7 +71,7 @@ class Index extends Component
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['search', 'status', 'priority', 'category_id', 'semester', 'date_from', 'date_to', 'department_id', 'forwarded', 'showFinished', ...$this->studentProfileFilterProperties()], true)) {
+        if (in_array($property, ['search', 'status', 'priority', 'category_id', 'semester', 'date_from', 'date_to', 'department_id', 'forwarded', ...$this->studentProfileFilterProperties()], true)) {
             $this->resetPage();
         }
     }
@@ -148,7 +141,6 @@ class Index extends Component
             })
             ->when($this->hasStudentProfileFilters(), fn (Builder $query) => $query->whereHas('student', fn (Builder $query) => $this->applyStudentProfileFilters($query)))
             ->when($this->status !== '', fn (Builder $query) => $query->where('status', $this->status))
-            ->when(! $this->showFinished && $this->status === '' && $this->search === '', fn (Builder $query) => $query->whereNotIn('status', ApplicationStatus::finished()))
             ->when($this->priority !== '', fn (Builder $query) => $query->where('priority', $this->priority))
             ->when($this->category_id !== '', fn (Builder $query) => $query->where('category_id', $this->category_id))
             ->when($this->semester !== '', fn (Builder $query) => $query->where('semester_at_submission', $this->semester))
