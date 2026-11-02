@@ -131,12 +131,22 @@ class ApplicationPolicy
     }
 
     /**
-     * Sending an info or document request — same rule as sendMessage;
-     * kept as a separate ability name since it's a distinct action.
+     * Sending an info or document request: unlike a message, never on a
+     * finished (closed, resolved or rejected) application, since that
+     * would silently move a resolved one back to Info Required.
      */
     public function sendRequest(User $user, Application $application): bool
     {
-        return $this->sendMessage($user, $application);
+        return $this->manages($user, $application) && ! $application->status->isFinished();
+    }
+
+    /**
+     * Only the department's own Admin Officer (or Super Admin), and only
+     * once the application is closed, resolved or rejected.
+     */
+    public function reopen(User $user, Application $application): bool
+    {
+        return $this->manages($user, $application) && $application->status->isFinished();
     }
 
     public function updateStatus(User $user, Application $application): bool

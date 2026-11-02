@@ -254,6 +254,11 @@
                     <div class="px-[22px] py-5 text-sm text-subtle">
                         {{ __('This application is :status and cannot be changed further.', ['status' => \Illuminate\Support\Str::headline($application->status->value)]) }}
                     </div>
+                    @can('reopen', $application)
+                        <div class="px-[22px] pb-5">
+                            <x-reopen-modal :max="$this->messageMaxLength()" />
+                        </div>
+                    @endcan
                 </x-panel>
             @elseif ($this->isResolved)
                 <x-panel :title="__('Close')">
@@ -272,6 +277,10 @@
                                 <flux:button variant="primary" class="w-full">{{ __('Close application') }}</flux:button>
                             </x-slot:trigger>
                         </x-confirm-modal>
+
+                        @can('reopen', $application)
+                            <x-reopen-modal :max="$this->messageMaxLength()" />
+                        @endcan
                     </div>
                 </x-panel>
             @else

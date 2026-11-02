@@ -71,6 +71,7 @@ class ApplicationEvent extends Model
             ApplicationEventType::Closed => __(':number was closed.', ['number' => $applicationNo]),
             ApplicationEventType::Rejected => __(':number was rejected.', ['number' => $applicationNo]),
             ApplicationEventType::Forwarded => __(':number was forwarded to the :target for review.', ['number' => $applicationNo, 'target' => $this->forwardTargetLabel()]),
+            ApplicationEventType::Reopened => __(':number was reopened.', ['number' => $applicationNo]),
         };
     }
 
@@ -99,6 +100,9 @@ class ApplicationEvent extends Model
             ApplicationEventType::Closed => __('Application closed.'),
             ApplicationEventType::Rejected => __('Application rejected.'),
             ApplicationEventType::Forwarded => __('Forwarded to the :target.', ['target' => $this->forwardTargetLabel($forStaff)]),
+            ApplicationEventType::Reopened => $forStaff
+                ? __('Application reopened (was :from).', ['from' => self::humanizeValue((string) $this->from_value)])
+                : __('Application reopened and under review again.'),
         };
     }
 

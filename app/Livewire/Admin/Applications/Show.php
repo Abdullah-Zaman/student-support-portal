@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin\Applications;
 
+use App\Actions\Applications\ReopenApplication;
 use App\Concerns\ForwardsApplications;
 use App\Enums\ApplicationEventType;
 use App\Enums\ApplicationPriority;
@@ -69,6 +70,10 @@ class Show extends Component
     public string $message_body = '';
 
     public string $request_body = '';
+
+    public string $reopen_reason = '';
+
+    public string $reopen_message = '';
 
     public function mount(Application $application): void
     {
@@ -394,7 +399,7 @@ class Show extends Component
     private function createRequest(MessageType $type, string $modalName, string $successMessage): void
     {
         $this->authorize('sendRequest', $this->application);
-        $this->guardNotFinal();
+        abort_if($this->application->status->isFinished(), 403);
 
         if ($this->hasOpenRequest()) {
             $this->addError('request_body', __('There is already an open request waiting for the student\'s response.'));
@@ -422,6 +427,30 @@ class Show extends Component
 
         $this->modal($modalName)->close();
         Flux::toast(variant: 'success', text: $successMessage);
+    }
+
+    public function reopen(ReopenApplication $reopenApplication): void
+    {
+        $this->authorize('reopen', $this->application);
+
+        $validated = $this->validate([
+            'reopen_reason' => ['required', 'string', 'max:500'],
+            'reopen_message' => ['nullable', 'string', 'max:'.self::MESSAGE_MAX_LENGTH],
+        ]);
+
+        $reopenApplication->handle(
+            $this->application,
+            Auth::user(),
+            $validated['reopen_reason'],
+            trim((string) $validated['reopen_message']),
+        );
+
+        $this->reset('reopen_reason', 'reopen_message');
+        $this->application->refresh();
+        unset($this->timeline, $this->hasOpenRequest, $this->isFinal, $this->isResolved);
+
+        $this->modal('confirm-reopen')->close();
+        Flux::toast(variant: 'success', text: __('Application reopened.'));
     }
 
     public function addNote(): void

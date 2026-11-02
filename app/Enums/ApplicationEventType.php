@@ -16,4 +16,5 @@ enum ApplicationEventType: string
     case Closed = 'closed';
     case Rejected = 'rejected';
     case Forwarded = 'forwarded';
+    case Reopened = 'reopened';
 }

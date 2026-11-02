@@ -150,6 +150,7 @@
                                             \App\Enums\ApplicationEventType::Closed => 'lock-closed',
                                             \App\Enums\ApplicationEventType::Rejected => 'x-circle',
                                             \App\Enums\ApplicationEventType::Forwarded => 'arrow-right-circle',
+                                            \App\Enums\ApplicationEventType::Reopened => 'arrow-path-rounded-square',
                                         };
                                     @endphp
                                     <div class="flex gap-3">

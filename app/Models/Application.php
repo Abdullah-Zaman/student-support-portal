@@ -32,6 +32,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property ForwardTarget|null $forwarded_to
  * @property int $department_id
  * @property CarbonInterface|null $finished_at
+ * @property CarbonInterface|null $resolved_at
+ * @property CarbonInterface|null $closed_at
  */
 class Application extends Model
 {
