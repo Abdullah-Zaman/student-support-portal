@@ -131,6 +131,7 @@ test('the status filter can be reset back to showing everything', function () {
         ->set('status', 'resolved')
         ->assertDontSee('Submitted one')
         ->set('status', '')
+        ->set('showFinished', true)
         ->assertSee('Submitted one')
         ->assertSee('Resolved one');
 });
@@ -291,4 +292,57 @@ test('the new response badge disappears once the admin has opened the applicatio
     Livewire::actingAs($admin)
         ->test(Index::class)
         ->assertDontSee('New response');
+});
+
+test('finished applications are hidden by default and shown with the Show finished toggle', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $student = createStudentUser($department);
+    createApplicationInDepartment($department, $student)->update(['subject' => 'Still open one', 'status' => ApplicationStatus::UnderReview]);
+    foreach (ApplicationStatus::finished() as $status) {
+        createApplicationInDepartment($department, $student)->update(['subject' => 'Done as '.$status->value, 'status' => $status]);
+    }
+
+    Livewire::actingAs($admin)->test(Index::class)
+        ->assertSee('Still open one')
+        ->assertDontSee('Done as closed')
+        ->assertDontSee('Done as resolved')
+        ->assertDontSee('Done as rejected')
+        ->set('showFinished', true)
+        ->assertSee('Still open one')
+        ->assertSee('Done as closed')
+        ->assertSee('Done as resolved')
+        ->assertSee('Done as rejected');
+});
+
+test('choosing a finished status shows those rows without the toggle', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $student = createStudentUser($department);
+    createApplicationInDepartment($department, $student)->update(['subject' => 'Closed one', 'status' => ApplicationStatus::Closed]);
+    createApplicationInDepartment($department, $student)->update(['subject' => 'Open one', 'status' => ApplicationStatus::Submitted]);
+
+    Livewire::actingAs($admin)->test(Index::class)
+        ->set('status', ApplicationStatus::Closed->value)
+        ->assertSee('Closed one')
+        ->assertDontSee('Open one');
+});
+
+test('the header search finds a finished application', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $student = createStudentUser($department);
+    createApplicationInDepartment($department, $student)->update(['subject' => 'Old finished case', 'status' => ApplicationStatus::Rejected]);
+
+    Livewire::withQueryParams(['search' => $student->student->registration_no])
+        ->actingAs($admin)
+        ->test(Index::class)
+        ->assertSee('Old finished case');
+});
+
+test('the Show finished choice is read from the URL', function () {
+    Livewire::withQueryParams(['showFinished' => '1'])
+        ->actingAs(createAdminOfficer())
+        ->test(Index::class)
+        ->assertSet('showFinished', true);
 });

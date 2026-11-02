@@ -32,6 +32,9 @@ class Index extends Component
     #[Url]
     public string $status = '';
 
+    #[Url]
+    public bool $showFinished = false;
+
     /**
      * Required by FiltersByStudentProfile; reviewers have no department picker.
      */
@@ -44,7 +47,7 @@ class Index extends Component
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['status', ...$this->studentProfileFilterProperties()], true)) {
+        if (in_array($property, ['status', 'showFinished', ...$this->studentProfileFilterProperties()], true)) {
             $this->resetPage();
         }
     }
@@ -85,6 +88,7 @@ class Index extends Component
             ])
             ->withMax(['forwards as forwarded_at' => fn (Builder $query) => $query->where('to_party', $role)], 'created_at')
             ->when($this->status !== '', fn (Builder $query) => $query->where('status', $this->status))
+            ->when(! $this->showFinished && $this->status === '', fn (Builder $query) => $query->whereNotIn('status', ApplicationStatus::finished()))
             ->when($this->hasStudentProfileFilters(), fn (Builder $query) => $query->whereHas('student', fn (Builder $query) => $this->applyStudentProfileFilters($query)))
             ->orderByDesc('forwarded_at')
             ->paginate(15);

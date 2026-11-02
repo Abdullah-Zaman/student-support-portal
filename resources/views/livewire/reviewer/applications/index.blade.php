@@ -11,6 +11,10 @@
             </flux:select>
         </div>
 
+        <div class="flex basis-40 items-center pb-2">
+            <flux:switch wire:model.live="showFinished" :label="__('Show finished')" />
+        </div>
+
         <x-student-profile-filters :programs="$this->programs" :batches="$this->batches" />
 
         @if ($this->hasActiveFilters)

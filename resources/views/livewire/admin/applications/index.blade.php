@@ -31,6 +31,10 @@
                 </flux:select>
             </div>
 
+            <div class="flex basis-40 items-center pb-2">
+                <flux:switch wire:model.live="showFinished" :label="__('Show finished')" />
+            </div>
+
             <div class="flex min-w-0 flex-1 basis-40 flex-col gap-1">
                 <flux:select wire:model.live="priority" :label="__('Priority')">
                     <flux:select.option value="">{{ __('All priorities') }}</flux:select.option>

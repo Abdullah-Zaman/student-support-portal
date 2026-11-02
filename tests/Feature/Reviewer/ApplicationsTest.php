@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ApplicationStatus;
 use App\Enums\ForwardTarget;
 use App\Enums\RemarkType;
 use App\Livewire\Reviewer\Applications\Index;
@@ -153,4 +154,26 @@ test('an HOD can download attachments only of applications forwarded to them', f
 
     $this->actingAs($hod)->get(route('applications.attachments.show', $allowed))->assertOk();
     $this->actingAs($hod)->get(route('applications.attachments.show', $denied))->assertForbidden();
+});
+
+test('forwarded finished applications are hidden until Show finished or a finished status is chosen', function () {
+    $department = Department::factory()->create();
+    $hod = createHod($department);
+    $admin = createAdminOfficer($department);
+    foreach (['Active forward' => ApplicationStatus::InProgress, 'Finished forward' => ApplicationStatus::Resolved] as $subject => $status) {
+        $application = createApplicationInDepartment($department, createStudentUser($department));
+        $application->update(['subject' => $subject, 'status' => $status]);
+        recordForward($application, ForwardTarget::Hod, $admin);
+    }
+
+    Livewire::actingAs($hod)
+        ->test(Index::class)
+        ->assertSee('Active forward')
+        ->assertDontSee('Finished forward')
+        ->set('showFinished', true)
+        ->assertSee('Finished forward')
+        ->set('showFinished', false)
+        ->set('status', ApplicationStatus::Resolved->value)
+        ->assertSee('Finished forward')
+        ->assertDontSee('Active forward');
 });
