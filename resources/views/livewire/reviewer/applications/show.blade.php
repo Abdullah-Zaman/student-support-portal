@@ -85,6 +85,8 @@
         </div>
 
         <aside class="flex min-w-0 flex-1 basis-80 flex-col gap-6">
+            <x-reopen-deadline-panel :application="$application" :can-extend="auth()->user()->can('extendReopenDeadline', $application)" />
+
             @if ($application->isFinal())
                 <x-panel :title="__('Actions')">
                     <div class="px-[22px] py-5 text-sm text-subtle">

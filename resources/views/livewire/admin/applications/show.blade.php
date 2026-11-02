@@ -250,6 +250,8 @@
                 </x-panel>
             @endif
 
+            <x-reopen-deadline-panel :application="$application" :can-extend="auth()->user()->can('extendReopenDeadline', $application)" />
+
             @if ($this->isFinal)
                 <x-panel :title="__('Actions')">
                     <div class="px-[22px] py-5 text-sm text-subtle">

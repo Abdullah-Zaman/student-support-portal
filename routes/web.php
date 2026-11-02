@@ -11,6 +11,7 @@ use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PublicTimetableController;
 use App\Http\Controllers\Student\AnnouncementAcknowledgementController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
+use App\Http\Controllers\Student\ReopenApplicationController;
 use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
 use App\Http\Controllers\SupportRequestAttachmentController;
 use App\Http\Controllers\TimetableFileController;
@@ -128,6 +129,9 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::Student->value, Require
         Route::livewire('applications', ApplicationsIndex::class)->name('applications.index');
         Route::livewire('applications/create', ApplicationsCreate::class)->name('applications.create');
         Route::livewire('applications/{application}', ApplicationsShow::class)->name('applications.show');
+        Route::post('applications/{application}/reopen', ReopenApplicationController::class)
+            ->middleware('throttle:10,1')
+            ->name('applications.reopen');
 
         Route::livewire('notifications', NotificationsIndex::class)->name('notifications.index');
         Route::livewire('announcements', StudentAnnouncementsIndex::class)->name('announcements.index');

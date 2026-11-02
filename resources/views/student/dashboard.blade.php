@@ -82,7 +82,11 @@
                         </a>
                         <div class="flex flex-wrap items-center gap-3">
                             <x-status-badge :status="$application->status" />
-                            <x-final-message-button :application="$application" />
+                            <x-final-message-button :application="$application">
+                                <x-slot:actions>
+                                    <x-student-reopen-form :application="$application" />
+                                </x-slot:actions>
+                            </x-final-message-button>
                         </div>
                     </div>
                 @endforeach

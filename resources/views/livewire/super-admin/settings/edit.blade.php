@@ -19,6 +19,14 @@
         </div>
     </x-panel>
 
+    <x-panel :title="__('Student reopen')">
+        <div class="flex flex-col gap-4 px-[22px] py-5">
+            <flux:input type="number" wire:model="student_reopen_days" :label="__('Days a student can reopen')" :description="__('A student can reopen their own resolved or closed application for this many days after it was finished. The Admin Officer or HOD can extend it for one application. Between 1 and 365.')" min="1" max="365" />
+
+            <flux:button variant="primary" class="self-end" wire:click="save">{{ __('Save') }}</flux:button>
+        </div>
+    </x-panel>
+
     <x-panel :title="__('Forwarding')">
         <div class="flex flex-col gap-4 px-[22px] py-5">
             <flux:input type="email" wire:model="registrar_email" :label="__('Registrar email')" :description="__('HODs and Deans forward applications to this address. Leave blank to turn off forwarding to the Registrar.')" />

@@ -3,6 +3,7 @@
 namespace App\Livewire\Reviewer\Applications;
 
 use App\Actions\Forwarding\AddRemark;
+use App\Concerns\ExtendsReopenDeadline;
 use App\Concerns\ForwardsApplications;
 use App\Enums\CorrespondenceEmailStatus;
 use App\Enums\RemarkType;
@@ -26,7 +27,7 @@ use Livewire\Component;
 #[Title('Application Details')]
 class Show extends Component
 {
-    use ForwardsApplications;
+    use ExtendsReopenDeadline, ForwardsApplications;
 
     #[Locked]
     public Application $application;

@@ -12,6 +12,7 @@ use App\Enums\MessageType;
 use App\Enums\RoleName;
 use App\Models\Concerns\ScopedToAdminDepartment;
 use App\Support\ClosedApplications;
+use App\Support\StudentReopen;
 use Carbon\CarbonInterface;
 use Database\Factories\ApplicationFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,6 +33,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property ForwardTarget|null $forwarded_to
  * @property int $department_id
  * @property CarbonInterface|null $finished_at
+ * @property CarbonInterface|null $reopen_until
  * @property CarbonInterface|null $resolved_at
  * @property CarbonInterface|null $closed_at
  */
@@ -56,6 +58,7 @@ class Application extends Model
         'resolved_at',
         'closed_at',
         'finished_at',
+        'reopen_until',
     ];
 
     protected function casts(): array
@@ -67,6 +70,7 @@ class Application extends Model
             'resolved_at' => 'datetime',
             'closed_at' => 'datetime',
             'finished_at' => 'datetime',
+            'reopen_until' => 'datetime',
         ];
     }
 
@@ -324,6 +328,32 @@ class Application extends Model
     public function scopeUnfinished(Builder $query): Builder
     {
         return $query->whereNotIn($query->qualifyColumn('status'), ApplicationStatus::finished());
+    }
+
+    /**
+     * Whether the student may still reopen this application: only a
+     * resolved or closed one (never rejected), and only before the
+     * deadline.
+     */
+    public function isReopenableByStudent(): bool
+    {
+        $deadline = $this->studentReopenDeadline();
+
+        return $deadline !== null && now()->lt($deadline);
+    }
+
+    /**
+     * The last moment the student may reopen: the extended date staff set
+     * on the application, else finished_at plus the reopen days setting.
+     * Null for an application that is not resolved or closed.
+     */
+    public function studentReopenDeadline(): ?CarbonInterface
+    {
+        if (! in_array($this->status, [ApplicationStatus::Resolved, ApplicationStatus::Closed], true) || $this->finished_at === null) {
+            return null;
+        }
+
+        return $this->reopen_until ?? $this->finished_at->copy()->addDays(StudentReopen::days());
     }
 
     /**

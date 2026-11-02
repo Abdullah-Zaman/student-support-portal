@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Applications;
 
 use App\Actions\Applications\ReopenApplication;
+use App\Concerns\ExtendsReopenDeadline;
 use App\Concerns\ForwardsApplications;
 use App\Enums\ApplicationEventType;
 use App\Enums\ApplicationPriority;
@@ -32,7 +33,7 @@ use Livewire\Component;
 #[Title('Application Details')]
 class Show extends Component
 {
-    use ForwardsApplications;
+    use ExtendsReopenDeadline, ForwardsApplications;
 
     /**
      * Status values selectable from the generic "change status" action.

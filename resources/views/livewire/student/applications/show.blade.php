@@ -3,10 +3,22 @@
         <x-slot:actions>
             <div class="flex flex-wrap items-center gap-2">
                 <x-status-badge :status="$application->status" />
-                <x-final-message-button :application="$application" />
+                <x-final-message-button :application="$application">
+                    <x-slot:actions>
+                        <x-student-reopen-form :application="$application" />
+                    </x-slot:actions>
+                </x-final-message-button>
             </div>
         </x-slot:actions>
     </x-page-header>
+
+    @can('reopenAsStudent', $application)
+        <x-panel :title="__('Reopen this application')">
+            <div class="px-[22px] py-4">
+                <x-student-reopen-form :application="$application" />
+            </div>
+        </x-panel>
+    @endcan
 
     <div class="flex flex-wrap items-start gap-6">
         <div class="flex min-w-0 flex-[999_1_640px] flex-col gap-6">

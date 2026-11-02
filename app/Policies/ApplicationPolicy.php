@@ -149,6 +149,37 @@ class ApplicationPolicy
         return $this->manages($user, $application) && $application->status->isFinished();
     }
 
+    /**
+     * A student reopens only their own resolved or closed application,
+     * and only before its reopen deadline.
+     */
+    public function reopenAsStudent(User $user, Application $application): bool
+    {
+        return $user->hasRole(RoleName::Student->value)
+            && $user->student?->id === $application->student_id
+            && $application->isReopenableByStudent();
+    }
+
+    /**
+     * Moving the student's reopen deadline: the department's Admin
+     * Officer, or the HOD the application was forwarded to. Never the
+     * Dean, and only while the student could still use it (resolved or
+     * closed).
+     */
+    public function extendReopenDeadline(User $user, Application $application): bool
+    {
+        if ($application->studentReopenDeadline() === null) {
+            return false;
+        }
+
+        if ($user->hasRole(RoleName::Hod->value)) {
+            return $application->isForwardedTo($user);
+        }
+
+        return $user->hasRole(RoleName::AdminOfficer->value)
+            && $user->department_id === $application->department_id;
+    }
+
     public function updateStatus(User $user, Application $application): bool
     {
         return $this->manages($user, $application);
