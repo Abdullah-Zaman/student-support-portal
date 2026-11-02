@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ApplicationEventType;
 use App\Enums\ApplicationPriority;
 use App\Enums\ApplicationStatus;
 use App\Enums\CorrespondenceParty;
@@ -10,6 +11,7 @@ use App\Enums\ForwardTarget;
 use App\Enums\MessageType;
 use App\Enums\RoleName;
 use App\Models\Concerns\ScopedToAdminDepartment;
+use Carbon\CarbonInterface;
 use Database\Factories\ApplicationFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -204,6 +207,60 @@ class Application extends Model
                 ->where('from_party', CorrespondenceParty::AdminOfficer)
                 ->orWhere('to_party', CorrespondenceParty::AdminOfficer)),
         );
+    }
+
+    /**
+     * The department's last word to the student on a resolved, rejected or
+     * closed application: the resolution note, the rejection reason, or
+     * the message typed while closing (an admin message sent in the ten
+     * minutes up to the closure, else the earlier resolution note). Null
+     * for an application that is still open; a null body means the
+     * department added no message.
+     *
+     * @return array{label: string, body: string|null, at: CarbonInterface|null}|null
+     */
+    public function finalMessage(): ?array
+    {
+        return match ($this->status) {
+            ApplicationStatus::Resolved => $this->finalNote(__('Resolution note'), $this->resolution_note, $this->resolved_at),
+            ApplicationStatus::Rejected => $this->finalNote(
+                __('Rejection reason'),
+                $this->rejection_reason,
+                $this->events()->where('event_type', ApplicationEventType::Rejected)->latest('id')->value('created_at'),
+            ),
+            ApplicationStatus::Closed => $this->closingMessage(),
+            default => null,
+        };
+    }
+
+    /**
+     * @return array{label: string, body: string|null, at: CarbonInterface|null}
+     */
+    private function closingMessage(): array
+    {
+        $closedAt = $this->closed_at ?? $this->updated_at;
+
+        $message = $this->messages()
+            ->where('type', MessageType::Message)
+            ->whereBetween('created_at', [$closedAt->copy()->subMinutes(10), $closedAt->copy()->addMinute()])
+            ->latest('id')
+            ->first();
+
+        if ($message !== null) {
+            return ['label' => __('Closing message'), 'body' => $message->body, 'at' => $message->created_at];
+        }
+
+        return $this->finalNote(__('Resolution note'), $this->resolution_note, $this->resolved_at);
+    }
+
+    /**
+     * @return array{label: string, body: string|null, at: CarbonInterface|null}
+     */
+    private function finalNote(string $label, ?string $body, mixed $at): array
+    {
+        $body = filled($body) ? $body : null;
+
+        return ['label' => $label, 'body' => $body, 'at' => $body !== null && $at !== null ? Date::parse($at) : null];
     }
 
     /**

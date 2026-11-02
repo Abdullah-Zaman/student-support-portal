@@ -1,7 +1,10 @@
 <div class="flex flex-col gap-6 py-8">
     <x-page-header :title="$application->subject" :subtitle="$application->application_no">
         <x-slot:actions>
-            <x-status-badge :status="$application->status" />
+            <div class="flex flex-wrap items-center gap-2">
+                <x-status-badge :status="$application->status" />
+                <x-final-message-button :application="$application" />
+            </div>
         </x-slot:actions>
     </x-page-header>
 

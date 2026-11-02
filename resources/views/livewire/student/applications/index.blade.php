@@ -51,7 +51,12 @@
                                 </td>
                                 <td class="px-3 py-3.5 text-ink-soft">{{ $application->category->name }}</td>
                                 <td class="px-3 py-3.5 whitespace-nowrap text-ink-soft">{{ $application->created_at->format('j M, g:i A') }}</td>
-                                <td class="px-[22px] py-3.5"><x-status-badge :status="$application->status" /></td>
+                                <td class="px-[22px] py-3.5">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <x-status-badge :status="$application->status" />
+                                        <x-final-message-button :application="$application" />
+                                    </div>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
