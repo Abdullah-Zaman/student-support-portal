@@ -50,6 +50,28 @@ test('a valid upload is stored as a 256x256 jpeg under a random name', function 
     $this->assertDatabaseHas('activity_log', ['description' => 'profile photo uploaded', 'causer_id' => $user->id]);
 });
 
+test('the photo is saved as soon as the upload finishes, without a second click', function () {
+    Livewire::actingAs(createStudentUser())->test(ProfilePhoto::class)
+        ->assertSeeHtml('x-on:livewire-upload-finish="uploading = false; $wire.save()"')
+        ->assertDontSeeHtml('data-test="profile-photo-save"');
+});
+
+test('the card checks the size in the browser and explains failed uploads', function () {
+    Livewire::actingAs(createStudentUser())->test(ProfilePhoto::class)
+        ->assertSeeHtml('maxBytes: '.(ProfilePhoto::MAX_KILOBYTES * 1024))
+        ->assertSee('The photo must not be larger than 2 MB.')
+        ->assertSee('The photo could not be uploaded. It may be too large, or the connection was lost. Try a smaller image.')
+        ->assertSeeHtml('data-test="profile-photo-client-error"');
+});
+
+test('the server error for a photo that is too large is shown on the card', function () {
+    Livewire::actingAs(createStudentUser())->test(ProfilePhoto::class)
+        ->set('photo', oversizedJpeg())
+        ->call('save')
+        ->assertSee('The photo must not be larger than 2 MB.')
+        ->assertSeeHtml('data-test="profile-photo-error"');
+});
+
 test('a non-image file with an image extension is refused', function () {
     $user = createStudentUser();
 

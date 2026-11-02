@@ -20,6 +20,8 @@ class ProfilePhoto extends Component
 {
     use WithFileUploads;
 
+    public const MAX_KILOBYTES = 2048;
+
     private const MAX_UPLOADS_PER_HOUR = 10;
 
     public ?TemporaryUploadedFile $photo = null;
@@ -51,7 +53,7 @@ class ProfilePhoto extends Component
         RateLimiter::hit($throttleKey, 3600);
 
         $this->validate([
-            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::MAX_KILOBYTES, 'dimensions:max_width=4096,max_height=4096'],
         ], [
             'photo.max' => __('The photo must not be larger than 2 MB.'),
             'photo.dimensions' => __('The photo must not be larger than 4096 x 4096 pixels.'),
