@@ -30,6 +30,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property bool $has_password
+ * @property string|null $avatar_path
+ * @property Carbon|null $avatar_updated_at
  * @property UserStatus $status
  * @property string|null $email_signature
  * @property string|null $mail_to_email
@@ -67,6 +69,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'status' => UserStatus::class,
             'is_test' => 'boolean',
             'last_login_at' => 'datetime',
+            'avatar_updated_at' => 'datetime',
         ];
     }
 
@@ -226,6 +229,22 @@ class User extends Authenticatable implements MustVerifyEmail
         return Str::length($initials) > 1
             ? Str::substr($initials, 0, 1).Str::substr($initials, -1)
             : $initials;
+    }
+
+    /**
+     * The URL of the profile photo, versioned so a new photo shows
+     * immediately despite browser caching. Null when there is none.
+     */
+    public function avatarUrl(): ?string
+    {
+        if ($this->avatar_path === null) {
+            return null;
+        }
+
+        return route('profile-photos.show', [
+            'user' => $this,
+            'v' => $this->avatar_updated_at->timestamp ?? 0,
+        ]);
     }
 
     /**

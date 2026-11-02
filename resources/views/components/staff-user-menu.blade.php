@@ -1,11 +1,6 @@
 @php
     $user = auth()->user();
     $roleLabel = __($user->staffRole()?->label() ?? 'Admin Officer');
-    $initials = collect(preg_split('/\s+/', trim($user->name)))
-        ->filter()
-        ->take(2)
-        ->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))
-        ->implode('');
 @endphp
 
 <div class="relative mt-auto" x-data="{ open: false }" x-on:keydown.escape.window="open = false" x-on:click.outside="open = false">
@@ -17,7 +12,7 @@
         x-on:click="open = ! open"
         data-test="sidebar-user-menu-button"
     >
-        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F3E8FF] text-sm font-bold text-[#4A2C42]">{{ $initials }}</span>
+        <x-avatar :user="$user" />
         <span class="flex min-w-0 flex-1 flex-col items-start gap-1 leading-tight">
             <span class="w-full truncate text-sm font-semibold">{{ $user->name }}</span>
             <span class="rounded-full bg-[#F3E8FF] px-2 py-0.5 text-xs font-semibold text-[#4A2C42]">{{ $roleLabel }}</span>
@@ -33,9 +28,12 @@
         class="absolute inset-x-0 bottom-full z-50 mb-2 overflow-hidden rounded-xl border border-border bg-white text-ink shadow-lg"
         data-test="sidebar-user-menu"
     >
-        <div class="border-b border-[#EFEAED] px-4 py-3">
-            <p class="m-0 truncate text-sm font-semibold text-ink">{{ $user->name }}</p>
-            <p class="m-0 text-xs text-subtle">{{ $roleLabel }}</p>
+        <div class="flex items-center gap-3 border-b border-[#EFEAED] px-4 py-3">
+            <x-avatar :user="$user" />
+            <div class="min-w-0">
+                <p class="m-0 truncate text-sm font-semibold text-ink">{{ $user->name }}</p>
+                <p class="m-0 text-xs text-subtle">{{ $roleLabel }}</p>
+            </div>
         </div>
 
         <a href="{{ route('profile.edit') }}" wire:navigate role="menuitem" class="flex min-h-11 items-center gap-2.5 px-4 text-sm text-ink-soft hover:bg-page" data-test="sidebar-profile-link">

@@ -21,7 +21,7 @@
 
         <section aria-label="{{ __('Your profile') }}" class="flex flex-wrap items-center gap-x-10 gap-y-5 rounded-[14px] border border-border bg-white px-6 py-5">
             <div class="flex flex-1 basis-64 items-center gap-3.5">
-                <flux:avatar size="lg" :name="auth()->user()->name" :initials="auth()->user()->initials()" class="bg-avatar! text-plum-link!" />
+                <x-avatar :user="auth()->user()" size="lg" />
                 <div class="flex flex-col gap-0.5">
                     <span class="text-[17px] font-bold text-ink">{{ auth()->user()->name }}</span>
                     <span class="text-sm text-muted">{{ auth()->user()->student?->program?->name }}</span>

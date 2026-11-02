@@ -4,6 +4,8 @@ namespace App\Policies;
 
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
+use App\Models\Application;
+use App\Models\Scopes\AdminDepartmentScope;
 use App\Models\User;
 use App\Support\TestUserCreation;
 
@@ -57,6 +59,40 @@ class UserPolicy
     public function reactivate(User $user, User $target): bool
     {
         return $user->hasRole(RoleName::SuperAdmin->value);
+    }
+
+    /**
+     * A profile photo: always your own; any staff member's photo to every
+     * logged-in user; a student's photo only to the Super Admin, the Admin
+     * Officer of the student's department, and an HOD or Dean the
+     * student's application was forwarded to.
+     */
+    public function viewPhoto(User $user, User $owner): bool
+    {
+        if ($user->is($owner) || $owner->staffRole() !== null) {
+            return true;
+        }
+
+        if (! $owner->hasRole(RoleName::Student->value)) {
+            return false;
+        }
+
+        if ($user->hasRole(RoleName::SuperAdmin->value)) {
+            return true;
+        }
+
+        if ($user->hasRole(RoleName::AdminOfficer->value)) {
+            return $user->department_id !== null && $user->department_id === $owner->department_id;
+        }
+
+        if ($user->isReviewer() && $owner->student !== null) {
+            return Application::withoutGlobalScope(AdminDepartmentScope::class)
+                ->where('student_id', $owner->student->id)
+                ->forwardedTo($user)
+                ->exists();
+        }
+
+        return false;
     }
 
     private function isLastActiveSuperAdmin(User $target): bool

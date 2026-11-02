@@ -15,7 +15,8 @@
     <div class="flex flex-wrap items-start gap-6">
         <div class="flex min-w-0 flex-[999_1_640px] flex-col gap-6">
             <x-panel :title="__('Student')">
-                <dl class="m-0 flex flex-wrap gap-x-10 gap-y-4 px-[22px] py-5">
+                <dl class="m-0 flex flex-wrap items-center gap-x-10 gap-y-4 px-[22px] py-5">
+                    <div><x-avatar :user="$application->student->user" size="lg" /></div>
                     <div class="flex flex-col gap-1">
                         <dt class="text-xs font-semibold tracking-[0.06em] text-subtle uppercase">{{ __('Name') }}</dt>
                         <dd class="m-0 text-[15px] font-semibold">{{ $application->student->user->name }}</dd>

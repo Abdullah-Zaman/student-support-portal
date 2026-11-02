@@ -2,6 +2,10 @@
     <x-page-header :title="__('My Profile')" :subtitle="__('Your academic record. Contact the SE Admin Office to change anything other than your semester and section.')" />
 
     <x-card class="max-w-2xl">
+        <livewire:settings.profile-photo />
+
+        <flux:separator class="my-6" />
+
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div class="flex flex-col gap-1">
                 <span class="text-xs font-semibold tracking-[0.06em] text-subtle uppercase">{{ __('Full name') }}</span>

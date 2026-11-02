@@ -14,6 +14,8 @@
     <div class="flex flex-wrap items-start gap-6">
         <div class="flex min-w-0 flex-[999_1_640px] flex-col gap-6">
             <x-card>
+                <x-avatar :user="$student->user" size="xl" class="mb-5" />
+
                 <dl class="m-0 flex flex-wrap gap-x-10 gap-y-4">
                     <div class="flex flex-col gap-1">
                         <dt class="text-xs font-semibold tracking-[0.06em] text-subtle uppercase">{{ __('Program') }}</dt>

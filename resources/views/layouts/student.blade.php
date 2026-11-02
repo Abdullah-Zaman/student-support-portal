@@ -67,7 +67,7 @@
 
                 <flux:dropdown position="bottom" align="end">
                     <button type="button" class="flex min-h-11 items-center gap-2.5 rounded-xl bg-white/12 py-1 pr-2 pl-1 text-white" data-test="user-menu-button">
-                        <flux:avatar size="sm" :name="auth()->user()->name" :initials="auth()->user()->initials()" />
+                        <x-avatar :user="auth()->user()" size="sm" />
                         <span class="hidden flex-col items-start leading-tight sm:flex">
                             <span class="text-sm font-semibold">{{ auth()->user()->name }}</span>
                             <span class="text-xs text-white/80">{{ __('Student') }}</span>
@@ -77,7 +77,7 @@
 
                     <flux:menu>
                         <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-                            <flux:avatar :name="auth()->user()->name" :initials="auth()->user()->initials()" />
+                            <x-avatar :user="auth()->user()" />
 
                             <div class="grid flex-1 text-start text-sm leading-tight">
                                 <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>

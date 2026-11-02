@@ -7,6 +7,7 @@ use App\Http\Controllers\ApplicationAttachmentController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\CorrespondenceAttachmentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PublicTimetableController;
 use App\Http\Controllers\Student\AnnouncementAcknowledgementController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
@@ -78,6 +79,10 @@ Route::get('auth/google/connect', [GoogleAuthController::class, 'connect'])
 Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])
     ->middleware('throttle:10,1')
     ->name('google.callback');
+
+Route::get('profile-photos/{user}', [ProfilePhotoController::class, 'show'])
+    ->middleware('auth')
+    ->name('profile-photos.show');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
