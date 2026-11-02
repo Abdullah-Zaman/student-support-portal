@@ -121,8 +121,18 @@
             @endcan
 
             <x-panel :title="__('Messages')">
+                <div class="flex flex-col" wire:key="conversation-thread">
+                    @forelse ($this->conversation as $conversationMessage)
+                        <div wire:key="conversation-{{ $conversationMessage->id }}">
+                            <x-message-timeline-item :message="$conversationMessage" show-role />
+                        </div>
+                    @empty
+                        <x-empty-note>{{ __('No messages yet.') }}</x-empty-note>
+                    @endforelse
+                </div>
+
                 @if ($this->isFinal)
-                    <x-empty-note>
+                    <x-empty-note class="border-t border-border-soft">
                         {{ __('This application is :status. No further messages can be sent.', ['status' => \Illuminate\Support\Str::headline($application->status->value)]) }}
                     </x-empty-note>
                 @else
@@ -253,18 +263,18 @@
             <x-reopen-deadline-panel :application="$application" :can-extend="auth()->user()->can('extendReopenDeadline', $application)" />
 
             @if ($this->isFinal)
-                <x-panel :title="__('Actions')">
+                <x-panel :title="__('Actions')" wire:key="actions-final">
                     <div class="px-[22px] py-5 text-sm text-subtle">
                         {{ __('This application is :status and cannot be changed further.', ['status' => \Illuminate\Support\Str::headline($application->status->value)]) }}
                     </div>
                     @can('reopen', $application)
-                        <div class="px-[22px] pb-5">
+                        <div class="px-[22px] pb-5" wire:key="reopen-final">
                             <x-reopen-modal :max="$this->messageMaxLength()" />
                         </div>
                     @endcan
                 </x-panel>
             @elseif ($this->isResolved)
-                <x-panel :title="__('Close')">
+                <x-panel :title="__('Close')" wire:key="close-resolved">
                     <div class="flex flex-col gap-3 px-[22px] py-4">
                         <p class="m-0 text-sm text-subtle">{{ __('This application has been resolved. Closing it is final.') }}</p>
 
@@ -282,12 +292,14 @@
                         </x-confirm-modal>
 
                         @can('reopen', $application)
-                            <x-reopen-modal :max="$this->messageMaxLength()" />
+                            <div wire:key="reopen-resolved">
+                                <x-reopen-modal :max="$this->messageMaxLength()" />
+                            </div>
                         @endcan
                     </div>
                 </x-panel>
             @else
-                <x-panel :title="__('Priority')">
+                <x-panel :title="__('Priority')" wire:key="open-priority">
                     <div class="flex flex-col gap-3 px-[22px] py-4">
                         <flux:select wire:model="priority_input" :label="__('Priority')">
                             @foreach (\App\Enums\ApplicationPriority::cases() as $priority)
@@ -310,7 +322,7 @@
                     </div>
                 </x-panel>
 
-                <x-panel :title="__('Status')">
+                <x-panel :title="__('Status')" wire:key="open-status">
                     <div class="flex flex-col gap-3 px-[22px] py-4">
                         <flux:select wire:model="status_input" :label="__('New status')" :placeholder="__('Choose a status')">
                             <flux:select.option value="submitted">{{ __('Submitted') }}</flux:select.option>
@@ -335,7 +347,7 @@
                     </div>
                 </x-panel>
 
-                <x-panel :title="__('Resolve')">
+                <x-panel :title="__('Resolve')" wire:key="open-resolve">
                     <div class="flex flex-col gap-3 px-[22px] py-4">
                         <flux:textarea wire:model="resolution_note" :label="__('Resolution note')" rows="3" :placeholder="__('What was done to resolve this?')" />
 
@@ -354,7 +366,7 @@
                     </div>
                 </x-panel>
 
-                <x-panel :title="__('Reject')">
+                <x-panel :title="__('Reject')" wire:key="open-reject">
                     <div class="flex flex-col gap-3 px-[22px] py-4">
                         <flux:textarea wire:model="rejection_reason" :label="__('Rejection reason')" rows="3" :placeholder="__('Why is this application being rejected?')" />
 
@@ -373,7 +385,7 @@
                     </div>
                 </x-panel>
 
-                <x-panel :title="__('Close')">
+                <x-panel :title="__('Close')" wire:key="open-close">
                     <div class="flex flex-col gap-3 px-[22px] py-4">
                         <p class="m-0 text-sm text-subtle">{{ __('Close this application without resolving or rejecting it. This is final.') }}</p>
 

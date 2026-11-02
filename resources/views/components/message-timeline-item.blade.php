@@ -1,6 +1,7 @@
 @props([
     'message',
     'rail' => false,
+    'showRole' => false,
 ])
 
 @php
@@ -20,6 +21,10 @@
         default => ['label' => __('Waiting for response'), 'color' => '#7A4A00'],
     };
 
+    $roleLabel = $showRole
+        ? \App\Enums\RoleName::tryFrom((string) $message->sender->roles->first()?->name)?->label()
+        : null;
+
     $railIcon = match ($message->type) {
         \App\Enums\MessageType::Message => 'chat-bubble-left-ellipsis',
         \App\Enums\MessageType::InfoRequest => 'question-mark-circle',
@@ -38,7 +43,7 @@
         <span class="mt-1.5 size-2 shrink-0 rounded-full bg-plum-link"></span>
     @endif
     <div class="flex min-w-0 flex-col gap-1">
-        <span class="text-[13px] font-semibold text-subtle">{{ $message->sender->name }} &middot; {{ $label }}</span>
+        <span class="text-[13px] font-semibold text-subtle">{{ $message->sender->name }}@if ($roleLabel) ({{ __($roleLabel) }})@endif &middot; {{ $label }}</span>
 
         @if ($message->body !== '')
             <p class="m-0 text-sm leading-relaxed whitespace-pre-line text-ink-soft">{{ $message->body }}</p>

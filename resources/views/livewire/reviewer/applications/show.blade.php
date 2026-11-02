@@ -88,14 +88,14 @@
             <x-reopen-deadline-panel :application="$application" :can-extend="auth()->user()->can('extendReopenDeadline', $application)" />
 
             @if ($application->isFinal())
-                <x-panel :title="__('Actions')">
+                <x-panel :title="__('Actions')" wire:key="actions-final">
                     <div class="px-[22px] py-5 text-sm text-subtle">
                         {{ __('This application is :status. No more remarks or forwards.', ['status' => \Illuminate\Support\Str::headline($application->status->value)]) }}
                     </div>
                 </x-panel>
             @else
                 @can('remark', $application)
-                    <x-panel :title="__('Add a remark')">
+                    <x-panel :title="__('Add a remark')" wire:key="open-remark">
                         <form wire:submit="addRemark" class="flex flex-col gap-3 px-[22px] py-4">
                             <flux:radio.group wire:model.live="remark_type" :label="__('Your remark')">
                                 @foreach (\App\Enums\RemarkType::cases() as $type)
@@ -116,7 +116,7 @@
                 @endcan
 
                 @if ($this->forwardOptions !== [])
-                    <x-panel :title="__('Forward onward')">
+                    <x-panel :title="__('Forward onward')" wire:key="open-forward">
                         <x-forward-form :options="$this->forwardOptions" />
                     </x-panel>
                 @endif

@@ -9,6 +9,7 @@ use App\Enums\ApplicationEventType;
 use App\Enums\ApplicationPriority;
 use App\Enums\ApplicationStatus;
 use App\Enums\MessageType;
+use App\Enums\RoleName;
 use App\Models\Application;
 use App\Models\ApplicationEvent;
 use App\Models\ApplicationMessage;
@@ -86,6 +87,10 @@ class Show extends Component
         // The admin is now looking at this application, so any unread
         // student responses are no longer "new" for the list/dashboard.
         $this->application->unreadStudentResponses()->update(['read_at' => now()]);
+
+        if (session()->has('application_reopened')) {
+            Flux::toast(variant: 'success', text: session('application_reopened'));
+        }
     }
 
     /**
@@ -103,6 +108,18 @@ class Show extends Component
         $messages = $this->application->messages()->with(['sender', 'attachments'])->get();
 
         return $events->concat($messages)->sortByDesc('created_at')->values();
+    }
+
+    /**
+     * The whole conversation, oldest first, in every status. Internal
+     * notes live in their own table and are never part of it.
+     *
+     * @return EloquentCollection<int, ApplicationMessage>
+     */
+    #[Computed]
+    public function conversation(): EloquentCollection
+    {
+        return $this->application->messages()->with(['sender.roles', 'attachments'])->oldest()->oldest('id')->get();
     }
 
     /**
@@ -148,7 +165,7 @@ class Show extends Component
 
     protected function afterForwarding(): void
     {
-        unset($this->timeline);
+        unset($this->timeline, $this->conversation);
     }
 
     public function messageMaxLength(): int
@@ -182,7 +199,7 @@ class Show extends Component
             'visible_to_student' => false,
         ]);
 
-        unset($this->timeline);
+        unset($this->timeline, $this->conversation);
 
         $this->modal('confirm-update-priority')->close();
         Flux::toast(variant: 'success', text: __('Priority updated.'));
@@ -216,7 +233,7 @@ class Show extends Component
             'visible_to_student' => true,
         ]);
 
-        unset($this->timeline, $this->hasOpenRequest);
+        unset($this->timeline, $this->conversation, $this->hasOpenRequest);
 
         $this->application->student->user->notify(new ApplicationStatusChanged($this->application, $this->application->status));
 
@@ -252,7 +269,7 @@ class Show extends Component
             'visible_to_student' => true,
         ]);
 
-        unset($this->timeline, $this->hasOpenRequest);
+        unset($this->timeline, $this->conversation, $this->hasOpenRequest);
 
         $this->application->student->user->notify(new ApplicationResolved($this->application, $validated));
 
@@ -287,7 +304,7 @@ class Show extends Component
             'visible_to_student' => true,
         ]);
 
-        unset($this->timeline, $this->hasOpenRequest);
+        unset($this->timeline, $this->conversation, $this->hasOpenRequest);
 
         $this->application->student->user->notify(new ApplicationRejected($this->application, $validated));
 
@@ -337,7 +354,7 @@ class Show extends Component
             'visible_to_student' => true,
         ]);
 
-        unset($this->timeline, $this->hasOpenRequest);
+        unset($this->timeline, $this->conversation, $this->hasOpenRequest);
 
         $this->application->student->user->notify(new ApplicationClosed(
             $this->application,
@@ -380,7 +397,7 @@ class Show extends Component
         ]);
 
         $this->message_body = '';
-        unset($this->timeline);
+        unset($this->timeline, $this->conversation);
 
         $this->application->student->user->notify(new AdminMessageReceived($this->application, $validated));
 
@@ -422,7 +439,7 @@ class Show extends Component
         $this->application->update(['status' => ApplicationStatus::InfoRequired]);
 
         $this->request_body = '';
-        unset($this->timeline, $this->hasOpenRequest);
+        unset($this->timeline, $this->conversation, $this->hasOpenRequest);
 
         $this->application->student->user->notify(new ApplicationInfoRequested($this->application, $type, $validated));
 
@@ -447,11 +464,14 @@ class Show extends Component
         );
 
         $this->reset('reopen_reason', 'reopen_message');
-        $this->application->refresh();
-        unset($this->timeline, $this->hasOpenRequest, $this->isFinal, $this->isResolved);
 
-        $this->modal('confirm-reopen')->close();
-        Flux::toast(variant: 'success', text: __('Application reopened.'));
+        session()->flash('application_reopened', __('Application reopened.'));
+
+        $this->redirectRoute(
+            (Auth::user()->hasRole(RoleName::SuperAdmin->value) ? 'super-admin.' : 'admin.').'applications.show',
+            $this->application,
+            navigate: true,
+        );
     }
 
     public function addNote(): void
