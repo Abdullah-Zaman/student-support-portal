@@ -276,6 +276,10 @@ class ForwardApplication
             throw ValidationException::withMessages(['forward_recipients' => __('Choose an available office and contact.')]);
         }
 
+        if ($contact->isDemo()) {
+            throw ValidationException::withMessages(['forward_recipients' => __(':name is a demo contact and cannot receive forwards. Choose a real contact.', ['name' => $contact->name])]);
+        }
+
         return [
             'office_contact_id' => $contact->id,
             'to_name' => $contact->name,

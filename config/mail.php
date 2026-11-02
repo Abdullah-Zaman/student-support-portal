@@ -31,6 +31,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Require Always-To Outside Production
+    |--------------------------------------------------------------------------
+    |
+    | When true, a non-production app refuses to send any email while
+    | MAIL_ALWAYS_TO is empty, so a misconfigured copy of the portal can
+    | never reach real recipients. Off in production (where mail must go
+    | out) and in the test environment.
+    |
+    */
+
+    'require_always_to' => env('MAIL_REQUIRE_ALWAYS_TO', ! in_array(env('APP_ENV', 'production'), ['production', 'testing'], true)),
+
+    /*
+    |--------------------------------------------------------------------------
     | Student Mail Redirect (non-production only)
     |--------------------------------------------------------------------------
     |

@@ -4,6 +4,7 @@ namespace App\Support\Gmail;
 
 use App\Models\GoogleAccount;
 use App\Models\User;
+use App\Support\Mail\MailSafetyGuard;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
@@ -30,12 +31,19 @@ class GmailSender
      * of the same conversation to keep it in one thread in their mailbox
      * (Gmail also needs the same subject for that).
      *
+     * @throws GmailSendBlocked when the non-production mail guard forbids sending
      * @throws GmailNotConnected when the sender must (re)connect Gmail
      * @throws RequestException when Gmail rejects the message
      * @throws ConnectionException when Google cannot be reached
      */
     public function send(User $sender, Email $email, ?string $threadId = null): GmailSentMessage
     {
+        $blockedReason = MailSafetyGuard::blockedReason();
+
+        if ($blockedReason !== null) {
+            throw new GmailSendBlocked($blockedReason);
+        }
+
         $account = $sender->googleAccount;
 
         if ($account === null) {

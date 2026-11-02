@@ -6,6 +6,7 @@ use App\Enums\CorrespondenceEmailStatus;
 use App\Models\CorrespondenceMessage;
 use App\Support\Correspondence\CorrespondenceEmailBuilder;
 use App\Support\Gmail\GmailNotConnected;
+use App\Support\Gmail\GmailSendBlocked;
 use App\Support\Gmail\GmailSender;
 use App\Support\Gmail\GmailSentMessage;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -13,6 +14,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -67,6 +69,11 @@ class SendCorrespondenceEmail implements ShouldBeUnique, ShouldQueue
 
         try {
             $sent = $this->send($gmail, $builder, $message);
+        } catch (GmailSendBlocked $exception) {
+            Log::warning('Correspondence email not sent: '.$exception->getMessage(), ['correspondence_message_id' => $message->id]);
+            $this->markFailed($exception->getMessage());
+
+            return;
         } catch (GmailNotConnected $exception) {
             $message->forwardGroupRows()->update(['email_status' => CorrespondenceEmailStatus::AwaitingGmail, 'email_error' => $exception->getMessage()]);
 

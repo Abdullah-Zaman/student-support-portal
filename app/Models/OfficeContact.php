@@ -20,6 +20,9 @@ use Spatie\Activitylog\Support\LogOptions;
  */
 class OfficeContact extends Model
 {
+    /** Seeded demo contacts carry this in their designation and never receive mail. */
+    public const DEMO_MARKER = '[demo]';
+
     /** @use HasFactory<OfficeContactFactory> */
     use HasFactory, LogsActivity;
 
@@ -36,6 +39,11 @@ class OfficeContact extends Model
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    public function isDemo(): bool
+    {
+        return str_contains((string) $this->designation, self::DEMO_MARKER);
     }
 
     public function getActivitylogOptions(): LogOptions

@@ -28,7 +28,7 @@ use RuntimeException;
  */
 class DemoOfficesSeeder extends Seeder
 {
-    public const DEMO_MARKER = '[demo]';
+    public const DEMO_MARKER = OfficeContact::DEMO_MARKER;
 
     public function run(): void
     {

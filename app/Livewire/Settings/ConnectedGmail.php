@@ -5,6 +5,7 @@ namespace App\Livewire\Settings;
 use App\Models\GoogleAccount;
 use App\Support\Correspondence\CorrespondenceEmailBuilder;
 use App\Support\Gmail\GmailNotConnected;
+use App\Support\Gmail\GmailSendBlocked;
 use App\Support\Gmail\GmailSender;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -90,6 +91,10 @@ class ConnectedGmail extends Component
 
         try {
             $gmail->send($user, $email);
+        } catch (GmailSendBlocked $exception) {
+            Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+            return;
         } catch (GmailNotConnected $exception) {
             unset($this->account);
             Flux::toast(variant: 'danger', text: $exception->getMessage());

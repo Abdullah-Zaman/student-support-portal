@@ -10,6 +10,7 @@ use App\Listeners\RecordSuccessfulLogin;
 use App\Models\User;
 use App\Policies\ActivityPolicy;
 use App\Support\BrandedMailMessage;
+use App\Support\Mail\MailSafetyGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -17,11 +18,13 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -113,5 +116,17 @@ class AppServiceProvider extends ServiceProvider
         if (! app()->isProduction() && is_string($redirectTo) && $redirectTo !== '') {
             Mail::alwaysTo($redirectTo);
         }
+
+        Event::listen(MessageSending::class, function (): ?bool {
+            $blockedReason = MailSafetyGuard::blockedReason();
+
+            if ($blockedReason === null) {
+                return null;
+            }
+
+            Log::warning($blockedReason);
+
+            return false;
+        });
     }
 }
