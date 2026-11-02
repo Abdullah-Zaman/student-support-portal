@@ -1,10 +1,10 @@
 <x-layouts::auth :title="__('Log in')">
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-4">
         <x-auth-header :title="__('Welcome back')" :description="__('Log in with your university email to continue.')" />
 
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-[18px]">
+        <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-3.5">
             @csrf
 
             <div

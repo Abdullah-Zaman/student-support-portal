@@ -5,19 +5,19 @@
     </head>
     <body class="min-h-screen bg-page antialiased">
         <div class="flex min-h-screen flex-wrap">
-            <section class="flex min-h-[560px] flex-1 basis-[520px] flex-col justify-between gap-12 bg-plum-dark p-12 text-white sm:p-14">
+            <section class="flex flex-1 basis-[520px] flex-col justify-between gap-8 bg-plum-dark p-8 text-white sm:p-10 lg:min-h-0">
                 <span class="text-[13px] font-semibold tracking-[0.08em] text-white/72 uppercase">Department of Software Engineering</span>
 
-                <div class="flex max-w-[520px] flex-col gap-7">
-                    <x-superior-logo white class="h-14 w-auto" />
+                <div class="flex max-w-[520px] flex-col gap-5">
+                    <x-superior-logo white class="h-11 w-auto" />
 
-                    <h1 class="font-display m-0 text-[48px] leading-[1.1] font-medium tracking-tight">Student Support Portal</h1>
+                    <h1 class="font-display m-0 text-[40px] leading-[1.1] font-medium tracking-tight">Student Support Portal</h1>
 
-                    <p class="m-0 text-[17px] leading-relaxed text-white/82">
+                    <p class="m-0 text-base leading-relaxed text-white/82">
                         Submit your application online, follow every step of its progress, and hear back from the Admin Office without a single trip to the counter.
                     </p>
 
-                    <div class="flex flex-col gap-4 pt-2">
+                    <div class="flex flex-col gap-3 pt-1">
                         <div class="flex items-start gap-3.5">
                             <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10">
                                 <flux:icon icon="document-text" variant="outline" class="size-4.5 text-white" />
@@ -51,7 +51,7 @@
                 <span class="text-[13px] text-white/60">&copy; {{ now()->year }} Superior University, Lahore</span>
             </section>
 
-            <section class="flex flex-1 basis-[480px] items-center justify-center p-6 sm:p-12">
+            <section class="flex flex-1 basis-[480px] items-center justify-center p-6 sm:px-12 sm:py-6">
                 <div class="w-full max-w-[420px]">
                     {{ $slot }}
                 </div>

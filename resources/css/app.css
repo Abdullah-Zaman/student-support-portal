@@ -142,3 +142,52 @@ select:focus[data-flux-control] {
         min-height: 2.75rem;
     }
 }
+
+/*
+ * Staff and student layouts: on desktop the header and sidebar stay in place
+ * and only the main area scrolls, so there is a single, subtle scrollbar.
+ */
+@media (width >= 64rem) {
+    body:has(> [data-flux-main]:not([data-flux-main-inset])) {
+        height: 100dvh;
+        overflow: hidden;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+
+    body > [data-flux-main]:not([data-flux-main-inset]) {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+
+[data-flux-main] {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(135 90 123 / 0.35) transparent;
+}
+
+[data-flux-main]::-webkit-scrollbar {
+    width: 8px;
+}
+
+[data-flux-main]::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+[data-flux-main]::-webkit-scrollbar-thumb {
+    background-color: rgb(135 90 123 / 0.35);
+    border-radius: 9999px;
+}
+
+[data-flux-main]::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(135 90 123 / 0.55);
+}
+
+/* Sidebar stays scrollable by wheel and touch but shows no scrollbar. */
+[data-flux-sidebar] {
+    scrollbar-width: none;
+}
+
+[data-flux-sidebar]::-webkit-scrollbar {
+    display: none;
+}

@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-4">
     <x-auth-header
         :title="__('Create an account')"
         :description="$this->programs->isEmpty()
@@ -6,7 +6,7 @@
             : __('Only students of :programs with a university email can register.', ['programs' => $this->programs->pluck('code')->join(', ', ' and ')])"
     />
 
-    <form wire:submit="register" class="flex flex-col gap-6">
+    <form wire:submit="register" class="flex flex-col gap-3.5">
         <!-- Name -->
         <x-validated-field>
             <flux:input
@@ -73,6 +73,7 @@
             </x-validated-field>
         @endunless
 
+        <div class="grid gap-3.5 sm:grid-cols-2">
         <!-- Password -->
         <x-validated-field>
             <flux:input
@@ -102,6 +103,7 @@
                 viewable
             />
         </x-validated-field>
+        </div>
 
         <div class="flex items-center justify-end">
             <flux:button type="submit" variant="primary" class="w-full" data-test="register-user-button">

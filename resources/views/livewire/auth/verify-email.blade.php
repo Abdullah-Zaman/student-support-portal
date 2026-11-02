@@ -1,6 +1,6 @@
 <x-layouts::auth :title="__('Email verification')">
-    <div class="flex flex-col items-center gap-6 text-center">
-        <span class="flex size-14 shrink-0 items-center justify-center rounded-full bg-plum/10">
+    <div class="flex flex-col items-center gap-4 text-center">
+        <span class="flex size-12 shrink-0 items-center justify-center rounded-full bg-plum/10">
             <flux:icon icon="envelope" variant="outline" class="size-7 text-plum" />
         </span>
 
