@@ -25,9 +25,11 @@ class Security extends Component
      */
     public function updatePassword(): void
     {
+        $hasPassword = Auth::user()->has_password;
+
         try {
             $validated = $this->validate([
-                'current_password' => $this->currentPasswordRules(),
+                'current_password' => $hasPassword ? $this->currentPasswordRules() : ['nullable'],
                 'password' => $this->passwordRules(),
             ]);
         } catch (ValidationException $e) {
@@ -36,9 +38,10 @@ class Security extends Component
             throw $e;
         }
 
-        Auth::user()->update([
+        Auth::user()->forceFill([
             'password' => $validated['password'],
-        ]);
+            'has_password' => true,
+        ])->save();
 
         $this->reset('current_password', 'password', 'password_confirmation');
 

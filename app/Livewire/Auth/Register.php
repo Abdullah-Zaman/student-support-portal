@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Auth;
 
+use App\Actions\Fortify\CreateNewUser;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\RegistrationValidationRules;
+use App\Http\Controllers\Auth\StudentGoogleAuthController;
 use App\Models\Program;
 use App\Support\Registration\RegistrationFormats;
 use App\Support\Registration\StudentEmailDomain;
@@ -14,6 +16,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -38,6 +41,34 @@ class Register extends Component
     public string $password = '';
 
     public string $password_confirmation = '';
+
+    /**
+     * Whether the email was verified by Google: it is then read-only and
+     * always taken from the session on submit, never from this component.
+     */
+    #[Locked]
+    public bool $viaGoogle = false;
+
+    public function mount(): void
+    {
+        $google = session(StudentGoogleAuthController::REGISTRATION_SESSION_KEY);
+
+        if (is_array($google) && filled($google['email'] ?? null)) {
+            $this->viaGoogle = true;
+            $this->email = (string) $google['email'];
+            $this->name = (string) ($google['name'] ?? '');
+        }
+    }
+
+    /**
+     * Drop the Google account and register with an email and password instead.
+     */
+    public function cancelGoogle(): void
+    {
+        session()->forget(StudentGoogleAuthController::REGISTRATION_SESSION_KEY);
+
+        $this->redirect(route('register', absolute: false), navigate: true);
+    }
 
     /**
      * Registration number is always uppercased live, as the student types.
@@ -136,7 +167,7 @@ class Register extends Component
             'registration_no' => $this->registrationNoRules($this->program ?: null),
             'email' => $this->emailRules($this->registration_no ?: null, null, $this->program ?: null),
             'current_semester' => $this->currentSemesterRules($this->isAlumniFormat),
-            'password' => $this->passwordRules(),
+            'password' => $this->viaGoogle && $this->password === '' ? null : $this->passwordRules(),
             default => null,
         };
     }
@@ -176,6 +207,12 @@ class Register extends Component
 
     public function register(CreatesNewUsers $creator, StatefulGuard $guard): void
     {
+        if ($this->viaGoogle) {
+            $this->registerWithGoogle($guard);
+
+            return;
+        }
+
         $user = $creator->create([
             'name' => $this->name,
             'registration_no' => $this->registration_no,
@@ -189,6 +226,35 @@ class Register extends Component
         event(new Registered($user));
 
         // SessionGuard::login() already regenerates the session ID.
+        $guard->login($user);
+
+        $this->redirect(route('dashboard', absolute: false), navigate: true);
+    }
+
+    private function registerWithGoogle(StatefulGuard $guard): void
+    {
+        $googleEmail = session(StudentGoogleAuthController::REGISTRATION_SESSION_KEY.'.email');
+
+        if (blank($googleEmail)) {
+            $this->cancelGoogle();
+
+            return;
+        }
+
+        $user = app(CreateNewUser::class)->createFromGoogle([
+            'name' => $this->name,
+            'registration_no' => $this->registration_no,
+            'email' => $googleEmail,
+            'program' => $this->program,
+            'current_semester' => $this->isAlumniFormat ? '' : $this->current_semester,
+            'password' => $this->password,
+            'password_confirmation' => $this->password_confirmation,
+        ]);
+
+        activity()->causedBy($user)->performedOn($user)->log('student registered with google');
+
+        session()->forget(StudentGoogleAuthController::REGISTRATION_SESSION_KEY);
+
         $guard->login($user);
 
         $this->redirect(route('dashboard', absolute: false), navigate: true);

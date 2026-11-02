@@ -29,6 +29,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string $password
+ * @property bool $has_password
  * @property UserStatus $status
  * @property string|null $email_signature
  * @property string|null $mail_to_email
@@ -46,6 +47,13 @@ class User extends Authenticatable implements MustVerifyEmail
     use HasFactory, HasRoles, LogsActivity, Notifiable;
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'has_password' => true,
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -55,6 +63,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'has_password' => 'boolean',
             'status' => UserStatus::class,
             'is_test' => 'boolean',
             'last_login_at' => 'datetime',

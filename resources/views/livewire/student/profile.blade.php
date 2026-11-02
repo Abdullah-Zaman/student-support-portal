@@ -29,6 +29,19 @@
             </div>
         </div>
 
+        @unless (auth()->user()->has_password)
+            <flux:separator class="my-6" />
+
+            <div class="flex flex-col items-start gap-3" data-test="set-password-prompt">
+                <div class="flex flex-col gap-1.5">
+                    <h2 class="m-0 text-[17px] font-bold text-ink">{{ __('Password') }}</h2>
+                    <p class="m-0 text-sm text-muted">{{ __('You signed up with Google, so you have no password yet. Set one if you also want to log in with your email and password.') }}</p>
+                </div>
+
+                <flux:button :href="route('security.edit')" variant="outline" class="min-h-11" wire:navigate>{{ __('Set a password') }}</flux:button>
+            </div>
+        @endunless
+
         <flux:separator class="my-6" />
 
         @unless (auth()->user()->student->is_alumni)

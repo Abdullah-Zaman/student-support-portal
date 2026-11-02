@@ -64,6 +64,10 @@ class GoogleAuthController extends Controller
             return $this->finishConnect($request);
         }
 
+        if ($intent === StudentGoogleAuthController::INTENT && $request->user() === null) {
+            return app(StudentGoogleAuthController::class)->finish($request);
+        }
+
         if ($intent === 'login' && $request->user() === null) {
             return $this->finishLogin($request);
         }

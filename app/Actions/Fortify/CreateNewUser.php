@@ -15,6 +15,7 @@ use App\Support\Registration\StudentEmailDomain;
 use App\Support\RegistrationNumber;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 
 class CreateNewUser implements CreatesNewUsers
@@ -29,6 +30,27 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        return $this->build($input, googleVerified: false);
+    }
+
+    /**
+     * Create a student whose university email Google has already verified:
+     * the account is active and verified at once, and the password is
+     * optional (an unusable random one is set when it is left empty).
+     *
+     * @param  array<string, string>  $input
+     */
+    public function createFromGoogle(array $input): User
+    {
+        return $this->build($input, googleVerified: true);
+    }
+
+    /**
+     * @param  array<string, string>  $input
+     */
+    private function build(array $input, bool $googleVerified): User
+    {
+        $hasPassword = ! $googleVerified || ($input['password'] ?? '') !== '';
         $input['registration_no'] = strtoupper(trim((string) ($input['registration_no'] ?? '')));
         $input['email'] = StudentEmailDomain::normalize((string) ($input['email'] ?? ''));
         $program = $input['program'] ?? null;
@@ -40,7 +62,7 @@ class CreateNewUser implements CreatesNewUsers
             'registration_no' => $this->registrationNoRules($program),
             'email' => $this->emailRules($input['registration_no'], null, $program),
             'current_semester' => $this->currentSemesterRules($format['is_alumni'] ?? false),
-            'password' => $this->passwordRules(),
+            'password' => $hasPassword ? $this->passwordRules() : ['nullable'],
         ], $this->registrationMessages())->validate();
 
         $isAlumni = $format['is_alumni'] ?? false;
@@ -48,14 +70,19 @@ class CreateNewUser implements CreatesNewUsers
 
         $program = Program::withoutGlobalScopes()->where('code', $validated['program'])->firstOrFail();
 
-        return DB::transaction(function () use ($validated, $batch, $program, $isAlumni) {
+        return DB::transaction(function () use ($validated, $batch, $program, $isAlumni, $googleVerified, $hasPassword) {
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => strtolower($validated['email']),
-                'password' => $validated['password'],
+                'password' => $hasPassword ? $validated['password'] : Str::random(64),
                 'department_id' => $program->department_id,
-                'status' => UserStatus::PendingVerification,
+                'status' => $googleVerified ? UserStatus::Active : UserStatus::PendingVerification,
+                'email_verified_at' => $googleVerified ? now() : null,
             ]);
+
+            if (! $hasPassword) {
+                $user->forceFill(['has_password' => false])->save();
+            }
 
             $user->assignRole(RoleName::Student->value);
 

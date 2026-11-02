@@ -75,6 +75,16 @@
             </flux:button>
         @endif
 
+        @if (filled(config('services.google.client_id')))
+            <div class="flex items-center gap-3 text-[13px] text-placeholder">
+                <span class="h-px flex-1 bg-border-soft"></span>
+                {{ __('Students') }}
+                <span class="h-px flex-1 bg-border-soft"></span>
+            </div>
+
+            <x-google-sign-in-button :href="route('google.student')" :label="__('Continue with Google')" />
+        @endif
+
         <div class="flex items-center gap-3 text-[13px] text-placeholder">
             <span class="h-px flex-1 bg-border-soft"></span>
             {{ __('New to the portal?') }}

@@ -6,6 +6,21 @@
             : __('Only students of :programs with a university email can register.', ['programs' => $this->programs->pluck('code')->join(', ', ' and ')])"
     />
 
+    @if ($viaGoogle)
+        <div class="flex items-start justify-between gap-3 rounded-lg border border-border-soft bg-[#FAF8F9] px-3 py-2.5 text-sm text-ink-soft" data-test="google-registration-notice">
+            <span>{{ __('Your email is confirmed by Google. Fill in the rest to finish.') }}</span>
+            <button type="button" wire:click="cancelGoogle" class="min-h-11 shrink-0 text-[13px] font-semibold text-plum-dark">{{ __('Use another way') }}</button>
+        </div>
+    @elseif (filled(config('services.google.client_id')))
+        <x-google-sign-in-button :href="route('google.student')" :label="__('Register with Google')" test="google-register-button" />
+
+        <div class="flex items-center gap-3 text-[13px] text-placeholder">
+            <span class="h-px flex-1 bg-border-soft"></span>
+            {{ __('or fill in your details') }}
+            <span class="h-px flex-1 bg-border-soft"></span>
+        </div>
+    @endif
+
     <form wire:submit="register" class="flex flex-col gap-3.5">
         <!-- Name -->
         <x-validated-field>
@@ -57,6 +72,7 @@
                 :label="__('University email')"
                 type="email"
                 required
+                :readonly="$viaGoogle"
                 autocomplete="email"
                 placeholder="name@superior.edu.pk"
             />
@@ -79,9 +95,9 @@
             <flux:input
                 wire:model.live="password"
                 wire:blur="blurred('password')"
-                :label="__('Password')"
+                :label="$viaGoogle ? __('Password (optional)') : __('Password')"
                 type="password"
-                required
+                :required="! $viaGoogle"
                 autocomplete="new-password"
                 :placeholder="__('Password')"
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
@@ -96,7 +112,7 @@
                 wire:blur="blurred('password_confirmation')"
                 :label="__('Confirm password')"
                 type="password"
-                required
+                :required="! $viaGoogle"
                 autocomplete="new-password"
                 :placeholder="__('Confirm password')"
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
