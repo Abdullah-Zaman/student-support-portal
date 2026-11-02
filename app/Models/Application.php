@@ -238,7 +238,7 @@ class Application extends Model
      */
     private function closingMessage(): array
     {
-        $closedAt = $this->closed_at ?? $this->updated_at;
+        $closedAt = Date::parse($this->closed_at ?? $this->updated_at);
 
         $message = $this->messages()
             ->where('type', MessageType::Message)
