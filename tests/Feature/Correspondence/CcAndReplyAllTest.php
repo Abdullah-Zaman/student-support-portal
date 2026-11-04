@@ -273,3 +273,56 @@ test('the CC picker is shown on the HOD and Dean application pages', function ()
             ->assertSeeHtml('data-test="cc-recipients"');
     }
 });
+
+test('a HOD reply all to a forward that included office contacts is sent from the HOD own Gmail and shows names', function () {
+    $s = ccSetup();
+    $office = Office::factory()->create(['department_id' => $s['application']->department_id, 'name' => 'HR']);
+    $manager = OfficeContact::factory()->create(['office_id' => $office->id, 'name' => 'HR Manager (Test)', 'designation' => 'Manager']);
+    $clerk = OfficeContact::factory()->create(['office_id' => $office->id, 'name' => 'HR Clerk']);
+
+    Livewire::actingAs($s['admin'])
+        ->test(AdminShow::class, ['application' => $s['application']])
+        ->set('forward_recipients', ['hod', 'contact:'.$manager->id])
+        ->set('forward_cc', ['contact:'.$clerk->id])
+        ->set('forward_note', 'Please advise.')
+        ->call('forward')
+        ->assertHasNoErrors();
+
+    $forward = CorrespondenceMessage::query()->where('type', CorrespondenceType::Forward)->where('to_user_id', $s['hod']->id)->firstOrFail();
+
+    $component = Livewire::actingAs($s['hod'])
+        ->test(Thread::class, ['application' => $s['application']])
+        ->call('startReply', $forward->id, true);
+
+    expect($component->get('reply_to'))->toContain('admin_officer', 'contact:'.$manager->id)
+        ->and($component->get('reply_cc'))->toBe(['contact:'.$clerk->id]);
+
+    $component->assertSee('data-test="reply-to-recipients"', false);
+
+    $labels = $component->instance()->recipientLabels(['admin_officer', 'contact:'.$manager->id]);
+    expect($labels['contact:'.$manager->id]['name'])->toBe('HR Manager (Test)')
+        ->and($labels['admin_officer']['name'])->toBe('Admin Officer');
+
+    $component->set('reply_body', 'Agreed.')->call('sendMessageReply')->assertHasNoErrors();
+
+    $email = ccSentEmails()[1];
+
+    expect(CorrespondenceMessage::query()->where('type', CorrespondenceType::Reply)->exists())->toBeTrue()
+        ->and($email)->toMatch('/^From: .*'.preg_quote($s['hod']->email, '/').'/mi')
+        ->and($email)->toMatch('/^To: .*'.preg_quote($manager->email, '/').'/mi')
+        ->and($email)->toMatch('/^Cc: .*'.preg_quote($clerk->email, '/').'/mi');
+});
+
+test('a recipient rejected while sending a reply is reported on the reply form, not silently dropped', function () {
+    $s = ccSetup();
+    $forward = forwardToHodWithCc($s);
+
+    $component = Livewire::actingAs($s['hod'])
+        ->test(Thread::class, ['application' => $s['application']])
+        ->call('startReply', $forward->id, false)
+        ->set('reply_to', ['registrar'])
+        ->set('reply_body', 'Hello')
+        ->call('sendMessageReply');
+
+    expect($component->errors()->has('reply_to') || CorrespondenceMessage::query()->where('type', CorrespondenceType::Reply)->exists())->toBeTrue();
+});

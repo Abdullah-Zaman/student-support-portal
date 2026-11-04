@@ -233,12 +233,13 @@ class ForwardApplication
      * exceed MAX_RECIPIENTS.
      *
      * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null}>  $recipients
+     * @param  array<int, string>  $onMessageTokens  recipients already on the message being replied to; they bypass the forward availability checks
      * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null}>  $cc
      * @return array{to: BaseCollection<int, ResolvedRecipient>, cc: BaseCollection<int, ResolvedRecipient>}
      *
      * @throws ValidationException
      */
-    public function resolveRecipients(Application $application, User $sender, CorrespondenceParty $fromParty, array $recipients, array $cc = []): array
+    public function resolveRecipients(Application $application, User $sender, CorrespondenceParty $fromParty, array $recipients, array $cc = [], array $onMessageTokens = []): array
     {
         $key = fn (array $recipient): string => $recipient['target']->value.':'.($recipient['contact']->id ?? '');
         $unique = collect($recipients)->unique($key)->values();
@@ -255,9 +256,9 @@ class ForwardApplication
             throw ValidationException::withMessages(['forward_recipients' => __('You can forward to at most :max recipients at once.', ['max' => self::MAX_RECIPIENTS])]);
         }
 
-        $to = $unique->map(fn (array $recipient) => $this->resolveRecipient($application, $sender, $fromParty, $recipient))->unique(fn (array $recipient) => mb_strtolower($recipient['email']))->values();
+        $to = $unique->map(fn (array $recipient) => $this->resolveRecipient($application, $sender, $fromParty, $recipient, $onMessageTokens))->unique(fn (array $recipient) => mb_strtolower($recipient['email']))->values();
         $toAddresses = $to->map(fn (array $recipient) => mb_strtolower($recipient['email']));
-        $ccResolved = $uniqueCc->map(fn (array $recipient) => $this->resolveRecipient($application, $sender, $fromParty, $recipient))
+        $ccResolved = $uniqueCc->map(fn (array $recipient) => $this->resolveRecipient($application, $sender, $fromParty, $recipient, $onMessageTokens))
             ->unique(fn (array $recipient) => mb_strtolower($recipient['email']))
             ->reject(fn (array $recipient) => $toAddresses->contains(mb_strtolower($recipient['email'])) || $recipient['user']?->is($sender))
             ->values();
@@ -267,14 +268,18 @@ class ForwardApplication
 
     /**
      * @param  array{target: ForwardTarget, contact?: OfficeContact|null}  $recipient
+     * @param  array<int, string>  $onMessageTokens
      * @return ResolvedRecipient
      *
      * @throws ValidationException
      */
-    private function resolveRecipient(Application $application, User $sender, CorrespondenceParty $fromParty, array $recipient): array
+    private function resolveRecipient(Application $application, User $sender, CorrespondenceParty $fromParty, array $recipient, array $onMessageTokens = []): array
     {
         $target = $recipient['target'];
-        $reason = $this->unavailableReason($application, $target, $sender);
+        $isOnMessage = $target === ForwardTarget::Office
+            && isset($recipient['contact'])
+            && in_array('contact:'.$recipient['contact']->id, $onMessageTokens, true);
+        $reason = $isOnMessage ? null : $this->unavailableReason($application, $target, $sender);
 
         if ($reason !== null) {
             throw ValidationException::withMessages(['forward_recipients' => $reason]);
@@ -286,7 +291,7 @@ class ForwardApplication
             throw ValidationException::withMessages(['forward_recipients' => __('You cannot forward an application to yourself.')]);
         }
 
-        $office = $target === ForwardTarget::Office ? $this->officeAttributes($sender, $application, $recipient['contact'] ?? null) : [];
+        $office = $target === ForwardTarget::Office ? $this->officeAttributes($sender, $application, $recipient['contact'] ?? null, $isOnMessage) : [];
         $user = $this->post->recipientFor($application, $party, $fromParty);
 
         return [
@@ -346,11 +351,12 @@ class ForwardApplication
      *
      * @throws ValidationException
      */
-    private function officeAttributes(User $sender, Application $application, ?OfficeContact $contact): array
+    private function officeAttributes(User $sender, Application $application, ?OfficeContact $contact, bool $isOnMessage = false): array
     {
-        $office = $contact?->is_active
-            ? Office::query()->selectableBy($sender, $application->department_id)->whereKey($contact->office_id)->first()
-            : null;
+        $offices = $isOnMessage
+            ? Office::query()->where('department_id', $application->department_id)->where('is_active', true)
+            : Office::query()->selectableBy($sender, $application->department_id);
+        $office = $contact?->is_active ? $offices->whereKey($contact->office_id)->first() : null;
 
         if ($contact === null || $office === null) {
             throw ValidationException::withMessages(['forward_recipients' => __('Choose an available office and contact.')]);

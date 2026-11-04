@@ -72,6 +72,7 @@ class ReplyToMessage
             $fromParty,
             ForwardApplication::recipientsFromTokens($toTokens),
             ForwardApplication::recipientsFromTokens($ccTokens),
+            $this->tokensOnMessage($message),
         );
 
         $messages = $this->forwarding->postGroup(
@@ -106,7 +107,7 @@ class ReplyToMessage
      */
     private function assertMayAddress(CorrespondenceMessage $message, User $replier, array $tokens): void
     {
-        $onMessage = [$message->from_party->value, ...$this->toTokens($message), ...($message->cc_recipients ?? [])];
+        $onMessage = $this->tokensOnMessage($message);
 
         foreach ($tokens as $token) {
             $target = str_starts_with($token, 'contact:') ? ForwardTarget::Office : ForwardTarget::tryFrom($token);
@@ -115,6 +116,14 @@ class ReplyToMessage
                 throw ValidationException::withMessages(['reply_to' => __('You cannot send this application to one of the chosen recipients.')]);
             }
         }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function tokensOnMessage(CorrespondenceMessage $message): array
+    {
+        return [$message->from_party->value, ...$this->toTokens($message), ...($message->cc_recipients ?? [])];
     }
 
     /**

@@ -207,6 +207,7 @@
                             @php
                                 $replyOffices = $this->forwardOffices;
                                 $replyOptions = $this->forwardOptions;
+                                $replyLabels = $this->recipientLabels([...$reply_to, ...$reply_cc]);
                             @endphp
                             <form wire:submit="sendMessageReply" class="flex flex-col gap-3 border-t border-border-soft px-4 py-3" data-test="message-reply-form">
                                 <div class="flex items-center justify-between gap-2">
@@ -214,8 +215,11 @@
                                     <flux:button type="button" size="sm" variant="ghost" wire:click="cancelReply">{{ __('Cancel') }}</flux:button>
                                 </div>
 
-                                <x-recipient-picker model="reply_to" other-model="reply_cc" :label="__('To')" :hint="__('Pre-filled. You can change who this goes to.')" :options="$replyOptions" :offices="$replyOffices" prefix="reply-to" />
+                                <x-recipient-picker model="reply_to" other-model="reply_cc" :label="__('To')" :hint="__('Pre-filled. You can change who this goes to.')" :options="$replyOptions" :offices="$replyOffices" :extra-labels="$replyLabels" prefix="reply-to" />
                                 <flux:error name="reply_to" />
+                                @error('reply_to.*')
+                                    <p class="m-0 text-sm text-red-700" data-test="reply-to-item-error">{{ $message }}</p>
+                                @enderror
 
                                 <details class="flex flex-col gap-3" data-test="reply-cc-section" @if (count($reply_cc) > 0) open @endif>
                                     <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-plum-dark">
@@ -223,10 +227,13 @@
                                         {{ __('CC') }}
                                     </summary>
                                     <div class="mt-3">
-                                        <x-recipient-picker model="reply_cc" other-model="reply_to" :label="__('CC')" :hint="__('They get a copy and can read this message.')" :options="$replyOptions" :offices="$replyOffices" prefix="reply-cc" />
+                                        <x-recipient-picker model="reply_cc" other-model="reply_to" :label="__('CC')" :hint="__('They get a copy and can read this message.')" :options="$replyOptions" :offices="$replyOffices" :extra-labels="$replyLabels" prefix="reply-cc" />
                                     </div>
                                 </details>
                                 <flux:error name="reply_cc" />
+                                @error('reply_cc.*')
+                                    <p class="m-0 text-sm text-red-700" data-test="reply-cc-item-error">{{ $message }}</p>
+                                @enderror
 
                                 <flux:textarea wire:model="reply_body" rows="3" :placeholder="__('Write a message…')" maxlength="{{ \App\Livewire\Correspondence\Thread::BODY_MAX_LENGTH }}" />
                                 <flux:error name="reply_body" />

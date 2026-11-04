@@ -12,6 +12,7 @@
     'options',
     'offices',
     'prefix' => 'forward',
+    'extraLabels' => [],
 ])
 
 @php
@@ -27,6 +28,7 @@
         ->mapWithKeys(fn ($target) => [$target['value'] => ['name' => $target['label'], 'office' => null]])
         ->union($offices->flatMap(fn ($office) => $office->contacts->mapWithKeys(fn ($contact) => ['contact:'.$contact->id => ['name' => $contact->name, 'office' => $office->name]])))
         ->all();
+    $labels = [...$extraLabels, ...$labels];
 @endphp
 
 <div

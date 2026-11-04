@@ -13,10 +13,12 @@ use App\Concerns\ProvidesRecipientChoices;
 use App\Enums\CorrespondenceEmailStatus;
 use App\Enums\CorrespondenceParty;
 use App\Enums\CorrespondenceType;
+use App\Enums\ForwardTarget;
 use App\Enums\RoleName;
 use App\Models\Application;
 use App\Models\CorrespondenceConversation;
 use App\Models\CorrespondenceMessage;
+use App\Models\OfficeContact;
 use App\Support\Correspondence\CorrespondenceInbox;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -404,15 +406,25 @@ class Thread extends Component
             'reply_to.min' => __('Choose at least one recipient.'),
         ]);
 
-        $sent = $replyToMessage->handle(
-            $message,
-            Auth::user(),
-            $validated['reply_to'],
-            $validated['reply_cc'] ?? [],
-            $validated['reply_body'],
-            $this->reply_key,
-            $this->reply_attachments,
-        );
+        try {
+            $sent = $replyToMessage->handle(
+                $message,
+                Auth::user(),
+                $validated['reply_to'],
+                $validated['reply_cc'] ?? [],
+                $validated['reply_body'],
+                $this->reply_key,
+                $this->reply_attachments,
+            );
+        } catch (ValidationException $exception) {
+            $forwardErrors = $exception->validator->errors()->get('forward_recipients');
+
+            if ($forwardErrors === []) {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages(['reply_to' => $forwardErrors]);
+        }
 
         $this->cancelReply();
         $this->reset('reply_body', 'reply_attachments');
@@ -420,6 +432,34 @@ class Thread extends Component
         $this->refreshThread();
 
         Flux::toast(variant: 'success', text: $this->postedToast($sent->firstOrFail(), __('Message sent.')));
+    }
+
+    /**
+     * Display names for recipient tokens, so a chip never shows a raw key
+     * such as "contact:14" even when the contact is not in the pickable
+     * offices list.
+     *
+     * @param  array<int, string>  $tokens
+     * @return array<string, array{name: string, office: string|null}>
+     */
+    public function recipientLabels(array $tokens): array
+    {
+        $labels = [];
+        $contactIds = [];
+
+        foreach ($tokens as $token) {
+            if (preg_match('/^contact:(\d+)$/', $token, $matches) === 1) {
+                $contactIds[(int) $matches[1]] = $token;
+            } elseif (($target = ForwardTarget::tryFrom($token)) !== null) {
+                $labels[$token] = ['name' => __($target->label()), 'office' => null];
+            }
+        }
+
+        foreach (OfficeContact::query()->with('office')->whereKey(array_keys($contactIds))->get() as $contact) {
+            $labels['contact:'.$contact->id] = ['name' => $contact->name, 'office' => $contact->office?->name];
+        }
+
+        return $labels;
     }
 
     public function removeReplyAttachment(int $index): void
