@@ -9,12 +9,20 @@ class CorrespondenceAttachmentPolicy
 {
     /**
      * Only the two participants of the conversation the file was sent
-     * in; never a student, the Super Admin or another staff member.
+     * in; never a student, the Super Admin or another staff member. A
+     * file of an imported email additionally needs the viewer to have
+     * been its sender, To or CC.
      */
     public function view(User $user, CorrespondenceAttachment $attachment): bool
     {
-        $conversation = $attachment->message->conversation;
+        $message = $attachment->message;
+        $conversation = $message->conversation;
 
-        return $conversation !== null && $user->can('view', $conversation);
+        if ($conversation === null || ! $user->can('view', $conversation)) {
+            return false;
+        }
+
+        return ! $message->is_imported
+            || $message->participants()->whereKey($user->id)->exists();
     }
 }

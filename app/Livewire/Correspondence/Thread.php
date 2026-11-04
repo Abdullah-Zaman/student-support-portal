@@ -5,6 +5,7 @@ namespace App\Livewire\Correspondence;
 use App\Actions\Correspondence\LogExternalReply;
 use App\Actions\Correspondence\QueueCorrespondenceEmail;
 use App\Actions\Correspondence\ReplyToCorrespondence;
+use App\Actions\Google\SyncGmailReplies;
 use App\Concerns\ApplicationValidationRules;
 use App\Enums\CorrespondenceEmailStatus;
 use App\Enums\CorrespondenceParty;
@@ -19,6 +20,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -43,6 +45,8 @@ use Livewire\WithFileUploads;
  * @property-read Collection<int, CorrespondenceMessage> $messages
  * @property-read array<int, array<mixed>|string> $forwardStatusLines
  * @property-read string|null $gmailNotice
+ * @property-read string|null $inboxNotice
+ * @property-read bool $canRefreshReplies
  */
 class Thread extends Component
 {
@@ -116,12 +120,13 @@ class Thread extends Component
         $user = Auth::user();
         $party = CorrespondenceParty::forRole($user->staffRole());
 
-        return CorrespondenceConversation::query()
+        $query = CorrespondenceConversation::query()
             ->visibleTo($user)
             ->where('application_id', $this->application->id)
             ->with('latestMessage')
-            ->withCount(['messages as unread_count' => fn (Builder $query) => CorrespondenceInbox::constrainToUnread($query, $party, $user)])
-            ->withMax('messages as latest_message_id', 'id')
+            ->withCount(['messages as unread_count' => fn (Builder $query) => CorrespondenceInbox::constrainToUnread($query, $party, $user)]);
+
+        return CorrespondenceInbox::withLatestReadableMessageId($query, $user)
             ->orderByDesc('latest_message_id')
             ->get();
     }
@@ -143,7 +148,9 @@ class Thread extends Component
         }
 
         return $this->selected->messages()
+            ->readableBy(Auth::user())
             ->with(['sender', 'recipient', 'author', 'attachments'])
+            ->orderBy('created_at')
             ->orderBy('id')
             ->get();
     }
@@ -201,6 +208,73 @@ class Thread extends Component
         return $user->googleAccount?->needs_reconnect
             ? __('Reconnect your Gmail. Your messages are saved in the portal and will be emailed automatically once you reconnect.')
             : __('Connect your Gmail. Your messages are saved in the portal and will be emailed from your own Gmail automatically once you connect it.');
+    }
+
+    /**
+     * Shown to a staff member whose Gmail cannot receive replies: it was
+     * connected before replies existed (no read access) or Google
+     * revoked it. Not shown when the writer's Gmail notice already says
+     * to reconnect.
+     */
+    #[Computed]
+    public function inboxNotice(): ?string
+    {
+        $account = Auth::user()->googleAccount;
+
+        if ($account === null || $this->gmailNotice !== null || $account->canReceiveReplies()) {
+            return null;
+        }
+
+        return __('Reconnect Gmail to receive replies.');
+    }
+
+    /**
+     * Whether the viewer's Gmail can fetch replies right now.
+     */
+    #[Computed]
+    public function canRefreshReplies(): bool
+    {
+        return Auth::user()->googleAccount?->canReceiveReplies() === true;
+    }
+
+    /**
+     * "Refresh now": import replies for this application at once, instead
+     * of waiting for the five-minute schedule. Rate limited per user.
+     */
+    public function refreshNow(SyncGmailReplies $sync): void
+    {
+        $this->authorize('viewCorrespondence', $this->application);
+
+        $user = Auth::user();
+        $account = $user->googleAccount()->first();
+
+        if ($account === null || ! $account->canReceiveReplies()) {
+            Flux::toast(variant: 'danger', text: __('Reconnect Gmail to receive replies.'));
+
+            return;
+        }
+
+        $throttleKey = 'gmail-refresh-replies:'.$user->id;
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 4)) {
+            Flux::toast(variant: 'danger', text: __('Too many refreshes. Try again in :seconds seconds.', ['seconds' => RateLimiter::availableIn($throttleKey)]));
+
+            return;
+        }
+
+        RateLimiter::hit($throttleKey, 60);
+
+        $result = $sync->handle($account, $this->application);
+        $this->refreshThread();
+        unset($this->canRefreshReplies, $this->inboxNotice);
+
+        match ($result['status']) {
+            'ok' => Flux::toast(variant: 'success', text: $result['imported'] > 0
+                ? trans_choice(':count new reply imported.|:count new replies imported.', $result['imported'])
+                : __('No new replies.')),
+            'failed' => Flux::toast(variant: 'danger', text: __('Gmail could not be reached. Try again in a moment.')),
+            default => Flux::toast(variant: 'danger', text: __('Reconnect Gmail to receive replies.')),
+        };
     }
 
     public function selectConversation(int $conversationId): void
@@ -330,7 +404,7 @@ class Thread extends Component
 
     private function forgetComputed(): void
     {
-        unset($this->conversations, $this->selected, $this->messages, $this->forwardStatusLines, $this->gmailNotice);
+        unset($this->conversations, $this->selected, $this->messages, $this->forwardStatusLines, $this->gmailNotice, $this->inboxNotice, $this->canRefreshReplies);
     }
 
     /**

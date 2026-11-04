@@ -58,4 +58,25 @@ return [
 
     'forward_attachment_limit_bytes' => 15 * 1024 * 1024,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Importing replies from Gmail
+    |--------------------------------------------------------------------------
+    |
+    | thread_days: a Gmail thread is checked while it had activity within
+    | this many days. subject_scan_days: how far back the mailbox is
+    | searched for subjects that contain an application number (first run
+    | and the manual refresh). recipient_lookup_days: how long the portal
+    | keeps looking for a forward in its recipient's mailbox. search_pages:
+    | most pages of 100 results read per search.
+    |
+    */
+
+    'inbox' => [
+        'thread_days' => 90,
+        'subject_scan_days' => 30,
+        'recipient_lookup_days' => 7,
+        'search_pages' => 5,
+    ],
+
 ];

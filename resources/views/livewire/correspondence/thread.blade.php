@@ -14,6 +14,23 @@
             </div>
         @endif
 
+        @if ($this->inboxNotice)
+            <div class="flex flex-wrap items-center gap-3 border-b border-border-soft bg-[#FFF1D6] px-[22px] py-3 text-[13px] text-[#7A4A00]" role="status" data-test="correspondence-inbox-notice">
+                <flux:icon icon="inbox-arrow-down" variant="micro" class="size-4 shrink-0" />
+                <span class="min-w-0 flex-1">{{ $this->inboxNotice }}</span>
+                <flux:button size="sm" :href="route('google.connect')" icon="link">{{ __('Reconnect Gmail') }}</flux:button>
+            </div>
+        @endif
+
+        @if ($this->canRefreshReplies)
+            <div class="flex flex-wrap items-center justify-end gap-3 border-b border-border-soft px-[22px] py-2 text-xs text-subtle">
+                @if (auth()->user()->googleAccount?->inbox_synced_at)
+                    <span data-test="replies-last-checked">{{ __('Replies last checked :time', ['time' => auth()->user()->googleAccount->inbox_synced_at->diffForHumans()]) }}</span>
+                @endif
+                <flux:button size="xs" icon="arrow-path" wire:click="refreshNow" wire:loading.attr="disabled" wire:target="refreshNow" data-test="refresh-replies">{{ __('Refresh now') }}</flux:button>
+            </div>
+        @endif
+
         @foreach ($this->forwardStatusLines as $line)
             <p class="m-0 flex items-center gap-2 border-b border-border-soft px-[22px] py-2.5 text-[13px] text-subtle" data-test="forward-status-line">
                 <flux:icon icon="arrow-uturn-right" variant="micro" class="size-3.5 shrink-0" />
@@ -79,8 +96,11 @@
                                     <div class="max-w-[85%] rounded-[14px] px-3.5 py-2.5 {{ $isMine ? 'bg-plum text-white' : 'border border-border bg-white text-ink-soft' }}">
                                         <p class="m-0 text-xs font-semibold {{ $isMine ? 'text-white/80' : 'text-subtle' }}">{{ $message->senderName() }} · {{ __($message->from_party->label()) }}</p>
 
-                                        @if ($message->type === \App\Enums\CorrespondenceType::Forward || $message->remark_type || $message->type === \App\Enums\CorrespondenceType::LoggedReply)
+                                        @if ($message->type === \App\Enums\CorrespondenceType::Forward || $message->remark_type || $message->type === \App\Enums\CorrespondenceType::LoggedReply || $message->is_imported)
                                             <div class="mt-1 flex flex-wrap gap-1.5">
+                                                @if ($message->is_imported)
+                                                    <flux:badge color="sky" icon="envelope" size="sm">{{ __('Email reply') }}</flux:badge>
+                                                @endif
                                                 @if ($message->type === \App\Enums\CorrespondenceType::Forward)
                                                     <flux:badge color="purple" icon="arrow-uturn-right" size="sm">{{ __('Forward') }}</flux:badge>
                                                 @endif
@@ -91,6 +111,12 @@
                                                     <flux:badge color="amber" icon="inbox-arrow-down" size="sm">{{ __('Logged reply') }}</flux:badge>
                                                 @endif
                                             </div>
+                                        @endif
+
+                                        @if ($message->is_imported)
+                                            <p class="m-0 mt-1 text-xs {{ $isMine ? 'text-white/80' : 'text-subtle' }}" data-test="imported-meta-{{ $message->id }}">
+                                                {{ __('From :from to :to', ['from' => $message->from_email, 'to' => $message->to_email]) }}@if ($message->cc_emails), {{ __('CC :cc', ['cc' => implode(', ', $message->cc_emails)]) }}@endif
+                                            </p>
                                         @endif
 
                                         @if ($message->body)
@@ -117,7 +143,7 @@
 
                                         @if ($message->type === \App\Enums\CorrespondenceType::LoggedReply)
                                             <span data-test="logged-by-{{ $message->id }}">{{ __('Logged by :name', ['name' => $message->author->name]) }}</span>
-                                        @elseif ($isMine)
+                                        @elseif ($isMine && ! $message->is_imported)
                                             @if ($message->email_status === $emailStatus::Failed)
                                                 <span class="inline-flex items-center gap-1 font-semibold text-red-700" data-test="email-status-{{ $message->id }}">
                                                     <flux:icon icon="exclamation-triangle" variant="micro" class="size-3.5" />{{ __('Failed') }}

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
@@ -48,6 +49,10 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $forward_group
  * @property Carbon|null $seen_at
  * @property int|null $seen_by_id
+ * @property bool $is_imported
+ * @property string|null $subject
+ * @property array<int, string>|null $cc_emails
+ * @property Carbon|null $sent_at
  * @property Carbon $created_at
  */
 class CorrespondenceMessage extends Model
@@ -85,11 +90,18 @@ class CorrespondenceMessage extends Model
         'forward_group',
         'seen_at',
         'seen_by_id',
+        'is_imported',
+        'subject',
+        'cc_emails',
+        'sent_at',
     ];
 
     protected function casts(): array
     {
         return [
+            'is_imported' => 'boolean',
+            'cc_emails' => 'array',
+            'sent_at' => 'datetime',
             'type' => CorrespondenceType::class,
             'from_party' => CorrespondenceParty::class,
             'to_party' => CorrespondenceParty::class,
@@ -132,7 +144,56 @@ class CorrespondenceMessage extends Model
      */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
-        return $query->whereIn('conversation_id', CorrespondenceConversation::query()->visibleTo($user)->select('correspondence_conversations.id'));
+        return self::constrainToReadable(
+            $query->whereIn('conversation_id', CorrespondenceConversation::query()->visibleTo($user)->select('correspondence_conversations.id')),
+            $user,
+        );
+    }
+
+    /**
+     * Only messages the staff member may read: every portal-written
+     * message of a conversation they take part in, but an imported email
+     * only if they were its sender, To or CC. With no user (a queue or
+     * console context) no imported email is readable.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public static function constrainToReadable(Builder $query, ?User $user): Builder
+    {
+        return $query->where(fn (Builder $query) => $query
+            ->where('correspondence_messages.is_imported', false)
+            ->when($user !== null, fn (Builder $query) => $query->orWhereExists(fn ($participants) => $participants
+                ->selectRaw('1')
+                ->from('correspondence_message_participants')
+                ->whereColumn('correspondence_message_participants.correspondence_message_id', 'correspondence_messages.id')
+                ->where('correspondence_message_participants.user_id', $user?->id))));
+    }
+
+    /**
+     * Messages the staff member may read (see constrainToReadable).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeReadableBy(Builder $query, User $user): Builder
+    {
+        return self::constrainToReadable($query, $user);
+    }
+
+    /**
+     * The portal staff an imported email was addressed from or to (sender,
+     * To, CC): the only ones who may read it.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function participants(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'correspondence_message_participants', 'correspondence_message_id', 'user_id')
+            ->withPivot('gmail_message_id')
+            ->withTimestamps();
     }
 
     /**

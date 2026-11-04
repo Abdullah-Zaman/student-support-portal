@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $scopes
  * @property bool $needs_reconnect
  * @property Carbon $connected_at
+ * @property Carbon|null $inbox_synced_at
  */
 class GoogleAccount extends Model
 {
@@ -29,6 +30,8 @@ class GoogleAccount extends Model
     use HasFactory;
 
     public const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+
+    public const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 
     protected $fillable = [
         'user_id',
@@ -39,6 +42,7 @@ class GoogleAccount extends Model
         'scopes',
         'needs_reconnect',
         'connected_at',
+        'inbox_synced_at',
     ];
 
     protected $hidden = [
@@ -54,7 +58,26 @@ class GoogleAccount extends Model
             'token_expires_at' => 'datetime',
             'needs_reconnect' => 'boolean',
             'connected_at' => 'datetime',
+            'inbox_synced_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Whether Google granted the read-only scope, which is what lets the
+     * portal import replies. Accounts connected before replies existed
+     * only have gmail.send and must reconnect.
+     */
+    public function hasReadScope(): bool
+    {
+        return in_array(self::GMAIL_READONLY_SCOPE, preg_split('/\s+/', (string) $this->scopes, -1, PREG_SPLIT_NO_EMPTY) ?: [], true);
+    }
+
+    /**
+     * Connected, not revoked, and allowed to read replies.
+     */
+    public function canReceiveReplies(): bool
+    {
+        return ! $this->needs_reconnect && $this->hasReadScope();
     }
 
     /**

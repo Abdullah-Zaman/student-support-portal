@@ -24,10 +24,18 @@ class GoogleAccountFactory extends Factory
             'access_token' => 'ya29.'.fake()->sha256(),
             'refresh_token' => '1//'.fake()->sha256(),
             'token_expires_at' => now()->addHour(),
-            'scopes' => 'openid email profile '.GoogleAccount::GMAIL_SEND_SCOPE,
+            'scopes' => 'openid email profile '.GoogleAccount::GMAIL_SEND_SCOPE.' '.GoogleAccount::GMAIL_READONLY_SCOPE,
             'needs_reconnect' => false,
             'connected_at' => now(),
         ];
+    }
+
+    /**
+     * Connected before replies existed: it can send but not read.
+     */
+    public function sendOnly(): static
+    {
+        return $this->state(fn () => ['scopes' => 'openid email profile '.GoogleAccount::GMAIL_SEND_SCOPE]);
     }
 
     /**

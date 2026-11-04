@@ -53,8 +53,8 @@ class Inbox extends Component
 
         $query = app(CorrespondenceInbox::class)->conversations($user)
             ->with(['application.student.user', 'latestMessage.sender'])
-            ->withCount(['messages as unread_count' => $unread])
-            ->withMax('messages as latest_message_id', 'id');
+            ->withCount(['messages as unread_count' => $unread]);
+        $query = CorrespondenceInbox::withLatestReadableMessageId($query, $user);
 
         $query = match ($this->filter) {
             'unread' => $query->whereHas('messages', $unread),

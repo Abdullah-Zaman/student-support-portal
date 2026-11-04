@@ -53,9 +53,23 @@ class CorrespondenceInbox
      */
     public static function constrainToUnread(Builder $query, CorrespondenceParty $party, User $staff): Builder
     {
-        return $query
+        return CorrespondenceMessage::constrainToReadable($query, $staff)
             ->where('to_party', $party)
             ->whereNull('seen_at')
             ->where(fn (Builder $query) => $query->whereNull('from_user_id')->orWhere('from_user_id', '!=', $staff->id));
+    }
+
+    /**
+     * Adds "the latest message the staff member may read" as latest_message_id.
+     *
+     * @param  Builder<CorrespondenceConversation>  $query
+     * @return Builder<CorrespondenceConversation>
+     */
+    public static function withLatestReadableMessageId(Builder $query, User $staff): Builder
+    {
+        return $query->withMax(
+            ['messages as latest_message_id' => fn (Builder $messages) => CorrespondenceMessage::constrainToReadable($messages, $staff)],
+            'id',
+        );
     }
 }

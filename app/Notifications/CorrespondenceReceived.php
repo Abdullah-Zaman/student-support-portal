@@ -55,6 +55,7 @@ class CorrespondenceReceived extends Notification implements ShouldQueue
                     'type' => $this->message->remark_type?->label(),
                 ]),
                 CorrespondenceType::LoggedReply => __('A Registrar reply on :number was logged by the Admin Office.', ['number' => $number]),
+                CorrespondenceType::ImportedEmail => __('An email reply on :number was received.', ['number' => $number]),
             },
             'url' => $routeName !== null ? route($routeName, $this->application).'#correspondence' : null,
         ];

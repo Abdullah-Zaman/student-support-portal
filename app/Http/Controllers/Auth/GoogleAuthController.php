@@ -24,7 +24,8 @@ use Throwable;
 /**
  * Google OAuth through one callback URL: "login" is the single sign-in
  * for every role (openid, email and profile only) and "connect" links a
- * staff member's Gmail (gmail.send, offline access).
+ * staff member's Gmail (gmail.send and gmail.readonly, offline access,
+ * with incremental authorization). Never gmail.modify or mail.google.com.
  */
 class GoogleAuthController extends Controller
 {
@@ -39,7 +40,7 @@ class GoogleAuthController extends Controller
         $request->session()->put(self::INTENT_SESSION_KEY, 'connect');
 
         return $this->google()
-            ->scopes([GoogleAccount::GMAIL_SEND_SCOPE])
+            ->scopes([GoogleAccount::GMAIL_SEND_SCOPE, GoogleAccount::GMAIL_READONLY_SCOPE])
             ->with([
                 'access_type' => 'offline',
                 'prompt' => 'consent',
@@ -90,7 +91,9 @@ class GoogleAuthController extends Controller
             return redirect()->route('profile.edit')->with('gmail_error', $exception->validator->errors()->first());
         }
 
-        return redirect()->route('profile.edit')->with('gmail_status', __('Gmail connected. Forwards will be emailed from this account.'));
+        return redirect()->route('profile.edit')->with('gmail_status', $request->user()->googleAccount()->first()?->hasReadScope()
+            ? __('Gmail connected. Forwards will be emailed from this account, and replies will be imported into the portal.')
+            : __('Gmail connected. Forwards will be emailed from this account. Replies are not imported because read access was not allowed: reconnect and allow it to receive replies.'));
     }
 
     private function finishLogin(Request $request): Response

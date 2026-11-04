@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $application_id
  * @property int $uploaded_by
  * @property string $original_name
- * @property string $file_path
+ * @property string|null $file_path
+ * @property string|null $gmail_part_id
  * @property string $mime_type
  * @property int $size
  */
@@ -26,6 +27,7 @@ class CorrespondenceAttachment extends Model
         'uploaded_by',
         'original_name',
         'file_path',
+        'gmail_part_id',
         'mime_type',
         'size',
     ];

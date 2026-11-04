@@ -22,7 +22,7 @@ class GmailSender
 {
     public const SEND_URL = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart';
 
-    public const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+    public const TOKEN_URL = GmailAccessToken::TOKEN_URL;
 
     public const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
@@ -86,31 +86,7 @@ class GmailSender
      */
     private function accessToken(GoogleAccount $account, bool $forceRefresh = false): string
     {
-        if (! $forceRefresh && $account->hasFreshAccessToken()) {
-            return (string) $account->access_token;
-        }
-
-        $response = Http::asForm()->post(self::TOKEN_URL, [
-            'client_id' => config('services.google.client_id'),
-            'client_secret' => config('services.google.client_secret'),
-            'refresh_token' => $account->refresh_token,
-            'grant_type' => 'refresh_token',
-        ]);
-
-        if (in_array($response->status(), [400, 401], true)) {
-            $account->update(['needs_reconnect' => true]);
-
-            throw GmailNotConnected::reconnectRequired();
-        }
-
-        $response->throw();
-
-        $account->update([
-            'access_token' => $response->json('access_token'),
-            'token_expires_at' => now()->addSeconds((int) $response->json('expires_in', 3600)),
-        ]);
-
-        return (string) $account->access_token;
+        return app(GmailAccessToken::class)->for($account, $forceRefresh);
     }
 
     /**

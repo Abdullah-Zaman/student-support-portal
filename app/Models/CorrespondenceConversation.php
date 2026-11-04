@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * A private staff conversation between two parties on one application:
@@ -64,11 +65,19 @@ class CorrespondenceConversation extends Model
     }
 
     /**
+     * The latest message the signed-in staff member may read (an imported
+     * email is skipped unless they were on it).
+     *
      * @return HasOne<CorrespondenceMessage, $this>
      */
     public function latestMessage(): HasOne
     {
-        return $this->hasOne(CorrespondenceMessage::class, 'conversation_id')->latestOfMany('id');
+        $viewer = Auth::user();
+
+        return $this->hasOne(CorrespondenceMessage::class, 'conversation_id')->ofMany(
+            ['id' => 'max'],
+            fn (Builder $query) => CorrespondenceMessage::constrainToReadable($query, $viewer),
+        );
     }
 
     /**
@@ -91,7 +100,8 @@ class CorrespondenceConversation extends Model
             ->where(fn (Builder $query) => $query->where('party_a', $party)->orWhere('party_b', $party))
             ->whereHas('application', fn (Builder $application) => $party === CorrespondenceParty::Dean
                 ? $application->whereHas('department', fn (Builder $department) => $department->where('faculty_id', $user->faculty_id))
-                : $application->where('applications.department_id', $user->department_id));
+                : $application->where('applications.department_id', $user->department_id))
+            ->whereHas('messages', fn (Builder $messages) => CorrespondenceMessage::constrainToReadable($messages, $user));
     }
 
     public function isParticipant(User $user): bool
@@ -129,14 +139,15 @@ class CorrespondenceConversation extends Model
     public function titleFor(User $viewer): string
     {
         $counterpart = $this->counterpartOf(CorrespondenceParty::forRole($viewer->staffRole()) ?? $this->party_a);
-        $name = $this->counterpartUser($counterpart)?->name;
+        $name = $this->counterpartUser($counterpart, $viewer)?->name;
 
         return $name !== null ? $name.' ('.__($counterpart->label()).')' : __($counterpart->label());
     }
 
-    private function counterpartUser(CorrespondenceParty $counterpart): ?User
+    private function counterpartUser(CorrespondenceParty $counterpart, User $viewer): ?User
     {
         $message = $this->messages()
+            ->readableBy($viewer)
             ->where(fn (Builder $query) => $query->where('from_party', $counterpart)->whereNotNull('from_user_id')
                 ->orWhere(fn (Builder $query) => $query->where('to_party', $counterpart)->whereNotNull('to_user_id')))
             ->latest('id')

@@ -34,6 +34,12 @@ class CorrespondenceEmailBuilder
     public const LOGO_CID = 'superior-logo';
 
     /**
+     * Marks an email as sent by the portal, so the inbox sync never
+     * imports it again as a reply even if Gmail rewrote its Message-ID.
+     */
+    public const PORTAL_HEADER = 'X-Portal-Message';
+
+    /**
      * How many earlier Message-IDs go into References: enough for any
      * real conversation, short enough to keep the header small.
      */
@@ -49,6 +55,7 @@ class CorrespondenceEmailBuilder
 
         $earlier = CorrespondenceMessage::query()
             ->where('conversation_id', $message->conversation_id)
+            ->where('is_imported', false)
             ->where('id', '<', $message->id)
             ->with('sender')
             ->orderBy('id')
@@ -148,6 +155,8 @@ class CorrespondenceEmailBuilder
         if ($message->rfc_message_id !== null) {
             $headers->addIdHeader('Message-ID', $message->rfc_message_id);
         }
+
+        $headers->addTextHeader(self::PORTAL_HEADER, (string) $message->id);
 
         $references = $earlier
             ->filter(fn (CorrespondenceMessage $previous) => $previous->rfc_message_id !== null && $previous->email_status === CorrespondenceEmailStatus::Sent)

@@ -8,6 +8,7 @@ enum CorrespondenceType: string
     case Reply = 'reply';
     case Remark = 'remark';
     case LoggedReply = 'logged_reply';
+    case ImportedEmail = 'imported_email';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum CorrespondenceType: string
             self::Reply => 'Reply',
             self::Remark => 'Remark',
             self::LoggedReply => 'Logged reply',
+            self::ImportedEmail => 'Email reply',
         };
     }
 }
