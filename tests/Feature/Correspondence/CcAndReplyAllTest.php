@@ -5,6 +5,7 @@ use App\Enums\CorrespondenceType;
 use App\Enums\ForwardTarget;
 use App\Livewire\Admin\Applications\Show as AdminShow;
 use App\Livewire\Correspondence\Thread;
+use App\Livewire\Reviewer\Applications\Show as ReviewerShow;
 use App\Models\Application;
 use App\Models\CorrespondenceMessage;
 use App\Models\Department;
@@ -249,4 +250,26 @@ test('only someone who was on a message can reply to it', function () {
         ->test(Thread::class, ['application' => $s['application']])
         ->call('startReply', $first->id, true)
         ->assertNotFound();
+});
+
+test('the CC picker is shown on the Admin Officer application page without any extra click', function () {
+    $s = ccSetup();
+
+    Livewire::actingAs($s['admin'])
+        ->test(AdminShow::class, ['application' => $s['application']])
+        ->assertSeeHtml('data-test="forward-recipients"')
+        ->assertSeeHtml('data-test="forward-cc-section"')
+        ->assertSeeHtml('data-test="cc-recipients"')
+        ->assertSee('CC');
+});
+
+test('the CC picker is shown on the HOD and Dean application pages', function () {
+    $s = ccSetup();
+    forwardToHodWithCc($s);
+
+    foreach (['hod', 'dean'] as $role) {
+        Livewire::actingAs($s[$role])
+            ->test(ReviewerShow::class, ['application' => $s['application']])
+            ->assertSeeHtml('data-test="cc-recipients"');
+    }
 });

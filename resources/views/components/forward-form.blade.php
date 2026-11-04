@@ -38,23 +38,17 @@
 
         <flux:error name="forward_recipients" />
 
-        <details class="group flex flex-col gap-3" data-test="forward-cc-section" @if (count($this->forward_cc) > 0) open @endif>
-            <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-plum-dark">
-                <flux:icon icon="user-plus" variant="micro" class="size-4" />
-                {{ __('Add CC') }}
-            </summary>
-            <div class="mt-3">
-                <x-recipient-picker
-                    model="forward_cc"
-                    other-model="forward_recipients"
-                    :label="__('CC')"
-                    :hint="__('They get a copy of the same email and can read this message.')"
-                    :options="$options"
-                    :offices="$offices"
-                    prefix="cc"
-                />
-            </div>
-        </details>
+        <div class="mt-1" data-test="forward-cc-section">
+            <x-recipient-picker
+                model="forward_cc"
+                other-model="forward_recipients"
+                :label="__('CC')"
+                :hint="__('They get a copy of the same email and can read this message.')"
+                :options="$options"
+                :offices="$offices"
+                prefix="cc"
+            />
+        </div>
         <flux:error name="forward_cc" />
 
         <flux:textarea wire:model="forward_note" :label="__('Note')" rows="3" maxlength="1000" :placeholder="__('Why you are forwarding it and what you need.')" />
