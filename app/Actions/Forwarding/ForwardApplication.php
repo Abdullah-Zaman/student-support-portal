@@ -18,7 +18,9 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\ApplicationForwardedForReview;
 use App\Notifications\ApplicationForwardedOnward;
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
@@ -31,7 +33,12 @@ use Illuminate\Validation\ValidationException;
  * notified, the student gets a short notice with no note (not when it
  * goes back to the Admin Officer), and the Admin Officers get a neutral
  * notice when others pass it on. One email with every recipient in To
- * goes from the sender's own Gmail, or waits until they connect it.
+ * and any CC recipients in Cc goes from the sender's own Gmail, or waits
+ * until they connect it. CC recipients use the same rules as To; To and
+ * CC together are limited to MAX_RECIPIENTS. A CC'd staff member can read
+ * the message (once, on the first row), but is not forwarded "to".
+ *
+ * @phpstan-type ResolvedRecipient array{token: string, target: ForwardTarget, party: CorrespondenceParty, user: User|null, email: string, office: array{}|array{office_contact_id: int, to_name: string, to_designation: string|null, to_office_name: string, to_email: string}}
  */
 class ForwardApplication
 {
@@ -94,18 +101,21 @@ class ForwardApplication
     }
 
     /**
-     * Forward to up to MAX_RECIPIENTS recipients at once: one message per
-     * recipient (each in its own conversation, holding its own copy of the
-     * recipient's details), one "forwarded" event, and one email with every
-     * recipient in To. Everything is checked before anything is written.
-     * Duplicate recipients and duplicate email addresses are dropped.
+     * Forward to up to MAX_RECIPIENTS recipients (To and CC together) at
+     * once: one message per To recipient (each in its own conversation,
+     * holding its own copy of the recipient's details), one "forwarded"
+     * event, and one email with every To recipient in To and every CC
+     * recipient in Cc. Everything is checked before anything is written.
+     * Duplicate recipients and duplicate email addresses are dropped, and
+     * a CC that is also in To stays in To only.
      *
      * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null}>  $recipients
+     * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null}>  $cc
      * @return Collection<int, CorrespondenceMessage> in the order of the recipients
      *
      * @throws ValidationException when there is no recipient, too many, or one is not allowed or available
      */
-    public function handleMany(Application $application, User $sender, array $recipients, string $note, string $idempotencyKey): Collection
+    public function handleMany(Application $application, User $sender, array $recipients, string $note, string $idempotencyKey, array $cc = []): Collection
     {
         $fromParty = CorrespondenceParty::forRole($sender->staffRole());
 
@@ -113,25 +123,19 @@ class ForwardApplication
             throw ValidationException::withMessages(['forward_recipients' => __('Only the Admin Officer, HOD or Dean can forward.')]);
         }
 
-        $resolved = $this->resolveRecipients($application, $sender, $fromParty, $recipients);
-        $targets = $resolved->pluck('target')->unique()->values();
-        $group = $resolved->count() > 1 ? $idempotencyKey : null;
+        $resolved = $this->resolveRecipients($application, $sender, $fromParty, $recipients, $cc);
+        $targets = $resolved['to']->pluck('target')->unique()->values();
 
-        $messages = new Collection($resolved->map(function (array $recipient, int $index) use ($application, $sender, $fromParty, $note, $idempotencyKey, $group, $targets) {
-            return $this->post->handle($application, $sender, [
-                'type' => CorrespondenceType::Forward,
-                'from_party' => $fromParty,
-                'from_user_id' => $sender->id,
-                'to_party' => $recipient['party'],
-                'to_user_id' => $recipient['user']?->id,
-                'to_email' => $recipient['target'] === ForwardTarget::Registrar ? $recipient['email'] : null,
-                'forward_group' => $group,
-                ...$recipient['office'],
-                'body' => $note,
-            ], $index === 0 ? $idempotencyKey : $idempotencyKey.'-'.$index, alsoInTransaction: $index === 0
-                ? fn () => $this->recordForwardOnApplication($application, $sender, $fromParty, $targets)
-                : null, dispatchEmail: false);
-        })->all());
+        $messages = $this->postGroup(
+            $application,
+            $sender,
+            $fromParty,
+            $resolved,
+            CorrespondenceType::Forward,
+            $note,
+            $idempotencyKey,
+            onLead: fn () => $this->recordForwardOnApplication($application, $sender, $fromParty, $targets),
+        );
 
         $lead = $messages->first();
 
@@ -167,56 +171,132 @@ class ForwardApplication
     }
 
     /**
-     * Check every recipient (available, allowed for this sender, not the
-     * sender's own side) and drop duplicates, before anything is written.
+     * Write one message per To recipient (all sharing one email) with the
+     * CC recipients on the Cc line, and queue nothing: the caller sends
+     * the one email for the lead row. The first row also carries the CC
+     * staff as readers, so each CC person sees the message once.
+     *
+     * @param  array{to: BaseCollection<int, ResolvedRecipient>, cc: BaseCollection<int, ResolvedRecipient>}  $resolved  see resolveRecipients()
+     * @param  array{reply_to_id?: int}  $extra  further message columns
+     * @param  array<int, UploadedFile>  $files
+     * @param  (Closure(): void)|null  $onLead  further writes that belong with a new first message
+     * @return Collection<int, CorrespondenceMessage>
+     */
+    public function postGroup(Application $application, User $sender, CorrespondenceParty $fromParty, array $resolved, CorrespondenceType $type, string $body, string $idempotencyKey, array $extra = [], array $files = [], ?Closure $onLead = null): Collection
+    {
+        $group = $resolved['to']->count() > 1 ? $idempotencyKey : null;
+        $ccStaffIds = $resolved['cc']->map(fn (array $recipient) => $recipient['user']?->id)->filter()->values()->all();
+        $ccAddresses = $resolved['cc']->map(fn (array $recipient) => $recipient['email'])->values()->all();
+        $ccTokens = $resolved['cc']->map(fn (array $recipient) => $recipient['token'])->values()->all();
+
+        return new Collection($resolved['to']->map(function (array $recipient, int $index) use ($application, $sender, $fromParty, $type, $body, $idempotencyKey, $extra, $files, $onLead, $group, $ccStaffIds, $ccAddresses, $ccTokens) {
+            return $this->post->handle($application, $sender, [
+                'type' => $type,
+                'from_party' => $fromParty,
+                'from_user_id' => $sender->id,
+                'to_party' => $recipient['party'],
+                'to_user_id' => $recipient['user']?->id,
+                'to_email' => $recipient['target'] === ForwardTarget::Registrar ? $recipient['email'] : null,
+                'forward_group' => $group,
+                'cc_emails' => $ccAddresses !== [] ? $ccAddresses : null,
+                'cc_recipients' => $ccTokens !== [] ? $ccTokens : null,
+                ...$extra,
+                ...$recipient['office'],
+                'body' => $body,
+            ], $index === 0 ? $idempotencyKey : $idempotencyKey.'-'.$index, $files, $index === 0 ? $onLead : null, dispatchEmail: false, alsoVisibleTo: $index === 0 ? $ccStaffIds : []);
+        })->all());
+    }
+
+    /**
+     * 'hod', 'dean', 'admin_officer', 'registrar' or 'contact:{id}' as
+     * recipient arrays for handleMany(). An unknown office contact
+     * becomes a null contact, which is rejected there.
+     *
+     * @param  array<int, string>  $tokens
+     * @return list<array{target: ForwardTarget, contact: OfficeContact|null}>
+     */
+    public static function recipientsFromTokens(array $tokens): array
+    {
+        return array_values(array_map(function (string $token): array {
+            if (str_starts_with($token, 'contact:')) {
+                return ['target' => ForwardTarget::Office, 'contact' => OfficeContact::query()->find((int) substr($token, 8))];
+            }
+
+            return ['target' => ForwardTarget::from($token), 'contact' => null];
+        }, $tokens));
+    }
+
+    /**
+     * Check every To and CC recipient (available, allowed for this sender,
+     * not the sender's own side) and drop duplicates, before anything is
+     * written. A CC already in To is dropped; To and CC together may not
+     * exceed MAX_RECIPIENTS.
      *
      * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null}>  $recipients
-     * @return BaseCollection<int, array{target: ForwardTarget, party: CorrespondenceParty, user: User|null, email: string, office: array{}|array{office_contact_id: int, to_name: string, to_designation: string|null, to_office_name: string, to_email: string}}>
+     * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null}>  $cc
+     * @return array{to: BaseCollection<int, ResolvedRecipient>, cc: BaseCollection<int, ResolvedRecipient>}
      *
      * @throws ValidationException
      */
-    private function resolveRecipients(Application $application, User $sender, CorrespondenceParty $fromParty, array $recipients): BaseCollection
+    public function resolveRecipients(Application $application, User $sender, CorrespondenceParty $fromParty, array $recipients, array $cc = []): array
     {
-        $unique = collect($recipients)
-            ->unique(fn (array $recipient) => $recipient['target']->value.':'.($recipient['contact']->id ?? ''))
+        $key = fn (array $recipient): string => $recipient['target']->value.':'.($recipient['contact']->id ?? '');
+        $unique = collect($recipients)->unique($key)->values();
+        $uniqueCc = collect($cc)
+            ->unique($key)
+            ->reject(fn (array $recipient) => $unique->contains(fn (array $to) => $key($to) === $key($recipient)))
             ->values();
 
         if ($unique->isEmpty()) {
             throw ValidationException::withMessages(['forward_recipients' => __('Choose at least one recipient.')]);
         }
 
-        if ($unique->count() > self::MAX_RECIPIENTS) {
+        if ($unique->count() + $uniqueCc->count() > self::MAX_RECIPIENTS) {
             throw ValidationException::withMessages(['forward_recipients' => __('You can forward to at most :max recipients at once.', ['max' => self::MAX_RECIPIENTS])]);
         }
 
-        return $unique
-            ->map(function (array $recipient) use ($application, $sender, $fromParty) {
-                $target = $recipient['target'];
-                $reason = $this->unavailableReason($application, $target, $sender);
-
-                if ($reason !== null) {
-                    throw ValidationException::withMessages(['forward_recipients' => $reason]);
-                }
-
-                $party = CorrespondenceParty::fromForwardTarget($target);
-
-                if (! $fromParty->canConverseWith($party)) {
-                    throw ValidationException::withMessages(['forward_recipients' => __('You cannot forward an application to yourself.')]);
-                }
-
-                $office = $target === ForwardTarget::Office ? $this->officeAttributes($sender, $application, $recipient['contact'] ?? null) : [];
-                $user = $this->post->recipientFor($application, $party, $fromParty);
-
-                return [
-                    'target' => $target,
-                    'party' => $party,
-                    'user' => $user,
-                    'email' => $this->emailFor($target, $user, $office),
-                    'office' => $office,
-                ];
-            })
+        $to = $unique->map(fn (array $recipient) => $this->resolveRecipient($application, $sender, $fromParty, $recipient))->unique(fn (array $recipient) => mb_strtolower($recipient['email']))->values();
+        $toAddresses = $to->map(fn (array $recipient) => mb_strtolower($recipient['email']));
+        $ccResolved = $uniqueCc->map(fn (array $recipient) => $this->resolveRecipient($application, $sender, $fromParty, $recipient))
             ->unique(fn (array $recipient) => mb_strtolower($recipient['email']))
+            ->reject(fn (array $recipient) => $toAddresses->contains(mb_strtolower($recipient['email'])) || $recipient['user']?->is($sender))
             ->values();
+
+        return ['to' => $to, 'cc' => $ccResolved];
+    }
+
+    /**
+     * @param  array{target: ForwardTarget, contact?: OfficeContact|null}  $recipient
+     * @return ResolvedRecipient
+     *
+     * @throws ValidationException
+     */
+    private function resolveRecipient(Application $application, User $sender, CorrespondenceParty $fromParty, array $recipient): array
+    {
+        $target = $recipient['target'];
+        $reason = $this->unavailableReason($application, $target, $sender);
+
+        if ($reason !== null) {
+            throw ValidationException::withMessages(['forward_recipients' => $reason]);
+        }
+
+        $party = CorrespondenceParty::fromForwardTarget($target);
+
+        if (! $fromParty->canConverseWith($party)) {
+            throw ValidationException::withMessages(['forward_recipients' => __('You cannot forward an application to yourself.')]);
+        }
+
+        $office = $target === ForwardTarget::Office ? $this->officeAttributes($sender, $application, $recipient['contact'] ?? null) : [];
+        $user = $this->post->recipientFor($application, $party, $fromParty);
+
+        return [
+            'token' => isset($office['office_contact_id']) ? 'contact:'.$office['office_contact_id'] : $target->value,
+            'target' => $target,
+            'party' => $party,
+            'user' => $user,
+            'email' => $this->emailFor($target, $user, $office),
+            'office' => $office,
+        ];
     }
 
     /**

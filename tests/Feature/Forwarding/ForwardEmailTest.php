@@ -343,6 +343,7 @@ test('only the sender can retry a message\'s email', function () {
     $application = createApplicationInDepartment($department, createStudentUser($department));
     $forward = recordForward($application, ForwardTarget::Hod, $admin);
     $forward->update(['email_status' => CorrespondenceEmailStatus::Failed]);
+    $forward->participants()->attach($otherAdmin->id);
 
     Livewire::actingAs($otherAdmin)
         ->test(Thread::class, ['application' => $application])

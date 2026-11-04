@@ -8,10 +8,8 @@ use App\Models\User;
 class CorrespondenceAttachmentPolicy
 {
     /**
-     * Only the two participants of the conversation the file was sent
-     * in; never a student, the Super Admin or another staff member. A
-     * file of an imported email additionally needs the viewer to have
-     * been its sender, To or CC.
+     * Only the sender, To and CC of the message the file belongs to;
+     * never a student, the Super Admin or another staff member.
      */
     public function view(User $user, CorrespondenceAttachment $attachment): bool
     {
@@ -22,7 +20,6 @@ class CorrespondenceAttachmentPolicy
             return false;
         }
 
-        return ! $message->is_imported
-            || $message->participants()->whereKey($user->id)->exists();
+        return $message->participants()->whereKey($user->id)->exists();
     }
 }

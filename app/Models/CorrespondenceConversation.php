@@ -81,9 +81,10 @@ class CorrespondenceConversation extends Model
     }
 
     /**
-     * Conversations the staff member is a participant of: their own
-     * party is one side, and the application is in their department (or,
-     * for a Dean, faculty). The Super Admin has no party, so sees none.
+     * Conversations holding at least one message the staff member may
+     * read (see CorrespondenceMessage::constrainToReadable), on an
+     * application in their department (or, for a Dean, faculty). The
+     * Super Admin has no party, so sees none.
      *
      * @param  Builder<self>  $query
      * @return Builder<self>
@@ -97,7 +98,6 @@ class CorrespondenceConversation extends Model
         }
 
         return $query
-            ->where(fn (Builder $query) => $query->where('party_a', $party)->orWhere('party_b', $party))
             ->whereHas('application', fn (Builder $application) => $party === CorrespondenceParty::Dean
                 ? $application->whereHas('department', fn (Builder $department) => $department->where('faculty_id', $user->faculty_id))
                 : $application->where('applications.department_id', $user->department_id))
@@ -138,7 +138,13 @@ class CorrespondenceConversation extends Model
      */
     public function titleFor(User $viewer): string
     {
-        $counterpart = $this->counterpartOf(CorrespondenceParty::forRole($viewer->staffRole()) ?? $this->party_a);
+        $viewerParty = CorrespondenceParty::forRole($viewer->staffRole());
+
+        if ($viewerParty === null || ! $this->involves($viewerParty)) {
+            return __($this->party_a->label()).' ↔ '.__($this->party_b->label());
+        }
+
+        $counterpart = $this->counterpartOf($viewerParty);
         $name = $this->counterpartUser($counterpart, $viewer)?->name;
 
         return $name !== null ? $name.' ('.__($counterpart->label()).')' : __($counterpart->label());

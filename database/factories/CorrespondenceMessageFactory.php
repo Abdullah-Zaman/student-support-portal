@@ -46,4 +46,16 @@ class CorrespondenceMessageFactory extends Factory
             'idempotency_key' => (string) Str::uuid(),
         ];
     }
+
+    /**
+     * A portal-written message is readable by its sender and recipient.
+     */
+    public function configure(): static
+    {
+        return $this->afterCreating(function (CorrespondenceMessage $message) {
+            if (! $message->is_imported) {
+                $message->participants()->syncWithoutDetaching(array_values(array_filter([$message->from_user_id, $message->to_user_id])));
+            }
+        });
+    }
 }

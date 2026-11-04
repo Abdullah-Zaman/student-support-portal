@@ -121,6 +121,7 @@ class DemoForwardingSeeder extends Seeder
                 'seen_by_id' => $recipient->id,
             ]);
             $message->forceFill(['created_at' => $at])->save();
+            $message->participants()->attach([$sender->id, $recipient->id]);
 
             if ($type !== CorrespondenceType::Forward) {
                 continue;

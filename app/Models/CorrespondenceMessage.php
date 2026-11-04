@@ -52,6 +52,8 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property bool $is_imported
  * @property string|null $subject
  * @property array<int, string>|null $cc_emails
+ * @property array<int, string>|null $cc_recipients
+ * @property int|null $reply_to_id
  * @property Carbon|null $sent_at
  * @property Carbon $created_at
  */
@@ -93,6 +95,8 @@ class CorrespondenceMessage extends Model
         'is_imported',
         'subject',
         'cc_emails',
+        'cc_recipients',
+        'reply_to_id',
         'sent_at',
     ];
 
@@ -101,6 +105,7 @@ class CorrespondenceMessage extends Model
         return [
             'is_imported' => 'boolean',
             'cc_emails' => 'array',
+            'cc_recipients' => 'array',
             'sent_at' => 'datetime',
             'type' => CorrespondenceType::class,
             'from_party' => CorrespondenceParty::class,
@@ -151,10 +156,10 @@ class CorrespondenceMessage extends Model
     }
 
     /**
-     * Only messages the staff member may read: every portal-written
-     * message of a conversation they take part in, but an imported email
-     * only if they were its sender, To or CC. With no user (a queue or
-     * console context) no imported email is readable.
+     * Only messages the staff member may read: those they were the
+     * sender, To or CC of (a row in correspondence_message_participants),
+     * never anything merely in the same conversation. With no user (a
+     * queue or console context) nothing is readable.
      *
      * @template TModel of \Illuminate\Database\Eloquent\Model
      *
@@ -163,13 +168,15 @@ class CorrespondenceMessage extends Model
      */
     public static function constrainToReadable(Builder $query, ?User $user): Builder
     {
-        return $query->where(fn (Builder $query) => $query
-            ->where('correspondence_messages.is_imported', false)
-            ->when($user !== null, fn (Builder $query) => $query->orWhereExists(fn ($participants) => $participants
-                ->selectRaw('1')
-                ->from('correspondence_message_participants')
-                ->whereColumn('correspondence_message_participants.correspondence_message_id', 'correspondence_messages.id')
-                ->where('correspondence_message_participants.user_id', $user?->id))));
+        if ($user === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereExists(fn ($participants) => $participants
+            ->selectRaw('1')
+            ->from('correspondence_message_participants')
+            ->whereColumn('correspondence_message_participants.correspondence_message_id', 'correspondence_messages.id')
+            ->where('correspondence_message_participants.user_id', $user->id));
     }
 
     /**
@@ -184,8 +191,8 @@ class CorrespondenceMessage extends Model
     }
 
     /**
-     * The portal staff an imported email was addressed from or to (sender,
-     * To, CC): the only ones who may read it.
+     * The portal staff the message was from or addressed to (sender, To,
+     * CC): the only ones who may read it.
      *
      * @return BelongsToMany<User, $this>
      */
@@ -229,6 +236,16 @@ class CorrespondenceMessage extends Model
     public function seenBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'seen_by_id');
+    }
+
+    /**
+     * The message this one answers (Reply / Reply all), if any.
+     *
+     * @return BelongsTo<self, $this>
+     */
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reply_to_id');
     }
 
     /**

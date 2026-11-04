@@ -286,7 +286,7 @@ test('an imported email is readable only by the staff who were on it, never by o
 
     Livewire::actingAs($chain['other'])
         ->test(Thread::class, ['application' => $chain['application']])
-        ->assertSee('Please advise.')
+        ->assertDontSee('Please advise.')
         ->assertDontSee('Please see the attached note.')
         ->assertDontSee('someone@outside.test');
 

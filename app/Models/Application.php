@@ -417,12 +417,12 @@ class Application extends Model
     {
         if ($reviewer->hasRole(RoleName::Hod->value) && $reviewer->department_id !== null) {
             return $query->where($query->qualifyColumn('department_id'), $reviewer->department_id)
-                ->whereHas('correspondence', fn (Builder $query) => $query->where('to_party', CorrespondenceParty::Hod));
+                ->whereHas('correspondence', fn (Builder $query) => $query->where('to_party', CorrespondenceParty::Hod)->orWhere(fn (Builder $query) => $query->readableBy($reviewer)));
         }
 
         if ($reviewer->hasRole(RoleName::Dean->value) && $reviewer->faculty_id !== null) {
             return $query->whereHas('department', fn (Builder $query) => $query->where('faculty_id', $reviewer->faculty_id))
-                ->whereHas('correspondence', fn (Builder $query) => $query->where('to_party', CorrespondenceParty::Dean));
+                ->whereHas('correspondence', fn (Builder $query) => $query->where('to_party', CorrespondenceParty::Dean)->orWhere(fn (Builder $query) => $query->readableBy($reviewer)));
         }
 
         return $query->whereRaw('1 = 0');

@@ -115,12 +115,13 @@ class SyncGmailReplies
     private function trackReceivedThreads(GoogleAccount $account, User $user, ?Application $only): void
     {
         $received = CorrespondenceMessage::query()
-            ->where('to_user_id', $user->id)
+            ->whereHas('participants', fn ($participants) => $participants->whereKey($user->id))
+            ->where(fn ($query) => $query->whereNull('from_user_id')->orWhere('from_user_id', '!=', $user->id))
             ->where('is_imported', false)
             ->where('email_status', CorrespondenceEmailStatus::Sent)
             ->whereNotNull('rfc_message_id')
             ->where('created_at', '>=', now()->subDays((int) config('google.inbox.recipient_lookup_days')))
-            ->whereDoesntHave('participants', fn ($participants) => $participants->whereKey($user->id))
+            ->whereDoesntHave('participants', fn ($participants) => $participants->whereKey($user->id)->whereNotNull('correspondence_message_participants.gmail_message_id'))
             ->when($only !== null, fn ($query) => $query->where('application_id', $only?->id))
             ->get();
 

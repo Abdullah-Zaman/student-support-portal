@@ -5,15 +5,10 @@ namespace App\Concerns;
 use App\Actions\Forwarding\ForwardApplication;
 use App\Enums\CorrespondenceEmailStatus;
 use App\Enums\CorrespondenceParty;
-use App\Enums\ForwardTarget;
 use App\Models\CorrespondenceMessage;
-use App\Models\Office;
-use App\Models\OfficeContact;
 use Flux\Flux;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 
 /**
@@ -24,6 +19,8 @@ use Livewire\Attributes\Locked;
  */
 trait ForwardsApplications
 {
+    use ProvidesRecipientChoices;
+
     /**
      * The chosen recipients: 'hod', 'dean', 'admin_officer', 'registrar'
      * or 'contact:{office contact id}'. Every one is authorized again on
@@ -32,6 +29,14 @@ trait ForwardsApplications
      * @var array<int, string>
      */
     public array $forward_recipients = [];
+
+    /**
+     * The people copied (Cc), in the same form as forward_recipients.
+     * To and Cc together hold at most ForwardApplication::MAX_RECIPIENTS.
+     *
+     * @var array<int, string>
+     */
+    public array $forward_cc = [];
 
     public string $forward_note = '';
 
@@ -47,82 +52,42 @@ trait ForwardsApplications
         $this->forward_key = (string) Str::uuid();
     }
 
-    /**
-     * Each target this user may forward to, with the reason it is
-     * unavailable right now (no active HOD/Dean, no Registrar email) or
-     * null when it is available.
-     *
-     * @return array<string, string|null>
-     */
-    #[Computed]
-    public function forwardOptions(): array
-    {
-        $user = Auth::user();
-        $role = $user->staffRole();
-
-        if ($role === null) {
-            return [];
-        }
-
-        $forwardApplication = app(ForwardApplication::class);
-        $options = [];
-
-        foreach (ForwardTarget::allowedFrom($role) as $target) {
-            if ($user->can('forward', [$this->application, $target])) {
-                $options[$target->value] = $forwardApplication->unavailableReason($this->application, $target, $user);
-            }
-        }
-
-        return $options;
-    }
-
-    /**
-     * Active offices this user may see, with their active contacts; an
-     * office without contacts is still listed but cannot be chosen.
-     *
-     * @return Collection<int, Office>
-     */
-    #[Computed]
-    public function forwardOffices(): Collection
-    {
-        return Office::query()
-            ->selectableBy(Auth::user(), $this->application->department_id)
-            ->with(['contacts' => fn ($query) => $query->where('is_active', true)->orderBy('name')])
-            ->orderBy('name')
-            ->get();
-    }
-
     public function forward(ForwardApplication $forwardApplication): void
     {
         $this->forward_recipients = collect($this->forward_recipients)->unique()->values()->all();
+        $this->forward_cc = collect($this->forward_cc)->unique()->reject(fn ($value) => in_array($value, $this->forward_recipients, true))->values()->all();
 
         $validated = $this->validate([
             'forward_recipients' => ['required', 'array', 'min:1', 'max:'.ForwardApplication::MAX_RECIPIENTS],
             'forward_recipients.*' => ['string', 'regex:/^(admin_officer|hod|dean|registrar|contact:\d+)$/'],
+            'forward_cc' => ['array', 'max:'.ForwardApplication::MAX_RECIPIENTS],
+            'forward_cc.*' => ['string', 'regex:/^(admin_officer|hod|dean|registrar|contact:\d+)$/'],
             'forward_note' => ['required', 'string', 'max:1000'],
         ], [
             'forward_recipients.required' => __('Choose at least one recipient.'),
             'forward_recipients.min' => __('Choose at least one recipient.'),
             'forward_recipients.max' => __('You can forward to at most :max recipients at once.', ['max' => ForwardApplication::MAX_RECIPIENTS]),
             'forward_recipients.*.regex' => __('Choose a valid recipient.'),
+            'forward_cc.*.regex' => __('Choose a valid recipient.'),
             'forward_note.required' => __('Add a note for the people you are forwarding to.'),
         ]);
 
-        $recipients = array_values(array_map(function (string $recipient): array {
-            if (str_starts_with($recipient, 'contact:')) {
-                return ['target' => ForwardTarget::Office, 'contact' => OfficeContact::query()->find((int) substr($recipient, 8))];
-            }
+        if (count($validated['forward_recipients']) + count($validated['forward_cc'] ?? []) > ForwardApplication::MAX_RECIPIENTS) {
+            $this->addError('forward_recipients', __('You can forward to at most :max recipients at once.', ['max' => ForwardApplication::MAX_RECIPIENTS]));
 
-            return ['target' => ForwardTarget::from($recipient), 'contact' => null];
-        }, $validated['forward_recipients']));
+            return;
+        }
 
-        foreach ($recipients as $recipient) {
+        $recipients = ForwardApplication::recipientsFromTokens($validated['forward_recipients']);
+        $cc = ForwardApplication::recipientsFromTokens($validated['forward_cc'] ?? []);
+
+        foreach ([...$recipients, ...$cc] as $recipient) {
             $this->authorize('forward', [$this->application, $recipient['target']]);
         }
 
-        $forwards = $forwardApplication->handleMany($this->application, Auth::user(), $recipients, $validated['forward_note'], $this->forward_key);
+        $forwards = $forwardApplication->handleMany($this->application, Auth::user(), $recipients, $validated['forward_note'], $this->forward_key, $cc);
 
-        $this->reset('forward_recipients', 'forward_note');
+        $this->reset('forward_recipients', 'forward_cc', 'forward_note');
         $this->forward_key = (string) Str::uuid();
         $this->application->refresh();
         unset($this->forwardOptions);

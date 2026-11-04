@@ -5,8 +5,11 @@ namespace App\Livewire\Correspondence;
 use App\Actions\Correspondence\LogExternalReply;
 use App\Actions\Correspondence\QueueCorrespondenceEmail;
 use App\Actions\Correspondence\ReplyToCorrespondence;
+use App\Actions\Correspondence\ReplyToMessage;
+use App\Actions\Forwarding\ForwardApplication;
 use App\Actions\Google\SyncGmailReplies;
 use App\Concerns\ApplicationValidationRules;
+use App\Concerns\ProvidesRecipientChoices;
 use App\Enums\CorrespondenceEmailStatus;
 use App\Enums\CorrespondenceParty;
 use App\Enums\CorrespondenceType;
@@ -40,6 +43,10 @@ use Livewire\WithFileUploads;
  * and the HOD/Dean's application views; never in a student's or the
  * Super Admin's.
  *
+ * Each message has Reply (to its sender) and Reply all (sender, To and CC
+ * except me), with the recipients pre-filled and editable; a message is
+ * only ever loaded for someone who was its sender, To or CC.
+ *
  * @property-read Collection<int, CorrespondenceConversation> $conversations
  * @property-read CorrespondenceConversation|null $selected
  * @property-read Collection<int, CorrespondenceMessage> $messages
@@ -47,10 +54,11 @@ use Livewire\WithFileUploads;
  * @property-read string|null $gmailNotice
  * @property-read string|null $inboxNotice
  * @property-read bool $canRefreshReplies
+ * @property-read CorrespondenceMessage|null $replyingTo
  */
 class Thread extends Component
 {
-    use ApplicationValidationRules, WithFileUploads;
+    use ApplicationValidationRules, ProvidesRecipientChoices, WithFileUploads;
 
     public const BODY_MAX_LENGTH = 2000;
 
@@ -78,6 +86,27 @@ class Thread extends Component
      */
     #[Locked]
     public string $reply_key = '';
+
+    /**
+     * The message being answered with Reply / Reply all, and the To and
+     * Cc picks (see ForwardApplication::recipientsFromTokens() for the
+     * form). Sent with reply_body / reply_attachments.
+     */
+    #[Locked]
+    public ?int $replyingToId = null;
+
+    #[Locked]
+    public bool $replyToAll = false;
+
+    /**
+     * @var array<int, string>
+     */
+    public array $reply_to = [];
+
+    /**
+     * @var array<int, string>
+     */
+    public array $reply_cc = [];
 
     public string $external_body = '';
 
@@ -153,6 +182,16 @@ class Thread extends Component
             ->orderBy('created_at')
             ->orderBy('id')
             ->get();
+    }
+
+    /**
+     * The message the open Reply / Reply all form answers, if the viewer
+     * may still read it.
+     */
+    #[Computed]
+    public function replyingTo(): ?CorrespondenceMessage
+    {
+        return $this->replyingToId === null ? null : $this->readableMessage($this->replyingToId);
     }
 
     /**
@@ -286,6 +325,7 @@ class Thread extends Component
 
         $this->selectedId = $conversation->id;
         $this->showChat = true;
+        $this->cancelReply();
         $this->reset('reply_body', 'reply_attachments');
         $this->refreshThread();
     }
@@ -311,6 +351,75 @@ class Thread extends Component
 
         $this->markSeen();
         $this->forgetComputed();
+    }
+
+    /**
+     * Open the Reply (sender only) or Reply all form on a message, with
+     * its recipients pre-filled.
+     */
+    public function startReply(int $messageId, bool $all, ReplyToMessage $replyToMessage): void
+    {
+        $message = $this->readableMessage($messageId);
+
+        abort_if($message === null, 404);
+        $this->authorize($all ? 'replyAll' : 'reply', $message);
+
+        $recipients = $replyToMessage->defaultRecipients($message, Auth::user(), $all);
+
+        $this->replyingToId = $message->id;
+        $this->replyToAll = $all;
+        $this->reply_to = $recipients['to'];
+        $this->reply_cc = $recipients['cc'];
+        $this->reset('reply_body', 'reply_attachments');
+        $this->reply_key = (string) Str::uuid();
+        unset($this->replyingTo);
+    }
+
+    public function cancelReply(): void
+    {
+        $this->reset('replyingToId', 'replyToAll', 'reply_to', 'reply_cc');
+        unset($this->replyingTo);
+    }
+
+    public function sendMessageReply(ReplyToMessage $replyToMessage): void
+    {
+        $message = $this->replyingToId !== null ? $this->readableMessage($this->replyingToId) : null;
+
+        abort_if($message === null, 404);
+        $this->authorize($this->replyToAll ? 'replyAll' : 'reply', $message);
+
+        $this->reply_to = array_values(array_unique($this->reply_to));
+        $this->reply_cc = array_values(array_diff(array_unique($this->reply_cc), $this->reply_to));
+
+        $recipientRule = ['string', 'regex:/^(admin_officer|hod|dean|registrar|contact:\d+)$/'];
+        $validated = $this->validateWithFiles('reply_attachments', [
+            'reply_body' => ['required', 'string', 'max:'.self::BODY_MAX_LENGTH],
+            'reply_to' => ['required', 'array', 'min:1', 'max:'.ForwardApplication::MAX_RECIPIENTS],
+            'reply_to.*' => $recipientRule,
+            'reply_cc' => ['array', 'max:'.ForwardApplication::MAX_RECIPIENTS],
+            'reply_cc.*' => $recipientRule,
+        ], [
+            'reply_body.required' => __('Write your message.'),
+            'reply_to.required' => __('Choose at least one recipient.'),
+            'reply_to.min' => __('Choose at least one recipient.'),
+        ]);
+
+        $sent = $replyToMessage->handle(
+            $message,
+            Auth::user(),
+            $validated['reply_to'],
+            $validated['reply_cc'] ?? [],
+            $validated['reply_body'],
+            $this->reply_key,
+            $this->reply_attachments,
+        );
+
+        $this->cancelReply();
+        $this->reset('reply_body', 'reply_attachments');
+        $this->reply_key = (string) Str::uuid();
+        $this->refreshThread();
+
+        Flux::toast(variant: 'success', text: $this->postedToast($sent->firstOrFail(), __('Message sent.')));
     }
 
     public function removeReplyAttachment(int $index): void
@@ -402,9 +511,21 @@ class Thread extends Component
         return view('livewire.correspondence.thread');
     }
 
+    /**
+     * A message of this application the viewer was the sender, To or CC
+     * of; null for anything else.
+     */
+    private function readableMessage(int $messageId): ?CorrespondenceMessage
+    {
+        return CorrespondenceMessage::query()
+            ->readableBy(Auth::user())
+            ->where('application_id', $this->application->id)
+            ->find($messageId);
+    }
+
     private function forgetComputed(): void
     {
-        unset($this->conversations, $this->selected, $this->messages, $this->forwardStatusLines, $this->gmailNotice, $this->inboxNotice, $this->canRefreshReplies);
+        unset($this->conversations, $this->selected, $this->messages, $this->replyingTo, $this->forwardStatusLines, $this->gmailNotice, $this->inboxNotice, $this->canRefreshReplies);
     }
 
     /**

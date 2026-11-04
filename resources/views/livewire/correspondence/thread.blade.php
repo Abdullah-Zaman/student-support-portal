@@ -119,6 +119,10 @@
                                             </p>
                                         @endif
 
+                                        @if (! $message->is_imported && $message->cc_emails)
+                                            <p class="m-0 mt-1 text-xs {{ $isMine ? 'text-white/80' : 'text-subtle' }}" data-test="cc-line-{{ $message->id }}">{{ __('CC :cc', ['cc' => implode(', ', $message->cc_emails)]) }}</p>
+                                        @endif
+
                                         @if ($message->body)
                                             <p class="m-0 mt-1 text-sm leading-relaxed whitespace-pre-line">{{ $message->body }}</p>
                                         @endif
@@ -181,6 +185,17 @@
                                         @endif
                                     </div>
 
+                                    @canany(['reply', 'replyAll'], $message)
+                                        <div class="flex gap-1.5">
+                                            @can('reply', $message)
+                                                <flux:button size="xs" icon="arrow-uturn-left" wire:click="startReply({{ $message->id }}, false)" data-test="reply-{{ $message->id }}">{{ __('Reply') }}</flux:button>
+                                            @endcan
+                                            @can('replyAll', $message)
+                                                <flux:button size="xs" icon="arrow-uturn-left" wire:click="startReply({{ $message->id }}, true)" data-test="reply-all-{{ $message->id }}">{{ __('Reply all') }}</flux:button>
+                                            @endcan
+                                        </div>
+                                    @endcanany
+
                                     @if ($isMine && $message->email_error && in_array($message->email_status, [$emailStatus::Failed, $emailStatus::AwaitingGmail], true))
                                         <p class="m-0 max-w-[85%] text-xs text-red-700" data-test="email-error-{{ $message->id }}">{{ $message->email_error }}</p>
                                     @endif
@@ -188,7 +203,55 @@
                             @endforeach
                         </ol>
 
+                        @if ($this->replyingTo)
+                            @php
+                                $replyOffices = $this->forwardOffices;
+                                $replyOptions = $this->forwardOptions;
+                            @endphp
+                            <form wire:submit="sendMessageReply" class="flex flex-col gap-3 border-t border-border-soft px-4 py-3" data-test="message-reply-form">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-sm font-semibold text-ink">{{ $this->replyToAll ? __('Reply all') : __('Reply') }} · {{ __('to a message from :name', ['name' => $this->replyingTo->senderName()]) }}</span>
+                                    <flux:button type="button" size="sm" variant="ghost" wire:click="cancelReply">{{ __('Cancel') }}</flux:button>
+                                </div>
+
+                                <x-recipient-picker model="reply_to" other-model="reply_cc" :label="__('To')" :hint="__('Pre-filled. You can change who this goes to.')" :options="$replyOptions" :offices="$replyOffices" prefix="reply-to" />
+                                <flux:error name="reply_to" />
+
+                                <details class="flex flex-col gap-3" data-test="reply-cc-section" @if (count($reply_cc) > 0) open @endif>
+                                    <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-plum-dark">
+                                        <flux:icon icon="user-plus" variant="micro" class="size-4" />
+                                        {{ __('CC') }}
+                                    </summary>
+                                    <div class="mt-3">
+                                        <x-recipient-picker model="reply_cc" other-model="reply_to" :label="__('CC')" :hint="__('They get a copy and can read this message.')" :options="$replyOptions" :offices="$replyOffices" prefix="reply-cc" />
+                                    </div>
+                                </details>
+                                <flux:error name="reply_cc" />
+
+                                <flux:textarea wire:model="reply_body" rows="3" :placeholder="__('Write a message…')" maxlength="{{ \App\Livewire\Correspondence\Thread::BODY_MAX_LENGTH }}" />
+                                <flux:error name="reply_body" />
+
+                                @if ($reply_attachments)
+                                    <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+                                        @foreach ($reply_attachments as $index => $file)
+                                            <li class="flex items-center justify-between gap-3 rounded-lg border border-border-soft bg-page px-3 py-2 text-sm">
+                                                <span class="truncate text-ink-soft">{{ $file->getClientOriginalName() }}</span>
+                                                <flux:button type="button" variant="ghost" size="sm" icon="x-mark" wire:click="removeReplyAttachment({{ $index }})" />
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <flux:input type="file" wire:model="reply_attachments" multiple class="min-w-0 flex-1" />
+                                    <flux:button type="submit" variant="primary" icon="paper-airplane" wire:loading.attr="disabled" wire:target="sendMessageReply,reply_attachments">{{ __('Send') }}</flux:button>
+                                </div>
+                                <flux:description>{{ __('PDF, JPG, PNG, DOC or DOCX. Up to 3 files, 5 MB each.') }}</flux:description>
+                            </form>
+                        @endif
+
                         @can('reply', $selected)
+                            @if (! $this->replyingTo)
                             <form wire:submit="reply" class="flex flex-col gap-2 border-t border-border-soft px-4 py-3" data-test="correspondence-reply-form">
                                 <flux:textarea wire:model="reply_body" rows="2" :placeholder="__('Write a message…')" maxlength="{{ \App\Livewire\Correspondence\Thread::BODY_MAX_LENGTH }}" />
 
@@ -209,6 +272,7 @@
                                 </div>
                                 <flux:description>{{ __('PDF, JPG, PNG, DOC or DOCX. Up to 3 files, 5 MB each.') }}</flux:description>
                             </form>
+                            @endif
                         @endcan
 
                         @can('logExternalReply', $selected)

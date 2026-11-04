@@ -21,8 +21,10 @@ use Symfony\Component\Mime\Email;
  * files attached); a reply or remark is "Re: …" with the message, the
  * signature and the previous message of the same conversation quoted.
  * Only this conversation's messages are ever used, never another one's.
- * A forward to several recipients is one email with all of them in To.
- * Message-ID / In-Reply-To / References follow the conversation. The
+ * A forward to several recipients is one email with all of them in To
+ * and any CC recipients in Cc. Message-ID / In-Reply-To / References
+ * follow the message being answered (or, for a message that answers none,
+ * the conversation). The
  * sender's address is set by the GmailSender.
  */
 class CorrespondenceEmailBuilder
@@ -53,13 +55,15 @@ class CorrespondenceEmailBuilder
 
         $group = $message->forwardGroupRows()->with('recipient')->orderBy('id')->get();
 
-        $earlier = CorrespondenceMessage::query()
-            ->where('conversation_id', $message->conversation_id)
-            ->where('is_imported', false)
-            ->where('id', '<', $message->id)
-            ->with('sender')
-            ->orderBy('id')
-            ->get();
+        $earlier = $message->reply_to_id !== null
+            ? $this->answeredChain($message)
+            : CorrespondenceMessage::query()
+                ->where('conversation_id', $message->conversation_id)
+                ->where('is_imported', false)
+                ->where('id', '<', $message->id)
+                ->with('sender')
+                ->orderBy('id')
+                ->get();
 
         $files = $isForward
             ? $application->attachments()->orderBy('id')->get()
@@ -72,7 +76,7 @@ class CorrespondenceEmailBuilder
             'application' => $application,
             'student' => $application->student,
             'isForward' => $isForward,
-            'quoted' => $isForward ? null : $earlier->last(),
+            'quoted' => $isForward ? null : ($message->replyTo ?? $earlier->last()),
             'signature' => $message->sender?->emailSignature() ?? '',
             'greetingName' => $group->map(fn (CorrespondenceMessage $row) => $row->recipientName())->unique()->join(', '),
             'notAttached' => $notAttached,
@@ -85,6 +89,10 @@ class CorrespondenceEmailBuilder
             ->html(view('mail.gmail.correspondence', $data)->render())
             ->text(view('mail.gmail.correspondence-text', $data)->render());
 
+        if ($message->cc_emails !== null && $message->cc_emails !== []) {
+            $email->cc(...$message->cc_emails);
+        }
+
         $this->addThreadingHeaders($email, $message, $earlier);
 
         foreach ($attached as $attachment) {
@@ -96,6 +104,27 @@ class CorrespondenceEmailBuilder
         }
 
         return $email;
+    }
+
+    /**
+     * The messages a reply answers, oldest first: the message it replies
+     * to, the one that message replied to, and so on. A message that went
+     * out in a group of rows is represented by the group's first row,
+     * whose Message-ID is the one actually emailed.
+     *
+     * @return Collection<int, CorrespondenceMessage>
+     */
+    private function answeredChain(CorrespondenceMessage $message): Collection
+    {
+        $chain = collect();
+        $current = $message->replyTo;
+
+        while ($current !== null && $chain->count() < self::MAX_REFERENCES) {
+            $chain->prepend($current->forwardGroupRows()->orderBy('id')->first() ?? $current);
+            $current = $current->replyTo;
+        }
+
+        return $chain->values();
     }
 
     /**

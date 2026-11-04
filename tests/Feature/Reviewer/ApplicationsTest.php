@@ -90,7 +90,7 @@ test('the reviewer view shows the correspondence but never internal notes or pri
     $hod = createHod($department);
     $admin = createAdminOfficer($department);
     $application = createApplicationInDepartment($department, createStudentUser($department));
-    recordForward($application, ForwardTarget::Hod, $admin, 'Fee instalment request, please advise.');
+    recordForward($application, ForwardTarget::Hod, $admin, 'Fee instalment request, please advise.', $hod);
     InternalNote::create(['application_id' => $application->id, 'admin_id' => $admin->id, 'body' => 'Secret admin-only note']);
 
     $this->actingAs($hod)

@@ -7,7 +7,8 @@ use App\Models\CorrespondenceConversation;
 use App\Models\User;
 
 /**
- * Staff conversations are private to their two participants. The Super
+ * A staff conversation is shown to the staff who have at least one
+ * message in it (sender, To or CC); each message is checked separately. The Super
  * Admin, students and every other staff member are denied.
  */
 class CorrespondenceConversationPolicy
@@ -23,7 +24,11 @@ class CorrespondenceConversationPolicy
      */
     public function reply(User $user, CorrespondenceConversation $conversation): bool
     {
-        return ! $conversation->isExternal()
+        $party = CorrespondenceParty::forRole($user->staffRole());
+
+        return $party !== null
+            && $conversation->involves($party)
+            && ! $conversation->isExternal()
             && ! $conversation->application->isFinal()
             && $this->view($user, $conversation);
     }

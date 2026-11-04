@@ -31,14 +31,18 @@ use RuntimeException;
  * a double click never creates (or emails) it twice. Without a usable
  * Gmail connection the message is still recorded and waits as
  * "Pending: connect Gmail to send".
+ *
+ * Who can read a message is its sender, its To recipient and anyone
+ * passed as $alsoVisibleTo (CC and other To recipients), nobody else.
  */
 class PostCorrespondence
 {
     /**
-     * @param  array{type: CorrespondenceType, from_party: CorrespondenceParty, from_user_id: int|null, from_email?: string|null, to_party: CorrespondenceParty, to_user_id: int|null, to_email?: string|null, office_contact_id?: int|null, forward_group?: string|null, to_name?: string|null, to_designation?: string|null, to_office_name?: string|null, remark_type?: RemarkType|null, body: string|null}  $attributes
+     * @param  array{type: CorrespondenceType, from_party: CorrespondenceParty, from_user_id: int|null, from_email?: string|null, to_party: CorrespondenceParty, to_user_id: int|null, to_email?: string|null, office_contact_id?: int|null, forward_group?: string|null, to_name?: string|null, to_designation?: string|null, to_office_name?: string|null, remark_type?: RemarkType|null, cc_emails?: array<int, string>|null, cc_recipients?: array<int, string>|null, reply_to_id?: int|null, body: string|null}  $attributes
      * @param  array<int, UploadedFile>  $files
      * @param  (Closure(CorrespondenceMessage): void)|null  $alsoInTransaction  further writes that belong with a new message
      * @param  bool  $dispatchEmail  false when the caller queues the email itself (one email for a group of messages)
+     * @param  array<int, int>  $alsoVisibleTo  ids of further portal staff who may read this message (CC, other To)
      */
     public function handle(
         Application $application,
@@ -48,6 +52,7 @@ class PostCorrespondence
         array $files = [],
         ?Closure $alsoInTransaction = null,
         bool $dispatchEmail = true,
+        array $alsoVisibleTo = [],
     ): CorrespondenceMessage {
         $existing = $this->existing($author, $idempotencyKey);
 
@@ -56,7 +61,7 @@ class PostCorrespondence
         }
 
         try {
-            $message = DB::transaction(function () use ($application, $author, $attributes, $idempotencyKey, $files, $alsoInTransaction) {
+            $message = DB::transaction(function () use ($application, $author, $attributes, $idempotencyKey, $files, $alsoInTransaction, $alsoVisibleTo) {
                 $message = CorrespondenceMessage::create([
                     ...$attributes,
                     'application_id' => $application->id,
@@ -67,6 +72,12 @@ class PostCorrespondence
                     'rfc_message_id' => self::newRfcMessageId($application),
                     'idempotency_key' => $idempotencyKey,
                 ]);
+
+                $message->participants()->attach(array_values(array_unique(array_filter([
+                    $attributes['from_user_id'],
+                    $attributes['to_user_id'],
+                    ...$alsoVisibleTo,
+                ]))));
 
                 foreach ($files as $file) {
                     $message->attachments()->create([
@@ -155,18 +166,13 @@ class PostCorrespondence
     }
 
     /**
-     * Everyone holding the recipient's party: all the department's Admin
-     * Officers, or the one HOD/Dean the message went to.
+     * Everyone who can read the message (see class comment).
      *
      * @return Collection<int, User>
      */
     private function notifiableRecipients(Application $application, CorrespondenceMessage $message): Collection
     {
-        if ($message->to_party === CorrespondenceParty::AdminOfficer) {
-            return User::adminOfficersInDepartment($application->department_id)->toBase();
-        }
-
-        return collect([$message->recipient])->filter()->values();
+        return $message->participants()->get()->toBase();
     }
 
     private function clean(?string $body): ?string
