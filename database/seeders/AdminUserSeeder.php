@@ -20,7 +20,7 @@ class AdminUserSeeder extends Seeder
         $superAdmin = User::query()->updateOrCreate(
             ['email' => config('seeding.super_admin.email')],
             [
-                'name' => 'Super Admin',
+                'name' => config('seeding.super_admin.name'),
                 'password' => config('seeding.super_admin.password'),
                 'department_id' => null,
                 'status' => UserStatus::Active,

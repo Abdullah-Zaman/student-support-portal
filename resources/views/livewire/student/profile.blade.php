@@ -1,5 +1,5 @@
 <div class="flex flex-col gap-6 py-8">
-    <x-page-header :title="__('My Profile')" :subtitle="__('Your academic record. Contact the SE Admin Office to change anything other than your semester and section.')" />
+    <x-page-header :title="__('My Profile')" :subtitle="__('Your academic record. Your semester follows your batch automatically. Contact the SE Admin Office to change anything other than your section.')" />
 
     <x-card class="max-w-2xl">
         <livewire:settings.profile-photo />
@@ -31,6 +31,13 @@
                 <span class="text-xs font-semibold tracking-[0.06em] text-subtle uppercase">{{ __('Batch') }}</span>
                 <span class="text-[15px] font-semibold text-ink">{{ auth()->user()->student->batch_label }}</span>
             </div>
+
+            @unless (auth()->user()->student->is_alumni)
+                <div class="flex flex-col gap-1" data-test="current-semester">
+                    <span class="text-xs font-semibold tracking-[0.06em] text-subtle uppercase">{{ __('Current semester') }}</span>
+                    <span class="text-[15px] font-semibold text-ink">{{ auth()->user()->student->semesterLabel() }}</span>
+                </div>
+            @endunless
         </div>
 
         @unless (auth()->user()->has_password)
@@ -44,24 +51,6 @@
 
                 <flux:button :href="route('security.edit')" variant="outline" class="min-h-11" wire:navigate>{{ __('Set a password') }}</flux:button>
             </div>
-        @endunless
-
-        <flux:separator class="my-6" />
-
-        @unless (auth()->user()->student->is_alumni)
-            <form wire:submit="updateSemester" class="flex max-w-xs flex-col gap-4">
-                <flux:select wire:model="current_semester" :label="__('Current semester')" required>
-                    @foreach (range(1, 8) as $semester)
-                        <flux:select.option :value="(string) $semester">{{ $semester }}</flux:select.option>
-                    @endforeach
-                </flux:select>
-
-                <flux:button type="submit" variant="primary" data-test="update-semester-button">
-                    {{ __('Save') }}
-                </flux:button>
-            </form>
-
-            <flux:separator class="my-6" />
         @endunless
 
         <div class="flex flex-col gap-1.5">

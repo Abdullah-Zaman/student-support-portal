@@ -27,6 +27,24 @@
         </div>
     </x-panel>
 
+    <x-panel :title="__('Academic terms')">
+        <div class="flex flex-col gap-4 px-[22px] py-5">
+            <p class="m-0 text-sm text-muted">{{ __('Semester is worked out from their batch. Fall runs from the Fall start month until the month before Spring starts, and Spring runs from the Spring start month until the month before Fall starts.') }}</p>
+            <flux:select wire:model="fall_start_month" :label="__('Fall term starts in')">
+                @foreach (range(1, 12) as $month)
+                    <flux:select.option :value="$month">{{ date('F', mktime(0, 0, 0, $month, 1)) }}</flux:select.option>
+                @endforeach
+            </flux:select>
+            <flux:select wire:model="spring_start_month" :label="__('Spring term starts in')">
+                @foreach (range(1, 12) as $month)
+                    <flux:select.option :value="$month">{{ date('F', mktime(0, 0, 0, $month, 1)) }}</flux:select.option>
+                @endforeach
+            </flux:select>
+
+            <flux:button variant="primary" class="self-end" wire:click="save">{{ __('Save') }}</flux:button>
+        </div>
+    </x-panel>
+
     <x-panel :title="__('Forwarding')">
         <div class="flex flex-col gap-4 px-[22px] py-5">
             <flux:input type="email" wire:model="registrar_email" :label="__('Registrar email')" :description="__('HODs and Deans forward applications to this address. Leave blank to turn off forwarding to the Registrar.')" />

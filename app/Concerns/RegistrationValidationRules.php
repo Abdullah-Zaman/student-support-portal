@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\Registration\RegistrationFormats;
 use App\Support\Registration\StudentEmailDomain;
 use App\Support\RegistrationNumber;
+use App\Support\StudentSemester;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
@@ -27,14 +28,6 @@ trait RegistrationValidationRules
     protected function programRules(): array
     {
         return ['required', 'string', Rule::in(RegistrationNumber::openProgramCodes())];
-    }
-
-    /**
-     * @return array<int, ValidationRule|array<mixed>|string>
-     */
-    protected function currentSemesterRules(bool $isAlumni = false): array
-    {
-        return $isAlumni ? ['nullable'] : ['required', 'integer', 'between:1,8'];
     }
 
     /**
@@ -68,6 +61,12 @@ trait RegistrationValidationRules
 
                 if ($program && $parsed['program_code'] !== $program) {
                     $fail(__("This registration number doesn't match the selected program."));
+
+                    return;
+                }
+
+                if (StudentSemester::isFutureBatch($parsed['batch'])) {
+                    $fail(__('This batch has not started yet. Check your registration number.'));
                 }
             },
             $unique,
@@ -127,8 +126,6 @@ trait RegistrationValidationRules
             'name.required' => __('Enter your full name.'),
             'program.required' => __('Select your program.'),
             'program.in' => __('Select a valid program.'),
-            'current_semester.required' => __('Select your current semester.'),
-            'current_semester.between' => __('Select a semester between 1 and 8.'),
             'registration_no.required' => __('Enter your registration number.'),
             'registration_no.unique' => __('This registration number is already registered.'),
             'email.required' => __('Enter your university email.'),

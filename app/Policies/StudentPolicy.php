@@ -31,8 +31,9 @@ class StudentPolicy
     }
 
     /**
-     * The student may only update their own profile (current_semester,
-     * enforced in the Form Request — not here).
+     * The student may only update their own profile (section and photo).
+     * Name, registration number, program, batch and semester are
+     * staff-managed.
      */
     public function update(User $user, Student $student): bool
     {
@@ -80,12 +81,21 @@ class StudentPolicy
     }
 
     /**
-     * Editing program/current_semester/batch for any department's student
-     * is Super Admin only — deliberately not extended to Admin Officer.
+     * Editing registration number, program and batch: Super Admin for any
+     * department, Admin Officer for their own department's students.
      */
     public function updateProfile(User $user, Student $student): bool
     {
-        return $user->hasRole(RoleName::SuperAdmin->value);
+        return $this->managedBy($user, $student);
+    }
+
+    /**
+     * Overriding a single student's semester (gap, freeze, repeat,
+     * re-admission), with the same reach as editing the profile.
+     */
+    public function overrideSemester(User $user, Student $student): bool
+    {
+        return $this->managedBy($user, $student);
     }
 
     private function managedBy(User $user, Student $student): bool

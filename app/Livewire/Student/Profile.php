@@ -34,21 +34,6 @@ class Profile extends Component
             && ! in_array($this->section, $this->currentSemesterSections(), true);
     }
 
-    public function updateSemester(): void
-    {
-        abort_if($this->student()->is_alumni, 403);
-
-        $validated = $this->validate([
-            'current_semester' => ['required', 'integer', 'between:1,8'],
-        ]);
-
-        $this->student()->update($validated);
-
-        unset($this->sectionOptions);
-
-        Flux::toast(variant: 'success', text: __('Semester updated.'));
-    }
-
     public function updateSection(): void
     {
         $validated = $this->validate([

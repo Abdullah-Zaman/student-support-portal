@@ -24,7 +24,6 @@ function validRegistrationData(array $overrides = []): array
         'program' => 'BSSE',
         'registration_no' => 'SU92-BSSEM-F22-171',
         'email' => 'su92-bssem-f22-171@superior.edu.pk',
-        'current_semester' => '5',
         'password' => 'password',
         'password_confirmation' => 'password',
     ], $overrides);
@@ -37,6 +36,8 @@ test('registration screen can be rendered', function () {
 });
 
 test('a student can register with valid data', function () {
+    $this->travelTo('2026-11-04');
+
     $response = $this->post(route('register.store'), validRegistrationData());
 
     $response->assertSessionHasNoErrors()
@@ -54,7 +55,8 @@ test('a student can register with valid data', function () {
     expect($student)->not->toBeNull();
     expect($student->registration_no)->toBe('SU92-BSSEM-F22-171');
     expect($student->program->code)->toBe('BSSE');
-    expect($student->current_semester)->toBe(5);
+    expect($student->batch)->toBe('F22');
+    expect($student->current_semester)->toBe(8);
     expect($student->batch)->toBe('F22');
 });
 

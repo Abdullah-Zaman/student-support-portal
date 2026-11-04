@@ -27,7 +27,12 @@
                     </div>
                     <div class="flex flex-col gap-1">
                         <dt class="text-xs font-semibold tracking-[0.06em] text-subtle uppercase">{{ __('Current semester') }}</dt>
-                        <dd class="m-0 text-[15px] font-semibold">{{ $student->semesterLabel() }}</dd>
+                        <dd class="m-0 text-[15px] font-semibold">
+                            {{ $student->semesterLabel() }}
+                            @if ($student->isBeyondNormalDuration())
+                                <flux:badge color="amber" size="sm" icon="exclamation-triangle" class="ml-1" data-test="beyond-duration">{{ __('Beyond normal duration - check status') }}</flux:badge>
+                            @endif
+                        </dd>
                     </div>
                     <div class="flex flex-col gap-1">
                         <dt class="text-xs font-semibold tracking-[0.06em] text-subtle uppercase">{{ __('Email') }}</dt>
@@ -63,26 +68,38 @@
                 </div>
             </x-panel>
 
-            @if ($this->isSuperAdmin)
-                <x-panel :title="__('Edit profile')">
+            <x-panel :title="__('Edit profile')">
+                <div class="flex flex-col gap-3 px-[22px] py-4">
+                    <flux:input wire:model="registration_no" :label="__('Registration no.')" />
+                    <flux:select wire:model="program_id" :label="__('Program')">
+                        @foreach ($this->programs as $programOption)
+                            <flux:select.option :value="(string) $programOption->id" wire:key="program-{{ $programOption->id }}">{{ $programOption->name }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:input wire:model="batch" :label="__('Batch')" placeholder="F22" />
+                    <flux:button variant="primary" class="self-end" wire:click="updateProfile" data-test="update-profile-button">{{ __('Save') }}</flux:button>
+                </div>
+            </x-panel>
+
+            @unless ($student->is_alumni)
+                <x-panel :title="__('Semester override')">
                     <div class="flex flex-col gap-3 px-[22px] py-4">
-                        <flux:select wire:model="program_id" :label="__('Program')">
-                            @foreach ($this->programs as $programOption)
-                                <flux:select.option :value="(string) $programOption->id" wire:key="program-{{ $programOption->id }}">{{ $programOption->name }}</flux:select.option>
+                        <p class="m-0 text-sm text-muted">{{ __('The semester follows the batch automatically. Override it for a gap, freeze, repeat or re-admission; it still moves forward each term.') }}</p>
+                        <flux:select wire:model="semester" :label="__('Semester')">
+                            @foreach (range(1, \App\Support\StudentSemester::totalSemesters()) as $semesterOption)
+                                <flux:select.option :value="$semesterOption">{{ $semesterOption }}</flux:select.option>
                             @endforeach
                         </flux:select>
-                        @unless ($student->is_alumni)
-                            <flux:select wire:model="current_semester" :label="__('Current semester')">
-                                @foreach (range(1, 8) as $semester)
-                                    <flux:select.option :value="$semester">{{ $semester }}</flux:select.option>
-                                @endforeach
-                            </flux:select>
-                        @endunless
-                        <flux:input wire:model="batch" :label="__('Batch')" placeholder="F22" />
-                        <flux:button variant="primary" class="self-end" wire:click="updateProfile">{{ __('Save') }}</flux:button>
+                        <flux:input wire:model="semester_reason" :label="__('Reason')" maxlength="255" />
+                        <div class="flex justify-end gap-2">
+                            @if ($student->semester_offset !== 0)
+                                <flux:button wire:click="clearSemesterOverride" data-test="clear-semester-override">{{ __('Remove override') }}</flux:button>
+                            @endif
+                            <flux:button variant="primary" wire:click="overrideSemester" data-test="override-semester-button">{{ __('Save override') }}</flux:button>
+                        </div>
                     </div>
                 </x-panel>
-            @endif
+            @endunless
 
             <x-panel :title="__('Account')">
                 <div class="flex flex-col gap-3 px-[22px] py-4">

@@ -16,6 +16,7 @@ return [
     'default_password' => 'Password123!',
 
     'super_admin' => [
+        'name' => env('SEED_SUPER_ADMIN_NAME', 'Abdullah Zaman'),
         'email' => env('SEED_SUPER_ADMIN_EMAIL', 'superadmin@superior.edu.pk'),
         'password' => env('SEED_SUPER_ADMIN_PASSWORD', 'Password123!'),
     ],

@@ -129,7 +129,6 @@ test('a Google registration creates an active, verified student whatever email i
         ->set('name', 'Ayesha Khan')
         ->set('program', 'BSSE')
         ->set('registration_no', 'SU92-BSSEM-F22-171')
-        ->set('current_semester', '5')
         ->call('register')
         ->assertRedirect(route('dashboard', absolute: false));
 
@@ -153,11 +152,10 @@ test('a Google registration still needs the normal fields and a matching registr
     Livewire::test(Register::class)
         ->set('program', 'BSSE')
         ->set('registration_no', 'SU92-BSSEM-F22-555')
-        ->set('current_semester', '5')
         ->call('register')
         ->assertHasErrors(['email']);
 
-    Livewire::test(Register::class)->call('register')->assertHasErrors(['program', 'registration_no', 'current_semester']);
+    Livewire::test(Register::class)->call('register')->assertHasErrors(['program', 'registration_no']);
 
     $this->assertGuest();
 });
@@ -169,7 +167,6 @@ test('a Google registration can set an optional password', function () {
     Livewire::test(Register::class)
         ->set('program', 'BSSE')
         ->set('registration_no', 'SU92-BSSEM-F22-171')
-        ->set('current_semester', '5')
         ->set('password', 'a-Strong-pass-123')
         ->set('password_confirmation', 'a-Strong-pass-123')
         ->call('register')

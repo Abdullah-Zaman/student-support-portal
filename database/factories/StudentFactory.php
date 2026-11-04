@@ -27,8 +27,8 @@ class StudentFactory extends Factory
                 fake()->unique()->numberBetween(100, 999),
             ),
             'program_id' => Program::factory(),
-            'current_semester' => fake()->numberBetween(1, 8),
             'batch' => 'F'.fake()->numberBetween(20, 25),
+            'current_semester' => fake()->numberBetween(1, 8),
         ];
     }
 }

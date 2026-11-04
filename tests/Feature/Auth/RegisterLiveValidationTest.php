@@ -87,7 +87,6 @@ test('the full registration form submits successfully', function () {
         ->set('program', 'BSSE')
         ->set('registration_no', 'SU92-BSSEM-F22-171')
         ->set('email', 'su92-bssem-f22-171@superior.edu.pk')
-        ->set('current_semester', '5')
         ->set('password', 'password')
         ->set('password_confirmation', 'password')
         ->call('register')

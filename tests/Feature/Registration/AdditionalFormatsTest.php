@@ -40,7 +40,6 @@ function oldStudentData(array $overrides = []): array
         'program' => 'BSSE',
         'registration_no' => OLD_REGISTRATION_NO,
         'email' => OLD_EMAIL,
-        'current_semester' => '',
         'password' => 'password',
         'password_confirmation' => 'password',
         ...$overrides,
@@ -136,30 +135,23 @@ test('a student registers with an old email and registration number, with no cur
     Notification::assertSentTo($user, VerifyEmail::class);
 });
 
-test('the current program-based format keeps working and its semester is still required', function () {
+test('the current program-based format keeps working without asking for a semester', function () {
     $this->post(route('register.store'), [
         'name' => 'Ayesha Khan', 'program' => 'BSSE', 'registration_no' => 'SU92-BSSEM-F22-171',
-        'email' => 'su92-bssem-f22-171@superior.edu.pk', 'current_semester' => '',
-        'password' => 'password', 'password_confirmation' => 'password',
-    ])->assertSessionHasErrors('current_semester');
-
-    $this->post(route('register.store'), [
-        'name' => 'Ayesha Khan', 'program' => 'BSSE', 'registration_no' => 'SU92-BSSEM-F22-171',
-        'email' => 'su92-bssem-f22-171@superior.edu.pk', 'current_semester' => '5',
+        'email' => 'su92-bssem-f22-171@superior.edu.pk',
         'password' => 'password', 'password_confirmation' => 'password',
     ])->assertSessionHasNoErrors();
 
     expect(Student::query()->sole()->is_alumni)->toBeFalse();
 });
 
-test('a rule that is not for alumni still asks for the current semester', function () {
+test('a rule that is not for alumni gives a student with an automatic semester', function () {
     RegistrationFormat::factory()->create();
 
-    $this->post(route('register.store'), oldStudentData())->assertSessionHasErrors('current_semester');
-    $this->post(route('register.store'), oldStudentData(['current_semester' => '7']))->assertSessionHasNoErrors();
+    $this->post(route('register.store'), oldStudentData())->assertSessionHasNoErrors();
 
     $student = User::query()->where('email', OLD_EMAIL)->firstOrFail()->student;
-    expect($student->current_semester)->toBe(7)->and($student->is_alumni)->toBeFalse()->and($student->batch)->toBe('F21');
+    expect($student->current_semester)->not->toBeNull()->and($student->is_alumni)->toBeFalse()->and($student->batch)->toBe('F21');
 });
 
 test('without an active rule, or with a disabled one, the old format is refused', function () {
@@ -198,7 +190,7 @@ test('no email outside superior.edu.pk is accepted, for the current or an additi
     $this->post(route('register.store'), oldStudentData(['email' => $email]))->assertSessionHasErrors('email');
     $this->post(route('register.store'), [
         'name' => 'Ayesha Khan', 'program' => 'BSSE', 'registration_no' => 'SU92-BSSEM-F22-171',
-        'email' => $email, 'current_semester' => '5', 'password' => 'password', 'password_confirmation' => 'password',
+        'email' => $email, 'password' => 'password', 'password_confirmation' => 'password',
     ])->assertSessionHasErrors('email');
 
     expect(User::query()->count())->toBe(0);
@@ -222,17 +214,8 @@ test('email and registration number stay unique for old formats too', function (
     expect(User::query()->where('email', OLD_EMAIL)->count())->toBe(1)->and(Student::query()->count())->toBe(1);
 });
 
-test('the register form hides the semester only for a passed-out format', function () {
-    oldFormat();
-
-    Livewire::test(Register::class)
-        ->assertSeeHtml('wire:model.live="current_semester"')
-        ->set('program', 'BSSE')
-        ->set('registration_no', OLD_REGISTRATION_NO)
-        ->set('email', OLD_EMAIL)
-        ->assertDontSeeHtml('wire:model.live="current_semester"')
-        ->set('email', 'su92-bssem-f22-171@superior.edu.pk')
-        ->assertSeeHtml('wire:model.live="current_semester"');
+test('the register form has no semester field', function () {
+    Livewire::test(Register::class)->assertDontSeeHtml('current_semester');
 });
 
 test('the Super Admin adds, edits, disables and enables a format, every step is logged, and a pasted domain is stripped', function () {

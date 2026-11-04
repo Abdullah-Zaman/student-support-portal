@@ -2,12 +2,14 @@
 
 namespace App\Livewire\Admin\Students;
 
+use App\Concerns\RegistrationValidationRules;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\Application;
 use App\Models\Program;
 use App\Models\Student;
 use App\Support\RegistrationNumber;
+use App\Support\StudentSemester;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -20,15 +22,21 @@ use Livewire\Component;
 #[Title('Student Profile')]
 class Show extends Component
 {
+    use RegistrationValidationRules;
+
     public Student $student;
 
     public string $name = '';
 
     public string $program_id = '';
 
-    public ?int $current_semester = 1;
+    public string $registration_no = '';
 
     public string $batch = '';
+
+    public ?int $semester = null;
+
+    public string $semester_reason = '';
 
     public function mount(Student $student): void
     {
@@ -37,8 +45,10 @@ class Show extends Component
         $this->student = $student->load(['user', 'program']);
         $this->name = $student->user->name;
         $this->program_id = (string) $student->program_id;
-        $this->current_semester = $student->current_semester;
+        $this->registration_no = $student->registration_no;
         $this->batch = $student->batch;
+        $this->semester = $student->current_semester;
+        $this->semester_reason = (string) $student->semester_override_reason;
     }
 
     #[Computed]
@@ -86,7 +96,7 @@ class Show extends Component
         $this->authorize('updateName', $this->student);
 
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => $this->nameRules(),
         ])['name'];
 
         $this->student->user->update(['name' => $validated]);
@@ -95,38 +105,93 @@ class Show extends Component
     }
 
     /**
-     * Program/semester/batch edit — Super Admin only. Changing
-     * current_semester never touches semester_at_submission on any
-     * existing application, since that is a point-in-time snapshot.
+     * Registration number, program and batch edit, for Super Admin and the
+     * student's own department Admin Officer. The Student model writes the
+     * audit-log entry. semester_at_submission on existing applications is a
+     * snapshot and is never touched.
      */
     public function updateProfile(): void
     {
         $this->authorize('updateProfile', $this->student);
 
         $programs = $this->programs();
+        $this->registration_no = strtoupper(trim($this->registration_no));
+        $isAlumni = $this->student->is_alumni;
+        $program = $programs->firstWhere('id', (int) $this->program_id);
+        $registrationChanged = $this->registration_no !== $this->student->registration_no;
 
         $validated = $this->validate([
             'program_id' => ['required', 'integer', Rule::in($programs->modelKeys())],
-            'current_semester' => $this->student->is_alumni ? ['nullable'] : ['required', 'integer', 'between:1,8'],
-            'batch' => ['required', 'string', 'max:20'],
+            'registration_no' => match (true) {
+                ! $registrationChanged => ['required', 'string'],
+                $isAlumni => ['required', 'string', 'max:30', Rule::unique(Student::class, 'registration_no')->ignore($this->student->id)],
+                default => $this->registrationNoRules($program?->code, $this->student->id),
+            },
+            'batch' => $isAlumni ? ['required', 'string', 'max:20'] : ['required', 'string', 'regex:/^[FS]\d{2}$/'],
+        ], [
+            'batch.regex' => __('Use a batch like F22 or S23.'),
+            ...$this->registrationMessages(),
         ]);
 
-        $program = $programs->firstWhere('id', (int) $validated['program_id']);
-        $parsed = RegistrationNumber::parse($this->student->registration_no, openProgramsOnly: false);
+        $parsed = RegistrationNumber::parse($validated['registration_no'], openProgramsOnly: false);
 
-        if (! $this->student->is_alumni && ($parsed['program_code'] ?? null) !== $program?->code) {
-            $this->addError('program_id', __("This doesn't match the student's registration number."));
+        if (! $isAlumni) {
+            if (($parsed['program_code'] ?? null) !== $program?->code) {
+                $this->addError('program_id', __("This doesn't match the student's registration number."));
 
-            return;
+                return;
+            }
+
+            if ($parsed['batch'] !== $validated['batch']) {
+                $this->addError('batch', __('The batch must match the registration number (:batch).', ['batch' => $parsed['batch']]));
+
+                return;
+            }
         }
 
         $this->student->update([
+            'registration_no' => $validated['registration_no'],
             'program_id' => $program->id,
-            'current_semester' => $this->student->is_alumni ? null : $validated['current_semester'],
             'batch' => $validated['batch'],
         ]);
 
         Flux::toast(variant: 'success', text: __('Student profile updated.'));
+    }
+
+    /**
+     * Override this student's semester (a gap, freeze, repeat or
+     * re-admission). It is stored as an offset from the automatic
+     * semester, so the student still moves forward each term.
+     */
+    public function overrideSemester(): void
+    {
+        $this->authorize('overrideSemester', $this->student);
+        abort_if($this->student->is_alumni, 403);
+
+        $validated = $this->validate([
+            'semester' => ['required', 'integer', 'between:1,'.StudentSemester::totalSemesters()],
+            'semester_reason' => ['required', 'string', 'max:255'],
+        ], [
+            'semester_reason.required' => __('Enter the reason for the override.'),
+        ]);
+
+        $this->student->update([
+            'semester_offset' => $validated['semester'] - (StudentSemester::automatic($this->student->batch) ?? 1),
+            'semester_override_reason' => $validated['semester_reason'],
+        ]);
+
+        Flux::toast(variant: 'success', text: __('Semester override saved.'));
+    }
+
+    public function clearSemesterOverride(): void
+    {
+        $this->authorize('overrideSemester', $this->student);
+
+        $this->student->update(['semester_offset' => 0, 'semester_override_reason' => null]);
+        $this->semester = $this->student->current_semester;
+        $this->semester_reason = '';
+
+        Flux::toast(variant: 'success', text: __('Semester override removed.'));
     }
 
     public function suspend(): void

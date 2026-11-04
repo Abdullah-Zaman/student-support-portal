@@ -6,6 +6,7 @@ use App\Actions\Forwarding\ForwardApplication;
 use App\Models\Setting;
 use App\Support\ClosedApplications;
 use App\Support\StudentReopen;
+use App\Support\StudentSemester;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
@@ -24,6 +25,10 @@ class Edit extends Component
 
     public int $student_reopen_days;
 
+    public int $fall_start_month;
+
+    public int $spring_start_month;
+
     /**
      * Where forwards to the Registrar go (emailed in Phase D).
      */
@@ -38,6 +43,8 @@ class Edit extends Component
         $this->closed_visible_days_staff = ClosedApplications::staffDays();
         $this->closed_visible_days_student = ClosedApplications::studentDays();
         $this->student_reopen_days = StudentReopen::days();
+        $this->fall_start_month = StudentSemester::fallStartMonth();
+        $this->spring_start_month = StudentSemester::springStartMonth();
         $this->registrar_email = (string) ForwardApplication::registrarEmail();
     }
 
@@ -51,6 +58,8 @@ class Edit extends Component
             'closed_visible_days_staff' => ['required', 'integer', 'between:1,365'],
             'closed_visible_days_student' => ['required', 'integer', 'between:1,365'],
             'student_reopen_days' => ['required', 'integer', 'between:1,365'],
+            'fall_start_month' => ['required', 'integer', 'between:1,12'],
+            'spring_start_month' => ['required', 'integer', 'between:1,12', 'different:fall_start_month'],
             'registrar_email' => ['nullable', 'string', 'email', 'max:255'],
         ]);
 
@@ -59,6 +68,8 @@ class Edit extends Component
         Setting::set(ClosedApplications::STAFF_DAYS_SETTING, (string) $validated['closed_visible_days_staff']);
         Setting::set(ClosedApplications::STUDENT_DAYS_SETTING, (string) $validated['closed_visible_days_student']);
         Setting::set(StudentReopen::DAYS_SETTING, (string) $validated['student_reopen_days']);
+        Setting::set(StudentSemester::FALL_START_SETTING, (string) $validated['fall_start_month']);
+        Setting::set(StudentSemester::SPRING_START_SETTING, (string) $validated['spring_start_month']);
         Setting::set(ForwardApplication::REGISTRAR_EMAIL_SETTING, $validated['registrar_email'] ? strtolower($validated['registrar_email']) : null);
 
         Flux::toast(variant: 'success', text: __('Settings saved.'));

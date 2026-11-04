@@ -20,27 +20,18 @@ test('a student can view their profile page', function () {
         ->assertSee($student->email);
 });
 
-test('a student can update their current semester', function () {
+test('a student sees their semester read-only and cannot change it or their name', function () {
     $student = createStudentUser();
-    $student->student->update(['current_semester' => 3]);
+
+    $this->actingAs($student)->get(route('student.profile'))->assertOk()->assertSeeHtml('data-test="current-semester"');
+
+    expect(method_exists(Profile::class, 'updateSemester'))->toBeFalse()
+        ->and(method_exists(Profile::class, 'updateName'))->toBeFalse();
 
     Livewire::actingAs($student)
         ->test(Profile::class)
-        ->set('current_semester', 7)
-        ->call('updateSemester')
-        ->assertHasNoErrors();
-
-    expect($student->student->refresh()->current_semester)->toBe(7);
-});
-
-test('the current semester must be between 1 and 8', function () {
-    $student = createStudentUser();
-
-    Livewire::actingAs($student)
-        ->test(Profile::class)
-        ->set('current_semester', 9)
-        ->call('updateSemester')
-        ->assertHasErrors(['current_semester']);
+        ->assertDontSeeHtml('wire:model="current_semester"')
+        ->assertDontSeeHtml('wire:model="name"');
 });
 
 test('batch is displayed as a readable label', function () {

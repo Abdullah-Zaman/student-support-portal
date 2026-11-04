@@ -101,7 +101,7 @@ class Index extends Component
                 });
             })
             ->tap(fn (Builder $query) => $this->applyStudentProfileFilters($query))
-            ->when($this->semester !== '', fn (Builder $query) => $query->where('current_semester', $this->semester))
+            ->when($this->semester !== '', fn (Builder $query) => $query->inSemester((int) $this->semester))
             ->when($this->status !== '', fn (Builder $query) => $query->whereHas('user', fn (Builder $query) => $query->where('status', $this->status)))
             ->when($this->isSuperAdmin() && $this->department_id !== '', fn (Builder $query) => $query->whereHas('user', fn (Builder $query) => $query->where('department_id', $this->department_id)))
             ->when($this->test === 'only', fn (Builder $query) => $query->whereHas('user', fn (Builder $query) => $query->where('is_test', true)))
