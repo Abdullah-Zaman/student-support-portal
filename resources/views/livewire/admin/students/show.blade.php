@@ -138,6 +138,46 @@
                 </x-panel>
             @endunless
 
+            @unless ($student->is_alumni)
+                <x-panel :title="__('Onboarding')" data-test="onboarding-panel">
+                    <div class="flex flex-col gap-3 px-[22px] py-4">
+                        <ul class="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
+                            @foreach (\App\Enums\OnboardingRequirement::cases() as $requirementOption)
+                                <li class="flex items-center justify-between gap-2">
+                                    <span class="text-ink-soft">{{ $requirementOption->label() }}</span>
+                                    @if (! \App\Support\OnboardingRequirements::isRequired($requirementOption))
+                                        <flux:badge color="zinc" size="sm">{{ __('Not required') }}</flux:badge>
+                                    @elseif ($student->isOnboardingWaived($requirementOption))
+                                        <flux:badge color="blue" size="sm" icon="check">{{ __('Waived by staff') }}</flux:badge>
+                                    @elseif (\App\Support\OnboardingRequirements::isSatisfied($student->user, $requirementOption))
+                                        <flux:badge color="green" size="sm" icon="check">{{ __('Done') }}</flux:badge>
+                                    @else
+                                        <flux:badge color="amber" size="sm" icon="clock">{{ __('Pending') }}</flux:badge>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+
+                        <flux:separator />
+
+                        <flux:checkbox wire:model="onboarding_exempt" :label="__('Exempt this student from onboarding')" data-test="onboarding-exempt" />
+
+                        <flux:checkbox.group wire:model="onboarding_satisfied" :label="__('Mark as satisfied')">
+                            @foreach (\App\Enums\OnboardingRequirement::cases() as $requirementOption)
+                                <flux:checkbox :value="$requirementOption->value" :label="$requirementOption->label()" />
+                            @endforeach
+                        </flux:checkbox.group>
+
+                        <flux:input wire:model="onboarding_reason" :label="__('Reason')" maxlength="255" />
+                        @error('onboarding_reason')
+                            <p class="m-0 text-sm text-red-600" role="alert">{{ $message }}</p>
+                        @enderror
+
+                        <flux:button variant="primary" class="self-end" wire:click="saveOnboardingOverride" data-test="save-onboarding-override">{{ __('Save') }}</flux:button>
+                    </div>
+                </x-panel>
+            @endunless
+
             <x-panel :title="__('Account')">
                 <div class="flex flex-col gap-3 px-[22px] py-4">
                     @can('markEmailVerified', $student)

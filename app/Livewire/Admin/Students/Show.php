@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Students;
 
 use App\Concerns\RegistrationValidationRules;
+use App\Enums\OnboardingRequirement;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Livewire\Concerns\ReviewsStudentVerifications;
@@ -40,6 +41,15 @@ class Show extends Component
 
     public string $semester_reason = '';
 
+    public bool $onboarding_exempt = false;
+
+    /**
+     * @var list<string>
+     */
+    public array $onboarding_satisfied = [];
+
+    public string $onboarding_reason = '';
+
     public function mount(Student $student): void
     {
         $this->authorize('view', $student);
@@ -51,6 +61,45 @@ class Show extends Component
         $this->batch = $student->batch;
         $this->semester = $student->current_semester;
         $this->semester_reason = (string) $student->semester_override_reason;
+        $this->onboarding_exempt = $student->onboarding_exempt;
+        $this->onboarding_satisfied = $student->onboarding_satisfied ?? [];
+        $this->onboarding_reason = (string) $student->onboarding_override_reason;
+    }
+
+    /**
+     * Exempt the student from onboarding, or mark single requirements as
+     * satisfied for them. A reason is required whenever something is
+     * waived; the Student model writes the audit-log entry.
+     */
+    public function saveOnboardingOverride(): void
+    {
+        $this->authorize('overrideOnboarding', $this->student);
+        abort_if($this->student->is_alumni, 403);
+
+        $validated = $this->validate([
+            'onboarding_exempt' => ['boolean'],
+            'onboarding_satisfied' => ['array'],
+            'onboarding_satisfied.*' => ['string', Rule::enum(OnboardingRequirement::class)],
+            'onboarding_reason' => [
+                Rule::requiredIf($this->onboarding_exempt || $this->onboarding_satisfied !== []),
+                'nullable',
+                'string',
+                'max:255',
+            ],
+        ], [
+            'onboarding_reason.required' => __('Enter the reason for this override.'),
+        ]);
+
+        $satisfied = array_values(array_unique($validated['onboarding_satisfied']));
+        $waivesAnything = $validated['onboarding_exempt'] || $satisfied !== [];
+
+        $this->student->update([
+            'onboarding_exempt' => $validated['onboarding_exempt'],
+            'onboarding_satisfied' => $satisfied === [] ? null : $satisfied,
+            'onboarding_override_reason' => $waivesAnything ? trim((string) $validated['onboarding_reason']) : null,
+        ]);
+
+        Flux::toast(variant: 'success', text: __('Onboarding override saved.'));
     }
 
     #[Computed]

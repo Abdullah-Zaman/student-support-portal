@@ -15,6 +15,7 @@ use App\Models\Setting;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\OnboardingRequirements;
+use App\Support\Verification\CardTextReader;
 use Database\Seeders\DepartmentSeeder;
 use Database\Seeders\FacultySeeder;
 use Database\Seeders\ProgramSeeder;
@@ -123,6 +124,47 @@ function createStudentUser(?Department $department = null): User
 function enableOnboarding(): void
 {
     Setting::set(OnboardingRequirements::ENABLED_SETTING, '1');
+}
+
+/**
+ * A student whose name and registration number are known, for ID card tests.
+ */
+/**
+ * Make the next card reading return the given text (null = unreadable).
+ */
+function fakeCardReader(?string $text): void
+{
+    app()->instance(CardTextReader::class, new class($text) implements CardTextReader
+    {
+        public function __construct(private ?string $text) {}
+
+        public function read(string $absolutePath): ?string
+        {
+            return $this->text;
+        }
+    });
+}
+
+function onboardingStudent(): User
+{
+    $user = createStudentUser();
+    $user->update(['name' => 'Ayesha Khan']);
+    $user->student->update(['registration_no' => 'SU92-BSSEM-F22-171']);
+
+    return $user->refresh();
+}
+
+function cardText(string $name = 'Ayesha Khan', string $registrationNo = 'SU92-BSSEM-F22-171'): string
+{
+    return "SUPERIOR UNIVERSITY\nStudent ID Card\nName: {$name}\nReg # {$registrationNo}\nProgram: BS Software Engineering";
+}
+
+/**
+ * Finish the steps other than the ID card (the profile photo).
+ */
+function completeOtherSteps(User $user): void
+{
+    $user->forceFill(['avatar_path' => 'avatars/me.jpg'])->save();
 }
 
 /**

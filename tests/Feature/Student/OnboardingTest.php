@@ -9,7 +9,6 @@ use App\Models\TimetableVersion;
 use App\Models\User;
 use App\Support\OnboardingRequirements;
 use App\Support\Verification\CardMatcher;
-use App\Support\Verification\CardTextReader;
 use App\Support\Verification\TesseractCardTextReader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
@@ -24,47 +23,12 @@ beforeEach(function () {
     enableOnboarding();
 });
 
-/**
- * Make the next card reading return the given text (null = unreadable).
- */
-function fakeCardReader(?string $text): void
-{
-    app()->instance(CardTextReader::class, new class($text) implements CardTextReader
-    {
-        public function __construct(private ?string $text) {}
-
-        public function read(string $absolutePath): ?string
-        {
-            return $this->text;
-        }
-    });
-}
-
-function onboardingStudent(): User
-{
-    $user = createStudentUser();
-    $user->update(['name' => 'Ayesha Khan']);
-    $user->student->update(['registration_no' => 'SU92-BSSEM-F22-171']);
-
-    return $user->refresh();
-}
-
-function cardText(string $name = 'Ayesha Khan', string $registrationNo = 'SU92-BSSEM-F22-171'): string
-{
-    return "SUPERIOR UNIVERSITY\nStudent ID Card\nName: {$name}\nReg # {$registrationNo}\nProgram: BS Software Engineering";
-}
-
 function uploadCardAs(User $user, ?UploadedFile $file = null): Testable
 {
     return Livewire::actingAs($user)
         ->test(Onboarding::class)
         ->set('card', $file ?? UploadedFile::fake()->image('card.jpg', 800, 500))
         ->call('uploadCard');
-}
-
-function completeOtherSteps(User $user): void
-{
-    $user->forceFill(['avatar_path' => 'avatars/me.jpg'])->save();
 }
 
 test('a student with unmet requirements is sent to the onboarding page and nowhere else', function () {

@@ -106,6 +106,16 @@ class StudentPolicy
         return $this->managedBy($user, $student);
     }
 
+    /**
+     * Exempting a student from onboarding, or marking a single
+     * requirement as satisfied: Super Admin for any department, Admin
+     * Officer for their own.
+     */
+    public function overrideOnboarding(User $user, Student $student): bool
+    {
+        return $this->managedBy($user, $student);
+    }
+
     private function managedBy(User $user, Student $student): bool
     {
         if ($user->hasRole(RoleName::SuperAdmin->value)) {

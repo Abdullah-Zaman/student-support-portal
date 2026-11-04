@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OnboardingRequirement;
 use App\Models\Concerns\ScopedToAdminDepartmentViaUser;
 use App\Models\Scopes\AdminDepartmentScope;
 use App\Support\StudentSemester;
@@ -22,6 +23,9 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $semester_override_reason
  * @property bool $is_alumni
  * @property string|null $section
+ * @property bool $onboarding_exempt
+ * @property list<string>|null $onboarding_satisfied
+ * @property string|null $onboarding_override_reason
  */
 class Student extends Model
 {
@@ -38,6 +42,9 @@ class Student extends Model
         'batch',
         'is_alumni',
         'section',
+        'onboarding_exempt',
+        'onboarding_satisfied',
+        'onboarding_override_reason',
     ];
 
     /**
@@ -50,7 +57,18 @@ class Student extends Model
         return [
             'is_alumni' => 'boolean',
             'semester_offset' => 'integer',
+            'onboarding_exempt' => 'boolean',
+            'onboarding_satisfied' => 'array',
         ];
+    }
+
+    /**
+     * Whether staff have waived the requirement for this student, either
+     * by exempting them from onboarding or by marking it satisfied.
+     */
+    public function isOnboardingWaived(OnboardingRequirement $requirement): bool
+    {
+        return $this->onboarding_exempt || in_array($requirement->value, $this->onboarding_satisfied ?? [], true);
     }
 
     protected static function booted(): void
@@ -67,7 +85,7 @@ class Student extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['registration_no', 'program_id', 'semester_offset', 'semester_override_reason', 'batch', 'is_alumni', 'section'])
+            ->logOnly(['registration_no', 'program_id', 'semester_offset', 'semester_override_reason', 'batch', 'is_alumni', 'section', 'onboarding_exempt', 'onboarding_satisfied', 'onboarding_override_reason'])
             ->logOnlyDirty();
     }
 

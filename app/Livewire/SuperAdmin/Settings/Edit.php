@@ -5,6 +5,7 @@ namespace App\Livewire\SuperAdmin\Settings;
 use App\Actions\Forwarding\ForwardApplication;
 use App\Models\Setting;
 use App\Support\ClosedApplications;
+use App\Support\OnboardingRequirements;
 use App\Support\StudentReopen;
 use App\Support\StudentSemester;
 use Flux\Flux;
@@ -25,6 +26,18 @@ class Edit extends Component
 
     public int $student_reopen_days;
 
+    public bool $onboarding_enabled = true;
+
+    public bool $onboarding_require_id_card = true;
+
+    public bool $onboarding_check_name = true;
+
+    public bool $onboarding_check_registration_no = true;
+
+    public bool $onboarding_require_photo = true;
+
+    public bool $onboarding_require_section = true;
+
     public int $fall_start_month;
 
     public int $spring_start_month;
@@ -43,6 +56,12 @@ class Edit extends Component
         $this->closed_visible_days_staff = ClosedApplications::staffDays();
         $this->closed_visible_days_student = ClosedApplications::studentDays();
         $this->student_reopen_days = StudentReopen::days();
+        $this->onboarding_enabled = OnboardingRequirements::isEnabled(OnboardingRequirements::ENABLED_SETTING);
+        $this->onboarding_require_id_card = OnboardingRequirements::isEnabled(OnboardingRequirements::REQUIRE_ID_CARD_SETTING);
+        $this->onboarding_check_name = OnboardingRequirements::checksName();
+        $this->onboarding_check_registration_no = OnboardingRequirements::checksRegistrationNo();
+        $this->onboarding_require_photo = OnboardingRequirements::isEnabled(OnboardingRequirements::REQUIRE_PHOTO_SETTING);
+        $this->onboarding_require_section = OnboardingRequirements::isEnabled(OnboardingRequirements::REQUIRE_SECTION_SETTING);
         $this->fall_start_month = StudentSemester::fallStartMonth();
         $this->spring_start_month = StudentSemester::springStartMonth();
         $this->registrar_email = (string) ForwardApplication::registrarEmail();
@@ -58,6 +77,12 @@ class Edit extends Component
             'closed_visible_days_staff' => ['required', 'integer', 'between:1,365'],
             'closed_visible_days_student' => ['required', 'integer', 'between:1,365'],
             'student_reopen_days' => ['required', 'integer', 'between:1,365'],
+            'onboarding_enabled' => ['boolean'],
+            'onboarding_require_id_card' => ['boolean'],
+            'onboarding_check_name' => ['boolean'],
+            'onboarding_check_registration_no' => ['boolean'],
+            'onboarding_require_photo' => ['boolean'],
+            'onboarding_require_section' => ['boolean'],
             'fall_start_month' => ['required', 'integer', 'between:1,12'],
             'spring_start_month' => ['required', 'integer', 'between:1,12', 'different:fall_start_month'],
             'registrar_email' => ['nullable', 'string', 'email', 'max:255'],
@@ -68,6 +93,17 @@ class Edit extends Component
         Setting::set(ClosedApplications::STAFF_DAYS_SETTING, (string) $validated['closed_visible_days_staff']);
         Setting::set(ClosedApplications::STUDENT_DAYS_SETTING, (string) $validated['closed_visible_days_student']);
         Setting::set(StudentReopen::DAYS_SETTING, (string) $validated['student_reopen_days']);
+        foreach ([
+            OnboardingRequirements::ENABLED_SETTING => 'onboarding_enabled',
+            OnboardingRequirements::REQUIRE_ID_CARD_SETTING => 'onboarding_require_id_card',
+            OnboardingRequirements::CHECK_NAME_SETTING => 'onboarding_check_name',
+            OnboardingRequirements::CHECK_REGISTRATION_NO_SETTING => 'onboarding_check_registration_no',
+            OnboardingRequirements::REQUIRE_PHOTO_SETTING => 'onboarding_require_photo',
+            OnboardingRequirements::REQUIRE_SECTION_SETTING => 'onboarding_require_section',
+        ] as $settingKey => $property) {
+            Setting::set($settingKey, $validated[$property] ? '1' : '0');
+        }
+
         Setting::set(StudentSemester::FALL_START_SETTING, (string) $validated['fall_start_month']);
         Setting::set(StudentSemester::SPRING_START_SETTING, (string) $validated['spring_start_month']);
         Setting::set(ForwardApplication::REGISTRAR_EMAIL_SETTING, $validated['registrar_email'] ? strtolower($validated['registrar_email']) : null);

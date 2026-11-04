@@ -85,7 +85,7 @@ class OnboardingRequirements
 
         $student = $user->student;
 
-        return $student !== null && ! $student->is_alumni;
+        return $student !== null && ! $student->is_alumni && ! $student->onboarding_exempt;
     }
 
     /**
@@ -113,6 +113,10 @@ class OnboardingRequirements
 
     public static function isSatisfied(User $user, OnboardingRequirement $requirement): bool
     {
+        if ($user->student?->isOnboardingWaived($requirement)) {
+            return true;
+        }
+
         return match ($requirement) {
             OnboardingRequirement::IdCard => self::verificationOf($user->student)?->isApproved() ?? false,
             OnboardingRequirement::ProfilePhoto => $user->avatar_path !== null,
