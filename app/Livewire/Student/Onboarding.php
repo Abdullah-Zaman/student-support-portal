@@ -49,7 +49,7 @@ class Onboarding extends Component
         Gate::authorize('submitVerification', $student);
 
         if (! (StudentVerification::query()->where('student_id', $student->id)->first()?->acceptsUpload() ?? true)) {
-            $this->addError('card', __('Your card cannot be uploaded again right now.'));
+            $this->addError('card', $this->isUnderReview() ? __('Your card could not be verified. Please contact your Admin Office.') : __('Your card cannot be uploaded again right now.'));
 
             return;
         }

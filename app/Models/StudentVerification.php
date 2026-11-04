@@ -75,19 +75,27 @@ class StudentVerification extends Model
         return $this->status === VerificationStatus::Approved;
     }
 
+    public const MAX_ATTEMPTS = 3;
+
     /**
-     * Whether the student may upload (another) card: any time until it is
-     * approved, including while it waits for staff review. Not while a
-     * check is running, unless it has been stuck for several minutes
-     * (for example because no queue worker was running).
+     * Whether the student may upload (another) card. Not once it is
+     * approved, not while it waits for staff review (after the third failed
+     * check), and not while a check is running unless it has been stuck for
+     * several minutes (for example because no queue worker was running).
+     * Staff rejecting a card resets the attempts.
      */
     public function acceptsUpload(): bool
     {
         return match ($this->status) {
-            VerificationStatus::Approved => false,
+            VerificationStatus::Approved, VerificationStatus::NeedsReview => false,
             VerificationStatus::Checking => $this->updated_at !== null && $this->updated_at->lt(now()->subMinutes(5)),
-            default => true,
+            default => $this->attempts < self::MAX_ATTEMPTS,
         };
+    }
+
+    public function attemptsLeft(): int
+    {
+        return max(0, self::MAX_ATTEMPTS - $this->attempts);
     }
 
     public function hasCardFile(): bool

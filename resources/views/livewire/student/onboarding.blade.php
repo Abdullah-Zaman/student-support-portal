@@ -28,14 +28,18 @@
                     @if ($this->isChecking())
                         <p class="m-0 mt-4 rounded-lg bg-[#EAF2FF] px-4 py-3 text-sm text-ink-soft" role="status" wire:poll.3s="refreshStatus" data-test="card-checking">{{ __('Checking your card...') }} {{ __('This can take a minute or two. You can leave this page open.') }}</p>
                     @elseif ($this->isUnderReview())
-                        <p class="m-0 mt-4 rounded-lg bg-[#FFF7E6] px-4 py-3 text-sm text-ink-soft" data-test="card-under-review">{{ __('Your card will be reviewed by the department. You can also upload a clearer photo now; it is checked again straight away.') }}</p>
+                        <p class="m-0 mt-4 rounded-lg bg-[#FFF7E6] px-4 py-3 text-sm text-ink-soft" data-test="card-under-review">{{ __('Your card could not be verified. Please contact your Admin Office.') }}</p>
                     @endif
 
                     @if ($verification?->status === \App\Enums\VerificationStatus::Rejected && $verification->rejection_reason)
-                        <p class="m-0 mt-4 rounded-lg bg-[#FDECEA] px-4 py-3 text-sm text-[#8A1C14]" role="alert" data-test="card-rejected">{{ $verification->rejection_reason }}</p>
+                        <p class="m-0 mt-4 rounded-lg bg-[#FDECEA] px-4 py-3 text-sm text-[#8A1C14]" role="alert" data-test="card-rejected">{{ $verification->rejection_reason }}
+                            @if ($verification->attempts > 0)
+                                {{ trans_choice('{1} You have 1 attempt left.|[0,*] You have :count attempts left.', $verification->attemptsLeft()) }}
+                            @endif
+                        </p>
                     @endif
 
-                    @unless ($this->isChecking())
+                    @unless ($this->isChecking() || $this->isUnderReview())
                     <div>
                         <div class="mt-4 flex flex-col gap-3">
                             <input

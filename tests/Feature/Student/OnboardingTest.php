@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Verification\ReviewVerification;
 use App\Enums\VerificationMethod;
 use App\Enums\VerificationStatus;
 use App\Jobs\CheckIdCard;
@@ -15,6 +16,7 @@ use App\Support\Verification\CardVerifier;
 use App\Support\Verification\TesseractCardTextReader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
@@ -149,42 +151,91 @@ test('a name that does not match is rejected with its own message', function () 
         ->roll_matched->toBeTrue();
 });
 
-test('an unreadable card goes to staff review', function () {
+test('an unreadable card is turned down with a reason on the first two attempts', function () {
     $student = onboardingStudent();
     fakeCardReader(null);
 
-    uploadCardAs($student)->assertSee('Your card will be reviewed by the department.');
+    uploadCardAs($student)->assertSee('We could not read your card.')->assertSee('You have 2 attempts left.');
 
-    expect(StudentVerification::query()->sole()->status)->toBe(VerificationStatus::NeedsReview);
+    $verification = StudentVerification::query()->sole();
+    expect($verification->status)->toBe(VerificationStatus::Rejected)->and($verification->attempts)->toBe(1);
+
+    uploadCardAs($student)->assertSee('You have 1 attempt left.');
+
+    expect($verification->refresh()->status)->toBe(VerificationStatus::Rejected)->and($verification->attempts)->toBe(2);
 });
 
-test('a student whose card is waiting for review can upload a new one, which is read again and replaces the old file', function () {
+test('attempts add up across uploads and the third failed check sends the card to staff and blocks uploads', function () {
     $student = onboardingStudent();
-    Storage::disk('local')->put('id-cards/old.jpg', 'old-bytes');
-    $verification = StudentVerification::factory()->needsReview('id-cards/old.jpg')->create([
+    fakeCardReader(cardText(registrationNo: 'SU92-BSSEM-F22-999'));
+
+    uploadCardAs($student);
+    uploadCardAs($student);
+    uploadCardAs($student)
+        ->assertSee('Your card could not be verified. Please contact your Admin Office.')
+        ->assertDontSeeHtml('data-test="card-input"');
+
+    $verification = StudentVerification::query()->sole();
+    expect($verification->status)->toBe(VerificationStatus::NeedsReview)
+        ->and($verification->attempts)->toBe(3)
+        ->and($verification->acceptsUpload())->toBeFalse();
+
+    fakeCardReader(cardText());
+    uploadCardAs($student)->assertHasErrors(['card']);
+
+    expect($verification->refresh()->status)->toBe(VerificationStatus::NeedsReview)->and($verification->attempts)->toBe(3);
+});
+
+test('a card that matches on the third attempt is still approved', function () {
+    $student = onboardingStudent();
+    fakeCardReader(null);
+    uploadCardAs($student);
+    uploadCardAs($student);
+
+    fakeCardReader(cardText());
+    uploadCardAs($student)->assertHasNoErrors();
+
+    $verification = StudentVerification::query()->sole();
+    expect($verification->status)->toBe(VerificationStatus::Approved)->and($verification->attempts)->toBe(3);
+});
+
+test('after staff reject a blocked card the student gets three new attempts', function () {
+    $student = onboardingStudent();
+    $verification = StudentVerification::factory()->needsReview()->create([
         'student_id' => $student->student->id,
         'attempts' => 3,
+    ]);
+    $admin = createAdminOfficer($student->department);
+    Notification::fake();
+
+    app(ReviewVerification::class)->reject($verification, $admin, 'The photo is too blurry.');
+
+    $verification->refresh();
+    expect($verification->status)->toBe(VerificationStatus::Rejected)
+        ->and($verification->attempts)->toBe(0)
+        ->and($verification->acceptsUpload())->toBeTrue();
+
+    fakeCardReader(null);
+    uploadCardAs($student);
+    uploadCardAs($student);
+
+    expect($verification->refresh()->status)->toBe(VerificationStatus::Rejected)->and($verification->attempts)->toBe(2);
+});
+
+test('a new upload replaces the previous card file', function () {
+    $student = onboardingStudent();
+    Storage::disk('local')->put('id-cards/old.jpg', 'old-bytes');
+    $verification = StudentVerification::factory()->rejected()->create([
+        'student_id' => $student->student->id,
+        'card_path' => 'id-cards/old.jpg',
     ]);
 
     fakeCardReader(cardText(registrationNo: 'SU92-BSSEM-F22-999'));
     uploadCardAs($student)->assertHasNoErrors();
 
-    $verification->refresh();
-    expect($verification->status)->toBe(VerificationStatus::Rejected)
-        ->and($verification->attempts)->toBe(1)
+    expect($verification->refresh()->attempts)->toBe(2)
         ->and(Storage::disk('local')->exists('id-cards/old.jpg'))->toBeFalse()
         ->and(Storage::disk('local')->allFiles('id-cards'))->toHaveCount(1);
-
-    fakeCardReader(null);
-    uploadCardAs($student)->assertHasNoErrors();
-    expect($verification->refresh()->status)->toBe(VerificationStatus::NeedsReview);
-
-    fakeCardReader(cardText());
-    uploadCardAs($student)->assertHasNoErrors();
-
-    $verification->refresh();
-    expect($verification->status)->toBe(VerificationStatus::Approved)->and($verification->card_path)->toBeNull();
-    expect(Storage::disk('local')->allFiles('id-cards'))->toBe([]);
 });
 
 test('an approved card cannot be uploaded again', function () {
@@ -326,7 +377,7 @@ test('uploading a card saves it, shows "checking" and queues a job that sets the
     Livewire::actingAs($student)->test(Onboarding::class)->assertRedirect(route('student.dashboard'));
 });
 
-test('the job records a mismatch as rejected and an unreadable card as needs review', function () {
+test('the job records failed checks as rejected until the third attempt, which needs review', function () {
     Queue::fake();
     $student = onboardingStudent();
 
@@ -337,6 +388,10 @@ test('the job records a mismatch as rejected and an unreadable card as needs rev
     expect($verification->refresh()->status)->toBe(VerificationStatus::Rejected);
 
     fakeCardReader(null);
+    uploadCardAs($student);
+    (new CheckIdCard($verification->id))->handle(app(CardVerifier::class));
+    expect($verification->refresh()->status)->toBe(VerificationStatus::Rejected);
+
     uploadCardAs($student);
     (new CheckIdCard($verification->id))->handle(app(CardVerifier::class));
     expect($verification->refresh()->status)->toBe(VerificationStatus::NeedsReview);

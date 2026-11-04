@@ -50,7 +50,7 @@ class CardVerifier
         $verification->fill([
             'card_path' => $storedPath,
             'status' => VerificationStatus::Checking,
-            'attempts' => 1,
+            'attempts' => min($verification->attempts + 1, StudentVerification::MAX_ATTEMPTS),
             'extracted_name' => null,
             'extracted_registration_no' => null,
             'name_matched' => null,
@@ -96,10 +96,7 @@ class CardVerifier
         $text = $this->reader->read(Storage::disk('local')->path($verification->card_path), $isEnough);
 
         if ($text === null || trim($text) === '') {
-            $verification->fill([
-                'status' => VerificationStatus::NeedsReview,
-                'rejection_reason' => null,
-            ]);
+            $this->fail($verification, __('We could not read your card. Please upload a clearer photo of the front of the card.'));
 
             return $this->finish($verification, $student);
         }
@@ -129,10 +126,30 @@ class CardVerifier
             return $this->finish($verification, $student);
         }
 
-        $verification->rejection_reason = implode(' ', $mismatches);
-        $verification->status = VerificationStatus::Rejected;
+        $this->fail($verification, implode(' ', $mismatches));
 
         return $this->finish($verification, $student);
+    }
+
+    /**
+     * A failed automatic check. Attempts 1 and 2 tell the student why and
+     * let them upload again; the last attempt sends the card to staff.
+     */
+    private function fail(StudentVerification $verification, string $reason): void
+    {
+        if ($verification->attempts >= StudentVerification::MAX_ATTEMPTS) {
+            $verification->fill([
+                'status' => VerificationStatus::NeedsReview,
+                'rejection_reason' => null,
+            ]);
+
+            return;
+        }
+
+        $verification->fill([
+            'status' => VerificationStatus::Rejected,
+            'rejection_reason' => $reason,
+        ]);
     }
 
     private function approve(StudentVerification $verification): void
