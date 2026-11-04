@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Enums\VerificationMethod;
 use App\Enums\VerificationStatus;
+use App\Notifications\StudentCardNeedsReview;
 use Database\Factories\StudentVerificationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -110,6 +112,19 @@ class StudentVerification extends Model
         }
 
         $this->card_path = null;
+    }
+
+    /**
+     * Tells the Admin Officers of the student's department that this card
+     * is waiting for a manual check.
+     */
+    public function notifyAdminOfficers(): void
+    {
+        $departmentId = $this->student->user->department_id;
+
+        if ($departmentId !== null) {
+            Notification::send(User::adminOfficersInDepartment($departmentId), new StudentCardNeedsReview($this));
+        }
     }
 
     /**

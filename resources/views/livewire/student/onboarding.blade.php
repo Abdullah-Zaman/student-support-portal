@@ -53,10 +53,7 @@
                             @error('card')
                                 <p class="m-0 text-sm text-red-600" role="alert">{{ $message }}</p>
                             @enderror
-                            <div class="flex items-center gap-3">
-                                <flux:button variant="primary" wire:click="uploadCard" wire:loading.attr="disabled" wire:target="card,uploadCard" data-test="upload-card-button">{{ __('Check my card') }}</flux:button>
-                                <span class="text-sm text-muted" wire:loading wire:target="card,uploadCard">{{ __('Please wait…') }}</span>
-                            </div>
+                            <span class="text-sm text-muted" wire:loading wire:target="card">{{ __('Please wait…') }}</span>
                         </div>
                     </div>
                     @endunless

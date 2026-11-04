@@ -5,10 +5,12 @@ use App\Enums\VerificationMethod;
 use App\Enums\VerificationStatus;
 use App\Jobs\CheckIdCard;
 use App\Livewire\Student\Onboarding;
+use App\Models\Department;
 use App\Models\StudentVerification;
 use App\Models\TimetableClass;
 use App\Models\TimetableVersion;
 use App\Models\User;
+use App\Notifications\StudentCardNeedsReview;
 use App\Support\OnboardingRequirements;
 use App\Support\Verification\CardMatcher;
 use App\Support\Verification\CardTextReader;
@@ -33,8 +35,7 @@ function uploadCardAs(User $user, ?UploadedFile $file = null): Testable
 {
     return Livewire::actingAs($user)
         ->test(Onboarding::class)
-        ->set('card', $file ?? UploadedFile::fake()->image('card.jpg', 800, 500))
-        ->call('uploadCard');
+        ->set('card', $file ?? UploadedFile::fake()->image('card.jpg', 800, 500));
 }
 
 test('a student with unmet requirements is sent to the onboarding page and nowhere else', function () {
@@ -205,7 +206,7 @@ test('after staff reject a blocked card the student gets three new attempts', fu
         'student_id' => $student->student->id,
         'attempts' => 3,
     ]);
-    $admin = createAdminOfficer($student->department);
+    $admin = createAdminOfficer(Department::query()->findOrFail($student->department_id));
     Notification::fake();
 
     app(ReviewVerification::class)->reject($verification, $admin, 'The photo is too blurry.');
@@ -337,7 +338,7 @@ test('the card image is only served to the student, their department Admin Offic
     $route = route('verifications.card.show', $verification);
 
     $this->actingAs($student)->get($route)->assertOk();
-    $this->actingAs(createAdminOfficer($student->department))->get($route)->assertOk();
+    $this->actingAs(createAdminOfficer(Department::query()->findOrFail($student->department_id)))->get($route)->assertOk();
     $this->actingAs(createSuperAdmin())->get($route)->assertOk();
 
     $this->actingAs(createStudentUser())->get($route)->assertForbidden();
@@ -367,7 +368,6 @@ test('uploading a card saves it, shows "checking" and queues a job that sets the
     // A second upload is refused while the first is being checked.
     Livewire::actingAs($student)->test(Onboarding::class)
         ->set('card', UploadedFile::fake()->image('again.jpg'))
-        ->call('uploadCard')
         ->assertHasErrors(['card']);
 
     (new CheckIdCard($verification->id))->handle(app(CardVerifier::class));
@@ -439,4 +439,51 @@ test('a card stuck in checking for several minutes can be uploaded again', funct
     $this->travel(6)->minutes();
 
     expect($verification->acceptsUpload())->toBeTrue();
+});
+
+test('admin officers of the student\'s department are notified when a card goes to review', function () {
+    Queue::fake();
+    Notification::fake();
+    $student = onboardingStudent();
+    $admin = createAdminOfficer(Department::query()->findOrFail($student->department_id));
+    $otherAdmin = createAdminOfficer(Department::factory()->create());
+
+    fakeCardReader(null);
+    uploadCardAs($student);
+    $verification = StudentVerification::query()->sole();
+    (new CheckIdCard($verification->id))->handle(app(CardVerifier::class));
+    uploadCardAs($student);
+    (new CheckIdCard($verification->id))->handle(app(CardVerifier::class));
+    Notification::assertNothingSent();
+
+    uploadCardAs($student);
+    (new CheckIdCard($verification->id))->handle(app(CardVerifier::class));
+
+    Notification::assertSentTo($admin, StudentCardNeedsReview::class, function (StudentCardNeedsReview $notification) use ($admin, $student) {
+        $data = $notification->toArray($admin);
+
+        return $data['message'] === $student->name.' needs ID card verification'
+            && $data['url'] === route('admin.verifications.index', ['status' => 'needs_review']);
+    });
+    Notification::assertNotSentTo($otherAdmin, StudentCardNeedsReview::class);
+});
+
+test('a job that dies also notifies the department\'s admin officers', function () {
+    Notification::fake();
+    $student = onboardingStudent();
+    $admin = createAdminOfficer(Department::query()->findOrFail($student->department_id));
+    $verification = StudentVerification::factory()->create(['student_id' => $student->student->id, 'status' => VerificationStatus::Checking]);
+
+    (new CheckIdCard($verification->id))->failed(new RuntimeException('worker crashed'));
+
+    Notification::assertSentTo($admin, StudentCardNeedsReview::class);
+});
+
+test('the card is checked as soon as it is uploaded, without a button', function () {
+    Queue::fake();
+
+    uploadCardAs(onboardingStudent())->assertDontSee('Check my card')->assertDontSeeHtml('data-test="upload-card-button"');
+
+    expect(StudentVerification::query()->sole()->status)->toBe(VerificationStatus::Checking);
+    Queue::assertPushed(CheckIdCard::class);
 });

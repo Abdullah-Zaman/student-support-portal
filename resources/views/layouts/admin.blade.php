@@ -11,6 +11,12 @@
     };
     $dashboardRoute = $routePrefix.'dashboard';
     $inboxUnreadCount = ! $isSuperAdmin && auth()->user() ? app(\App\Support\Correspondence\CorrespondenceInbox::class)->unreadCount(auth()->user()) : 0;
+    $pendingVerificationCount = (! $isSuperAdmin && ! $isReviewer && auth()->user()?->department_id)
+        ? \App\Models\StudentVerification::query()
+            ->where('status', \App\Enums\VerificationStatus::NeedsReview)
+            ->whereHas('student.user', fn ($query) => $query->where('department_id', auth()->user()->department_id))
+            ->count()
+        : 0;
     $openSupportCount = $isSuperAdmin ? \App\Models\SupportRequest::query()->where('status', \App\Enums\SupportRequestStatus::Open)->count() : 0;
     $navItemClass = 'h-9! rounded-lg! px-3! text-white/85! data-current:border-transparent! data-current:bg-white/22! data-current:font-semibold! data-current:text-white! data-current:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.28)] hover:text-white! hover:bg-white/10!';
 @endphp
@@ -147,7 +153,7 @@
                         :class="$navItemClass"
                         data-test="sidebar-verifications"
                     >
-                        {{ __('Student verification') }}
+                        <span class="flex items-center gap-2">{{ __('Student verification') }}<x-sidebar-count :count="$pendingVerificationCount" /></span>
                     </flux:sidebar.item>
                 @endunless
 

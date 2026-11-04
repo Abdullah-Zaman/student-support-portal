@@ -11,7 +11,7 @@ use Throwable;
 
 /**
  * Reads an uploaded ID card and records the result. Reading can take up
- * to the reader's 120-second budget, so it runs here and not in the web
+ * to the reader's 30-second budget, so it runs here and not in the web
  * request. If the job dies, the card goes to staff review instead of
  * staying "checking" forever.
  */
@@ -36,9 +36,11 @@ class CheckIdCard implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        StudentVerification::query()
-            ->whereKey($this->verificationId)
-            ->where('status', VerificationStatus::Checking->value)
-            ->update(['status' => VerificationStatus::NeedsReview->value]);
+        $verification = StudentVerification::query()->find($this->verificationId);
+
+        if ($verification?->status === VerificationStatus::Checking) {
+            $verification->update(['status' => VerificationStatus::NeedsReview]);
+            $verification->notifyAdminOfficers();
+        }
     }
 }

@@ -177,6 +177,10 @@ class CardVerifier
 
         $verification->save();
 
+        if ($verification->status === VerificationStatus::NeedsReview) {
+            $verification->notifyAdminOfficers();
+        }
+
         activity()
             ->causedBy($student->user)
             ->performedOn($verification)

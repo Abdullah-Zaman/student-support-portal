@@ -41,8 +41,7 @@ function uploadWrongCard($student)
 {
     return Livewire::actingAs($student)
         ->test(Onboarding::class)
-        ->set('card', UploadedFile::fake()->image('card.jpg', 800, 500))
-        ->call('uploadCard');
+        ->set('card', UploadedFile::fake()->image('card.jpg', 800, 500));
 }
 
 test('the Super Admin can switch every onboarding requirement on and off', function () {

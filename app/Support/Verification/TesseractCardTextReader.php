@@ -8,20 +8,23 @@ use thiagoalessio\TesseractOCR\TesseractOCR;
 use Throwable;
 
 /**
- * Runs the Tesseract program (English) on several preprocessed copies of
- * the card, each in page modes 6 (a block of text) and 11 (sparse text),
- * and returns every output joined together so the matcher can look for the
- * best result in all of them. When Tesseract is not installed, or fails,
+ * Runs the Tesseract program (English) in at most three passes — grayscale
+ * with page mode 6 (a block of text), black-and-white with mode 6, then
+ * grayscale with mode 11 (sparse text) — stopping as soon as the enabled
+ * checks match, within a 30-second budget. It returns the outputs joined
+ * together so the matcher can look for the best result in all of them. When Tesseract is not installed, or fails,
  * it logs a warning and reports the card as unreadable instead of crashing.
  */
 class TesseractCardTextReader implements CardTextReader
 {
     /**
-     * @var list<int>
+     * Passes in order, fastest and most likely first: [variant index, page mode].
+     *
+     * @var list<array{int, int}>
      */
-    private const PAGE_MODES = [6, 11];
+    private const PASSES = [[0, 6], [1, 6], [0, 11]];
 
-    private const TIME_BUDGET_SECONDS = 120;
+    private const TIME_BUDGET_SECONDS = 30;
 
     public function __construct(private readonly CardImagePreprocessor $preprocessor) {}
 
@@ -39,20 +42,22 @@ class TesseractCardTextReader implements CardTextReader
         $startedAt = microtime(true);
 
         try {
-            foreach ($variants as $variant) {
-                foreach (self::PAGE_MODES as $pageMode) {
-                    if (microtime(true) - $startedAt > self::TIME_BUDGET_SECONDS) {
-                        break 2;
-                    }
+            foreach (self::PASSES as [$variantIndex, $pageMode]) {
+                if (! isset($variants[$variantIndex])) {
+                    continue;
+                }
 
-                    $text = trim($this->run($variant, $pageMode));
+                if (microtime(true) - $startedAt > self::TIME_BUDGET_SECONDS) {
+                    break;
+                }
 
-                    if ($text !== '') {
-                        $outputs[] = $text;
+                $text = trim($this->run($variants[$variantIndex], $pageMode));
 
-                        if ($isEnough !== null && $isEnough(implode(PHP_EOL, $outputs))) {
-                            break 2;
-                        }
+                if ($text !== '') {
+                    $outputs[] = $text;
+
+                    if ($isEnough !== null && $isEnough(implode(PHP_EOL, $outputs))) {
+                        break;
                     }
                 }
             }

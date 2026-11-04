@@ -172,3 +172,19 @@ test('a student cannot review cards', function () {
 
     expect($verification->refresh()->status)->toBe(VerificationStatus::NeedsReview);
 });
+
+test('the admin officer sidebar counts only their own department\'s cards waiting for review', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    studentWithCardToReview($department);
+    studentWithCardToReview($department);
+    studentWithCardToReview($department, 'rejected');
+    studentWithCardToReview(Department::factory()->create());
+
+    $this->actingAs($admin)->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSeeInOrder(['data-test="sidebar-verifications"', 'Student verification', 'data-sidebar-count', '2'], false);
+
+    $this->actingAs(createAdminOfficer(Department::factory()->create()))->get(route('admin.dashboard'))
+        ->assertDontSeeHtml('data-sidebar-count');
+});

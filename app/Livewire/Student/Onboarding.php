@@ -42,7 +42,7 @@ class Onboarding extends Component
         $this->redirectWhenDone();
     }
 
-    public function uploadCard(CardVerifier $verifier): void
+    public function updatedCard(): void
     {
         $student = Auth::user()->student;
 
@@ -76,7 +76,7 @@ class Onboarding extends Component
             'card.dimensions' => __('The card image must not be larger than 6000 x 6000 pixels.'),
         ]);
 
-        $verifier->submit($student, $this->card);
+        app(CardVerifier::class)->submit($student, $this->card);
 
         $this->reset('card');
         unset($this->verification);
