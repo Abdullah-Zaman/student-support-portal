@@ -23,6 +23,13 @@ class ApplicationCategorySeeder extends Seeder
             'Scholarship/Financial Aid',
             'Timetable Issue',
             'Faculty/Teacher Related',
+            'Student ID Card (old/new)',
+            'IT Issues (student login/password)',
+            'Course Enrollment (semester add/drop)',
+            'Program Change/Migration',
+            'Freeze/Unfreeze/Re-admission',
+            'Profile Update/Name Correction',
+            'Complaints',
             'General Query',
             'Other',
         ];
