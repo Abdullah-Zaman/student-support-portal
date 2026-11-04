@@ -129,7 +129,7 @@
                     </x-empty-note>
                 @endif
 
-                @foreach ($this->timeline->filter(fn ($item) => $item instanceof \App\Models\ApplicationMessage) as $conversationMessage)
+                @foreach ($this->timeline->filter(fn ($item) => $item instanceof \App\Models\ApplicationMessage)->sortBy([['created_at', 'asc'], ['id', 'asc']]) as $conversationMessage)
                     <x-message-timeline-item :message="$conversationMessage" />
                 @endforeach
             </x-panel>
