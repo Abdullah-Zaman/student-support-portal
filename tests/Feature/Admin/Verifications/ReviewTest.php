@@ -188,3 +188,33 @@ test('the admin officer sidebar counts only their own department\'s cards waitin
     $this->actingAs(createAdminOfficer(Department::factory()->create()))->get(route('admin.dashboard'))
         ->assertDontSeeHtml('data-sidebar-count');
 });
+
+test('the approved filter lists the department\'s approved verifications newest first without actions', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    [$older, $olderVerification] = studentWithCardToReview($department, 'approved');
+    [$newer, $newerVerification] = studentWithCardToReview($department, 'approved');
+    [$waiting] = studentWithCardToReview($department);
+    [$other] = studentWithCardToReview(Department::factory()->create(), 'approved');
+
+    $olderVerification->update(['reviewed_at' => now()->subDay(), 'reviewed_by' => $admin->id, 'method' => VerificationMethod::Manual, 'card_path' => null]);
+    $newerVerification->update(['reviewed_at' => now(), 'method' => VerificationMethod::Automatic, 'card_path' => null]);
+
+    Livewire::actingAs($admin)->test(Index::class)
+        ->set('status', 'approved')
+        ->assertSeeInOrder([$newer->name, $older->name])
+        ->assertSee($admin->name)
+        ->assertSee('Automatic')
+        ->assertSee('Approved by staff')
+        ->assertDontSee($waiting->name)
+        ->assertDontSee($other->name)
+        ->assertDontSeeHtml('data-test="approve-verification"')
+        ->assertDontSee('View card');
+});
+
+test('the status filter uses the clearer option labels', function () {
+    Livewire::actingAs(createAdminOfficer(Department::factory()->create()))->test(Index::class)
+        ->assertSee('Waiting for decision')
+        ->assertSee('Waiting and rejected')
+        ->assertSee('Approved');
+});

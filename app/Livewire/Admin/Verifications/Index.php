@@ -50,19 +50,30 @@ class Index extends Component
     #[Computed]
     public function verifications(): LengthAwarePaginator
     {
+        $isApprovedFilter = $this->status === VerificationStatus::Approved->value;
+
         $statuses = in_array($this->status, [VerificationStatus::NeedsReview->value, VerificationStatus::Rejected->value], true)
             ? [VerificationStatus::from($this->status)]
             : [VerificationStatus::NeedsReview, VerificationStatus::Rejected];
 
         return StudentVerification::query()
-            ->whereIn('status', $statuses)
+            ->when(
+                $isApprovedFilter,
+                fn (Builder $query) => $query->where('status', VerificationStatus::Approved),
+                fn (Builder $query) => $query->whereIn('status', $statuses),
+            )
             ->when(! $this->isSuperAdmin(), fn (Builder $query) => $query->whereHas(
                 'student.user',
                 fn (Builder $query) => $query->where('department_id', Auth::user()->department_id),
             ))
-            ->with(['student.user.department', 'student.program'])
-            ->orderByRaw('case status when ? then 0 else 1 end', [VerificationStatus::NeedsReview->value])
-            ->oldest('updated_at')
+            ->with(['student.user.department', 'student.program', 'reviewer'])
+            ->when(
+                $isApprovedFilter,
+                fn (Builder $query) => $query->orderByRaw('coalesce(reviewed_at, updated_at) desc'),
+                fn (Builder $query) => $query
+                    ->orderByRaw('case status when ? then 0 else 1 end', [VerificationStatus::NeedsReview->value])
+                    ->oldest('updated_at'),
+            )
             ->paginate(15);
     }
 

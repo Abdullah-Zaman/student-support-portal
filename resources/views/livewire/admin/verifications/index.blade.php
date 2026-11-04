@@ -7,9 +7,10 @@
     <div class="flex flex-wrap items-end gap-4 rounded-[14px] border border-border bg-white px-6 py-5">
         <div class="flex min-w-0 basis-56 flex-col gap-1">
             <flux:select wire:model.live="status" :label="__('Status')">
-                <flux:select.option value="">{{ __('Needs review and rejected') }}</flux:select.option>
-                <flux:select.option value="needs_review">{{ __('Needs review') }}</flux:select.option>
+                <flux:select.option value="">{{ __('Waiting and rejected') }}</flux:select.option>
+                <flux:select.option value="needs_review">{{ __('Waiting for decision') }}</flux:select.option>
                 <flux:select.option value="rejected">{{ __('Rejected') }}</flux:select.option>
+                <flux:select.option value="approved">{{ __('Approved') }}</flux:select.option>
             </flux:select>
         </div>
     </div>
@@ -33,6 +34,13 @@
                         <x-verification-details :student="$student" :verification="$verification" />
                     </div>
 
+                    @if ($verification->status === \App\Enums\VerificationStatus::Approved)
+                        <p class="m-0 mt-4 text-sm text-subtle" data-test="approval-details">
+                            {{ ($verification->reviewed_at ?? $verification->updated_at)->format('d M Y, H:i') }}
+                            · {{ __('Approved by :name', ['name' => $verification->reviewer?->name ?? __('the system')]) }}
+                            · {{ $verification->method?->label() }}
+                        </p>
+                    @else
                     @if ($verification->rejection_reason)
                         <p class="m-0 mt-3 text-sm text-muted">{{ $verification->rejection_reason }}</p>
                     @endif
@@ -50,6 +58,7 @@
                         <flux:button size="sm" variant="danger" wire:click="startVerificationAction('reject', {{ $student->id }})" data-test="reject-verification">{{ __('Reject') }}</flux:button>
                         <flux:button size="sm" wire:click="startVerificationAction('without_card', {{ $student->id }})" data-test="verify-without-card">{{ __('Verify without card') }}</flux:button>
                     </div>
+                    @endif
                 </x-card>
             @endforeach
         </div>
