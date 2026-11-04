@@ -44,6 +44,25 @@ class RegistrationNumber
         return ['program_code' => $matches[1], 'batch' => $matches[2]];
     }
 
+    /**
+     * The first registration number found inside a longer text, using the
+     * configured format, upper-cased with spaces and dashes removed.
+     */
+    public static function find(string $text): ?string
+    {
+        $pattern = self::pattern(self::programCodes()['all']);
+
+        if (str_starts_with($pattern, '/^') && str_ends_with($pattern, '$/')) {
+            $pattern = '/'.substr($pattern, 2, -2).'/';
+        }
+
+        if (@preg_match($pattern, strtoupper($text), $matches) !== 1) {
+            return null;
+        }
+
+        return (string) preg_replace('/[^A-Z0-9]/', '', $matches[0]);
+    }
+
     public static function example(string $programCode): string
     {
         return "SU92-{$programCode}M-F22-171";

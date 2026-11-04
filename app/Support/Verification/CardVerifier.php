@@ -48,7 +48,7 @@ class CardVerifier
         $checkName = OnboardingRequirements::checksName();
         $checkRoll = OnboardingRequirements::checksRegistrationNo();
 
-        $verification->attempts++;
+        $verification->attempts = 1;
         $verification->reviewed_by = null;
         $verification->reviewed_at = null;
         $verification->review_note = null;
@@ -101,9 +101,7 @@ class CardVerifier
         }
 
         $verification->rejection_reason = implode(' ', $mismatches);
-        $verification->status = $verification->attempts >= StudentVerification::MAX_AUTOMATIC_ATTEMPTS
-            ? VerificationStatus::NeedsReview
-            : VerificationStatus::Rejected;
+        $verification->status = VerificationStatus::Rejected;
 
         return $this->finish($verification, $student);
     }

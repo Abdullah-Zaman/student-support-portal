@@ -2,51 +2,83 @@
 
 namespace App\Support\Verification;
 
+use GdImage;
+
 /**
- * Makes a phone photo easier for Tesseract to read: grayscale, enlarged
- * to a workable width and with more contrast. Works on a temporary copy
- * and never touches the stored card.
+ * Makes a phone photo easier for Tesseract to read. It produces several
+ * temporary variants (different contrast, a black-and-white one, 2x and
+ * 3x enlargements, always with a white border so text at the edge is not
+ * cut off) and never touches the stored card.
  */
 class CardImagePreprocessor
 {
-    private const TARGET_WIDTH = 2000;
+    private const MAX_WIDTH = 4200;
 
-    private const MAX_WIDTH = 3200;
+    private const BORDER = 40;
 
     /**
-     * Path of a prepared temporary PNG, or null when the file is not an
-     * image GD can decode. The caller deletes the file.
+     * Paths of temporary PNG variants, empty when the file is not an
+     * image GD can decode. The caller deletes the files.
+     *
+     * @return list<string>
      */
-    public function prepare(string $absolutePath): ?string
+    public function variants(string $absolutePath): array
     {
         if (! function_exists('imagecreatefromstring')) {
-            return null;
+            return [];
         }
 
         $contents = @file_get_contents($absolutePath);
-        $image = $contents === false ? false : @imagecreatefromstring($contents);
+        $source = $contents === false ? false : @imagecreatefromstring($contents);
 
-        if ($image === false) {
-            return null;
+        if ($source === false) {
+            return [];
         }
 
-        imagefilter($image, IMG_FILTER_GRAYSCALE);
+        imagefilter($source, IMG_FILTER_GRAYSCALE);
 
-        $width = imagesx($image);
+        $paths = [];
 
-        if ($width < self::TARGET_WIDTH) {
-            $scaled = imagescale($image, min(self::MAX_WIDTH, $width * 2), -1, IMG_BICUBIC);
+        foreach ([
+            ['scale' => 2, 'contrast' => -35, 'binary' => false],
+            ['scale' => 3, 'contrast' => -55, 'binary' => false],
+            ['scale' => 2, 'contrast' => -80, 'binary' => true],
+            ['scale' => 3, 'contrast' => 0, 'binary' => false],
+        ] as $variant) {
+            $path = $this->render($source, $variant['scale'], $variant['contrast'], $variant['binary']);
 
-            if ($scaled !== false) {
-                $image = $scaled;
+            if ($path !== null) {
+                $paths[] = $path;
             }
         }
 
-        imagefilter($image, IMG_FILTER_CONTRAST, -35);
+        return $paths;
+    }
 
-        $temporaryPath = tempnam(sys_get_temp_dir(), 'idcard').'.png';
-        $written = imagepng($image, $temporaryPath);
+    private function render(GdImage $source, int $scale, int $contrast, bool $binary): ?string
+    {
+        $width = imagesx($source);
+        $factor = max(1, min($scale, intdiv(self::MAX_WIDTH, max(1, $width))));
+        $scaled = imagescale($source, $width * $factor, -1, IMG_BICUBIC);
 
-        return $written ? $temporaryPath : null;
+        if ($scaled === false) {
+            return null;
+        }
+
+        if ($contrast !== 0) {
+            imagefilter($scaled, IMG_FILTER_CONTRAST, $contrast);
+        }
+
+        if ($binary) {
+            imagetruecolortopalette($scaled, false, 2);
+        }
+
+        $canvas = imagecreatetruecolor(imagesx($scaled) + 2 * self::BORDER, imagesy($scaled) + 2 * self::BORDER);
+        imagefill($canvas, 0, 0, (int) imagecolorallocate($canvas, 255, 255, 255));
+        imagecopy($canvas, $scaled, self::BORDER, self::BORDER, 0, 0, imagesx($scaled), imagesy($scaled));
+
+        $path = tempnam(sys_get_temp_dir(), 'idcard').'.png';
+
+        return imagepng($canvas, $path) ? $path : null;
     }
 }

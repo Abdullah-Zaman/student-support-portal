@@ -2,6 +2,8 @@
 
 namespace App\Support\Verification;
 
+use App\Support\RegistrationNumber;
+
 /**
  * Compares OCR text with a student's account details. The registration
  * number must match exactly once upper-cased with spaces and dashes
@@ -44,27 +46,39 @@ class CardMatcher
     private function findRegistrationNo(array $lines, string $registrationNo): array
     {
         $expected = self::normalizeId($registrationNo);
+        $canonicalExpected = self::canonical($expected);
         $firstSeen = null;
 
         foreach ($lines as $line) {
             $normalized = self::normalizeId($line);
 
-            if ($expected !== '' && str_contains($normalized, $expected)) {
+            if ($expected !== '' && str_contains(self::canonical($normalized), $canonicalExpected)) {
                 return [$expected, true];
             }
+
+            $firstSeen ??= RegistrationNumber::find($line)
+                ?? RegistrationNumber::find(str_replace(' ', '', $line));
 
             if ($firstSeen === null && preg_match(self::REGISTRATION_NUMBER_SHAPE, $normalized, $found) === 1) {
                 $firstSeen = $found[0];
             }
         }
 
-        $whole = self::normalizeId(implode('', $lines));
-
-        if ($expected !== '' && str_contains($whole, $expected)) {
+        if ($expected !== '' && str_contains(self::canonical(self::normalizeId(implode('', $lines))), $canonicalExpected)) {
             return [$expected, true];
         }
 
         return [$firstSeen, false];
+    }
+
+    /**
+     * Folds the letters OCR commonly confuses with digits (O/0, I/1, S/5,
+     * B/8) together. Only used when comparing registration numbers, so
+     * a misread character inside the number does not reject a real card.
+     */
+    public static function canonical(string $normalizedId): string
+    {
+        return strtr($normalizedId, ['O' => '0', 'I' => '1', 'S' => '5', 'B' => '8']);
     }
 
     /**

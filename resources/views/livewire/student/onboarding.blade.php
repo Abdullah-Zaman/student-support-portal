@@ -26,11 +26,14 @@
 
                 @if ($this->isPending(OnboardingRequirement::IdCard))
                     @if ($this->isUnderReview())
-                        <p class="m-0 mt-4 rounded-lg bg-[#FFF7E6] px-4 py-3 text-sm text-ink-soft" data-test="card-under-review">{{ __('Your card will be reviewed by the department.') }}</p>
-                    @else
-                        @if ($verification?->status === \App\Enums\VerificationStatus::Rejected && $verification->rejection_reason)
-                            <p class="m-0 mt-4 rounded-lg bg-[#FDECEA] px-4 py-3 text-sm text-[#8A1C14]" role="alert" data-test="card-rejected">{{ $verification->rejection_reason }}</p>
-                        @endif
+                        <p class="m-0 mt-4 rounded-lg bg-[#FFF7E6] px-4 py-3 text-sm text-ink-soft" data-test="card-under-review">{{ __('Your card will be reviewed by the department. You can also upload a clearer photo now; it is checked again straight away.') }}</p>
+                    @endif
+
+                    @if ($verification?->status === \App\Enums\VerificationStatus::Rejected && $verification->rejection_reason)
+                        <p class="m-0 mt-4 rounded-lg bg-[#FDECEA] px-4 py-3 text-sm text-[#8A1C14]" role="alert" data-test="card-rejected">{{ $verification->rejection_reason }}</p>
+                    @endif
+
+                    <div>
 
                         <div class="mt-4 flex flex-col gap-3">
                             <input
@@ -49,7 +52,7 @@
                                 <span class="text-sm text-muted" wire:loading wire:target="card,uploadCard">{{ __('Please wait…') }}</span>
                             </div>
                         </div>
-                    @endif
+                    </div>
                 @endif
             </x-card>
         @endif

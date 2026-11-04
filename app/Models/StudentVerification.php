@@ -33,11 +33,6 @@ class StudentVerification extends Model
     use HasFactory;
 
     /**
-     * Failed automatic attempts before the card goes to staff.
-     */
-    public const MAX_AUTOMATIC_ATTEMPTS = 3;
-
-    /**
      * Mirrors the column defaults, so a freshly created row is usable
      * without reloading it.
      *
@@ -81,12 +76,12 @@ class StudentVerification extends Model
     }
 
     /**
-     * Whether the student may upload (another) card: not while staff are
-     * reviewing one and not once verified.
+     * Whether the student may upload (another) card: any time until it is
+     * approved, including while it waits for staff review.
      */
     public function acceptsUpload(): bool
     {
-        return in_array($this->status, [VerificationStatus::Pending, VerificationStatus::Rejected], true);
+        return $this->status !== VerificationStatus::Approved;
     }
 
     public function hasCardFile(): bool

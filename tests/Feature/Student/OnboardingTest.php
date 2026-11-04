@@ -145,34 +145,64 @@ test('a name that does not match is rejected with its own message', function () 
         ->roll_matched->toBeTrue();
 });
 
-test('an unreadable card goes to staff review and the student waits', function () {
+test('an unreadable card goes to staff review', function () {
     $student = onboardingStudent();
     fakeCardReader(null);
 
     uploadCardAs($student)->assertSee('Your card will be reviewed by the department.');
 
     expect(StudentVerification::query()->sole()->status)->toBe(VerificationStatus::NeedsReview);
-
-    Livewire::actingAs($student)->test(Onboarding::class)
-        ->assertSee('Your card will be reviewed by the department.')
-        ->set('card', UploadedFile::fake()->image('again.jpg'))
-        ->call('uploadCard')
-        ->assertHasErrors(['card']);
 });
 
-test('three failed automatic attempts send the card to staff review', function () {
+test('a student whose card is waiting for review can upload a new one, which is read again and replaces the old file', function () {
     $student = onboardingStudent();
+    Storage::disk('local')->put('id-cards/old.jpg', 'old-bytes');
+    $verification = StudentVerification::factory()->needsReview('id-cards/old.jpg')->create([
+        'student_id' => $student->student->id,
+        'attempts' => 3,
+    ]);
+
     fakeCardReader(cardText(registrationNo: 'SU92-BSSEM-F22-999'));
+    uploadCardAs($student)->assertHasNoErrors();
 
-    uploadCardAs($student);
-    uploadCardAs($student);
+    $verification->refresh();
+    expect($verification->status)->toBe(VerificationStatus::Rejected)
+        ->and($verification->attempts)->toBe(1)
+        ->and(Storage::disk('local')->exists('id-cards/old.jpg'))->toBeFalse()
+        ->and(Storage::disk('local')->allFiles('id-cards'))->toHaveCount(1);
 
-    expect(StudentVerification::query()->sole()->status)->toBe(VerificationStatus::Rejected);
+    fakeCardReader(null);
+    uploadCardAs($student)->assertHasNoErrors();
+    expect($verification->refresh()->status)->toBe(VerificationStatus::NeedsReview);
 
-    uploadCardAs($student)->assertSee('Your card will be reviewed by the department.');
+    fakeCardReader(cardText());
+    uploadCardAs($student)->assertHasNoErrors();
 
-    $verification = StudentVerification::query()->sole();
-    expect($verification->status)->toBe(VerificationStatus::NeedsReview)->and($verification->attempts)->toBe(3);
+    $verification->refresh();
+    expect($verification->status)->toBe(VerificationStatus::Approved)->and($verification->card_path)->toBeNull();
+    expect(Storage::disk('local')->allFiles('id-cards'))->toBe([]);
+});
+
+test('an approved card cannot be uploaded again', function () {
+    $student = onboardingStudent();
+    StudentVerification::factory()->create(['student_id' => $student->student->id, 'status' => VerificationStatus::Approved]);
+
+    expect(StudentVerification::query()->sole()->acceptsUpload())->toBeFalse();
+});
+
+test('the registration number check tolerates the common OCR swaps O/0, I/1, S/5 and B/8 and nothing else', function () {
+    $matcher = new CardMatcher;
+    $expected = 'SU92-BSSEM-F22-171';
+
+    expect($matcher->match('SU92-BSSEM-F22-I7I
+Ayesha Khan', 'Ayesha Khan', $expected)->rollMatched)->toBeTrue()
+        ->and($matcher->match('5U92-B55EM-F22-171', 'Ayesha Khan', $expected)->rollMatched)->toBeTrue()
+        ->and($matcher->match('SU92-8SSEM-F22-171', 'Ayesha Khan', $expected)->rollMatched)->toBeTrue()
+        ->and($matcher->match('SU92-BSSEM-F22-1O1', 'Ayesha Khan', 'SU92-BSSEM-F22-101')->rollMatched)->toBeTrue()
+        ->and($matcher->match('SU92-BSSEM-F22-172', 'Ayesha Khan', $expected)->rollMatched)->toBeFalse()
+        ->and($matcher->match('SU92-BSSEM-F22-', 'Ayesha Khan', $expected)->rollMatched)->toBeFalse()
+        ->and($matcher->match('SU92-BSSEM-F22-
+SU92-BSSEM-F22-171', 'Ayesha Khan', $expected)->rollMatched)->toBeTrue();
 });
 
 test('replacing a rejected card deletes the previous file', function () {
