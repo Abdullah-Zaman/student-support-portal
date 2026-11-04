@@ -11,11 +11,11 @@ class CorrespondenceMessagePolicy
 {
     /**
      * Reply to the sender only: someone who received the message, on an
-     * open application, for a message that was written in the portal.
+     * open application, for a message with a portal sender or an imported email.
      */
     public function reply(User $user, CorrespondenceMessage $message): bool
     {
-        return $message->from_user_id !== null
+        return ($message->from_user_id !== null || $message->is_imported)
             && $message->from_user_id !== $user->id
             && $this->replyAll($user, $message);
     }
@@ -23,12 +23,11 @@ class CorrespondenceMessagePolicy
     /**
      * Reply to the sender and everyone else on the message. Only staff
      * who were on it (sender, To or CC) and can open the application,
-     * never for an imported email or a logged Registrar reply.
+     * never for a logged Registrar reply. Imported email replies follow the same rules.
      */
     public function replyAll(User $user, CorrespondenceMessage $message): bool
     {
-        return in_array($message->type, [CorrespondenceType::Forward, CorrespondenceType::Reply, CorrespondenceType::Remark], true)
-            && ! $message->is_imported
+        return in_array($message->type, [CorrespondenceType::Forward, CorrespondenceType::Reply, CorrespondenceType::Remark, CorrespondenceType::ImportedEmail], true)
             && ! $message->application->isFinal()
             && $user->can('viewCorrespondence', $message->application)
             && $message->participants()->whereKey($user->id)->exists();

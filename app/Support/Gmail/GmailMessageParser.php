@@ -107,14 +107,24 @@ class GmailMessageParser
     private function date(?string $header, mixed $internalDate): CarbonInterface
     {
         if (is_numeric($internalDate)) {
-            return Carbon::createFromTimestampMs((int) $internalDate);
+            return self::inAppTimezone(Carbon::createFromTimestampMs((int) $internalDate));
         }
 
         try {
-            return $header !== null ? Carbon::parse($header) : now();
+            return self::inAppTimezone($header !== null ? Carbon::parse($header) : now());
         } catch (Throwable) {
             return now();
         }
+    }
+
+    /**
+     * A Gmail date expressed in the app timezone. Models store the wall
+     * clock of the instance they are given, so every importer must pass
+     * dates through here instead of saving a UTC instance.
+     */
+    public static function inAppTimezone(CarbonInterface $date): CarbonInterface
+    {
+        return Carbon::instance($date)->setTimezone(config('app.timezone'));
     }
 
     /**
@@ -172,10 +182,11 @@ class GmailMessageParser
      */
     private function withoutQuotedReply(string $text): string
     {
+        $text = (string) preg_replace('/^[ \t]*On\b[^\n]*(?:\n[^\n]*){0,2}?\bwrote:[ \t]*$.*/ims', '', $text);
         $kept = [];
 
         foreach (explode("\n", $text) as $line) {
-            if (preg_match('/^\s*(On .{5,200} wrote:|-{2,}\s*Original Message\s*-{2,}|_{5,}|From:\s.+@.+)\s*$/i', $line) === 1) {
+            if (preg_match('/^\s*(On.{5,200} wrote:|-{2,}\s*Original Message\s*-{2,}|_{5,}|From:\s.+@.+)\s*$/i', $line) === 1) {
                 break;
             }
 

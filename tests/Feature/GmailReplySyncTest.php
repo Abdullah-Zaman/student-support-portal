@@ -47,7 +47,7 @@ function gmailMessage(string $id, string $threadId, string $from, string $to, st
         ['name' => 'To', 'value' => $to],
         ['name' => 'Subject', 'value' => $extra['subject'] ?? 'Re: Fee issue'],
         ['name' => 'Message-ID', 'value' => '<'.($extra['message_id'] ?? $id.'@mail.test').'>'],
-        ['name' => 'Date', 'value' => now()->subHour()->toRfc2822String()],
+        ['name' => 'Date', 'value' => ($extra['date'] ?? now()->subHour())->toRfc2822String()],
     ];
 
     if (isset($extra['cc'])) {
@@ -62,7 +62,7 @@ function gmailMessage(string $id, string $threadId, string $from, string $to, st
         'partId' => '0',
         'mimeType' => isset($extra['html']) ? 'text/html' : 'text/plain',
         'filename' => '',
-        'body' => ['data' => base64Url($extra['html'] ?? $body), 'size' => strlen($body)],
+        'body' => ['data' => base64Url($extra['html'] ?? $extra['body'] ?? $body), 'size' => strlen($body)],
     ]];
 
     foreach ($extra['attachments'] ?? [] as $index => $attachment) {
@@ -77,7 +77,7 @@ function gmailMessage(string $id, string $threadId, string $from, string $to, st
     return [
         'id' => $id,
         'threadId' => $threadId,
-        'internalDate' => (string) now()->subHour()->getTimestampMs(),
+        'internalDate' => (string) ($extra['date'] ?? now()->subHour())->getTimestampMs(),
         'payload' => ['mimeType' => 'multipart/mixed', 'headers' => $headers, 'parts' => $parts],
     ];
 }
@@ -533,4 +533,33 @@ test('an email body is reduced to safe plain text without markup or quoted histo
         ->and($parsed->body)->toContain('Fee paid.')
         ->and($parsed->from)->toBe('sender@outside.test')
         ->and($parsed->fromName)->toBe('Sender');
+});
+
+test('an imported reply keeps the Gmail time in the app timezone and wrapped quote lines are removed', function () {
+    $chain = replyChain();
+    $sentAt = Carbon\Carbon::parse('2026-11-04 20:19:00', 'UTC');
+    $body = 'Thanks, noted.
+
+On Wed, 4 Nov 2026 at 1:00 AM Some Long Name
+<some.long.name@superior.edu.pk> wrote:
+> Please advise.';
+    fakeMailbox(threadWithHodReply($chain, ['date' => $sentAt, 'body' => $body]));
+
+    app(SyncGmailReplies::class)->handle($chain['account']);
+
+    $message = CorrespondenceMessage::query()->where('is_imported', true)->sole()->fresh();
+    expect($message->sent_at->format('Y-m-d H:i'))->toBe('2026-11-05 01:19')
+        ->and($message->created_at->format('Y-m-d H:i'))->toBe('2026-11-05 01:19')
+        ->and($message->body)->toBe('Thanks, noted.');
+});
+
+test('Reply and Reply all are offered on an imported email reply', function () {
+    $chain = replyChain();
+    fakeMailbox(threadWithHodReply($chain));
+    app(SyncGmailReplies::class)->handle($chain['account']);
+    $message = CorrespondenceMessage::query()->where('is_imported', true)->sole();
+
+    expect($chain['admin']->can('reply', $message))->toBeTrue()
+        ->and($chain['admin']->can('replyAll', $message))->toBeTrue()
+        ->and($chain['other']->can('replyAll', $message))->toBeFalse();
 });
