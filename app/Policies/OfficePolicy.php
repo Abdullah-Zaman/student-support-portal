@@ -9,7 +9,7 @@ use App\Models\User;
 /**
  * Only the Admin Officer manages offices and their contacts, and only
  * in their own department. Contacts are managed through update().
- * Offices are never deleted, only deactivated.
+ * An office or contact is deleted only if it was never used in a forward.
  */
 class OfficePolicy
 {
@@ -30,8 +30,11 @@ class OfficePolicy
             && $user->department_id === $office->department_id;
     }
 
+    /**
+     * Whether an office or contact is unused is checked by the caller.
+     */
     public function delete(User $user, Office $office): bool
     {
-        return false;
+        return $this->update($user, $office);
     }
 }

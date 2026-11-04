@@ -8,7 +8,9 @@ use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -50,6 +52,12 @@ class Index extends Component
 
     #[Locked]
     public ?int $toggle_id = null;
+
+    #[Locked]
+    public string $delete_type = '';
+
+    #[Locked]
+    public ?int $delete_id = null;
 
     public function mount(): void
     {
@@ -219,6 +227,70 @@ class Index extends Component
         $this->reset(['toggle_type', 'toggle_id']);
         $this->modal('confirm-toggle')->close();
         Flux::toast(variant: 'success', text: $record->is_active ? __('Activated.') : __('Deactivated.'));
+    }
+
+    /**
+     * Ask before deleting an office or contact that was never used.
+     */
+    public function confirmDelete(string $type, int $id): void
+    {
+        $this->authorize('delete', $this->officeOf($type, $id));
+        $this->ensureUnused($type, $id);
+
+        $this->delete_type = $type === 'contact' ? 'contact' : 'office';
+        $this->delete_id = $id;
+        $this->modal('confirm-delete')->show();
+    }
+
+    public function applyDelete(): void
+    {
+        $office = $this->officeOf($this->delete_type, (int) $this->delete_id);
+        $this->authorize('delete', $office);
+
+        if ($this->delete_type === 'contact') {
+            $contact = $this->findContact((int) $this->delete_id);
+            $this->ensureUnused('contact', $contact->id);
+            $this->logDeletion('contact deleted', $contact, ['office' => $office->name, 'name' => $contact->name, 'email' => $contact->email]);
+            $contact->delete();
+        } else {
+            $this->ensureUnused('office', $office->id);
+            $this->logDeletion('office deleted', $office, ['name' => $office->name, 'contacts' => $office->contacts->pluck('email')->all()]);
+            DB::transaction(function () use ($office) {
+                $office->contacts()->delete();
+                $office->delete();
+            });
+        }
+
+        unset($this->offices);
+        $this->reset(['delete_type', 'delete_id']);
+        $this->modal('confirm-delete')->close();
+        Flux::toast(variant: 'success', text: __('Deleted.'));
+    }
+
+    /**
+     * Refuse when the office or contact appears in any forward.
+     */
+    private function ensureUnused(string $type, int $id): void
+    {
+        $record = $type === 'contact' ? $this->findContact($id) : $this->findOffice($id);
+
+        if ($record->hasBeenUsed()) {
+            throw ValidationException::withMessages([
+                'delete' => __('This was used in earlier forwards, so it can only be deactivated.'),
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $properties
+     */
+    private function logDeletion(string $description, Office|OfficeContact $subject, array $properties): void
+    {
+        activity()
+            ->causedBy(Auth::user())
+            ->performedOn($subject)
+            ->withProperties($properties)
+            ->log($description);
     }
 
     private function officeOf(string $type, int $id): Office

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\OfficeContactFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +11,8 @@ use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
- * One email recipient inside an office. Never deleted, only deactivated.
+ * One email recipient inside an office. Deleted only if never used in a
+ * forward, otherwise only deactivated.
  *
  * @property int $office_id
  * @property string $name
@@ -39,6 +41,31 @@ class OfficeContact extends Model
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * The delete is logged by hand with the name and email, so the package
+     * does not add a second entry.
+     *
+     * @var list<string>
+     */
+    protected static array $doNotRecordEvents = ['deleted'];
+
+    /**
+     * Whether any forward went to this contact, by link or by the saved
+     * copy of the recipient's email and office.
+     */
+    public function hasBeenUsed(): bool
+    {
+        return CorrespondenceMessage::query()
+            ->where(function (Builder $query) {
+                $query->where('office_contact_id', $this->id)
+                    ->orWhere(function (Builder $query) {
+                        $query->where('to_email', $this->email)
+                            ->where('to_office_name', $this->office->name);
+                    });
+            })
+            ->exists();
     }
 
     public function isDemo(): bool

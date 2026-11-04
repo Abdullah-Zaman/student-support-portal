@@ -8,7 +8,12 @@
     @if ($this->offices->isEmpty())
         <x-empty-state icon="building-office-2" :title="__('No offices yet')" :description="__('Add an office, then its contacts.')" />
     @else
+        @error('delete')
+            <flux:callout variant="danger" icon="exclamation-triangle" :heading="$message" />
+        @enderror
+
         @foreach ($this->offices as $office)
+            @php($officeUsed = $office->hasBeenUsed())
             <x-panel :title="$office->name.($office->code ? ' ('.$office->code.')' : '')" wire:key="office-{{ $office->id }}">
                 <div class="flex flex-wrap items-center justify-between gap-3 px-[22px] py-3.5">
                     <div class="flex flex-wrap items-center gap-2">
@@ -20,7 +25,13 @@
                         <flux:button variant="ghost" size="sm" wire:click="startCreateContact({{ $office->id }})">{{ __('Add contact') }}</flux:button>
                         <flux:button variant="ghost" size="sm" wire:click="startEditOffice({{ $office->id }})">{{ __('Edit') }}</flux:button>
                         <flux:button variant="ghost" size="sm" wire:click="confirmToggle('office', {{ $office->id }})">{{ $office->is_active ? __('Deactivate') : __('Activate') }}</flux:button>
+                        @if (! $officeUsed)
+                            <flux:button variant="ghost" size="sm" class="text-red-600" wire:click="confirmDelete('office', {{ $office->id }})">{{ __('Delete') }}</flux:button>
+                        @endif
                     </div>
+                    @if ($officeUsed)
+                        <p class="m-0 w-full text-sm text-subtle">{{ __('This was used in earlier forwards, so it can only be deactivated.') }}</p>
+                    @endif
                 </div>
 
                 <ul class="m-0 flex flex-col">
@@ -30,11 +41,18 @@
                                 <div class="font-semibold text-ink">{{ $contact->name }}@if ($contact->designation) <span class="font-normal text-subtle">— {{ $contact->designation }}</span>@endif</div>
                                 <div class="text-sm text-muted">{{ $contact->email }}</div>
                             </div>
-                            <div class="flex items-center gap-2">
+                            @php($contactUsed = $contact->hasBeenUsed())
+                            <div class="flex flex-wrap items-center justify-end gap-2">
                                 <flux:badge :color="$contact->is_active ? 'green' : 'zinc'" size="sm">{{ $contact->is_active ? __('Active') : __('Inactive') }}</flux:badge>
                                 <flux:button variant="ghost" size="sm" wire:click="startEditContact({{ $contact->id }})">{{ __('Edit') }}</flux:button>
                                 <flux:button variant="ghost" size="sm" wire:click="confirmToggle('contact', {{ $contact->id }})">{{ $contact->is_active ? __('Deactivate') : __('Activate') }}</flux:button>
+                                @unless ($contactUsed)
+                                    <flux:button variant="ghost" size="sm" class="text-red-600" wire:click="confirmDelete('contact', {{ $contact->id }})">{{ __('Delete') }}</flux:button>
+                                @endunless
                             </div>
+                            @if ($contactUsed)
+                                <p class="m-0 w-full text-sm text-subtle">{{ __('This was used in earlier forwards, so it can only be deactivated.') }}</p>
+                            @endif
                         </li>
                     @empty
                         <li class="border-t border-border-soft px-[22px] py-3 text-sm text-subtle">{{ __('No contacts yet.') }}</li>
@@ -75,6 +93,20 @@
                     <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
                 </flux:modal.close>
                 <flux:button variant="primary" wire:click="saveContact">{{ __('Save') }}</flux:button>
+            </div>
+        </div>
+    </flux:modal>
+
+    <flux:modal name="confirm-delete" class="md:w-96">
+        <div class="flex flex-col gap-5">
+            <flux:heading size="lg">{{ __('Delete permanently?') }}</flux:heading>
+            <flux:text>{{ $delete_type === 'office' ? __('This office and all its contacts will be deleted. This cannot be undone.') : __('This contact will be deleted. This cannot be undone.') }}</flux:text>
+
+            <div class="flex justify-end gap-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
+                </flux:modal.close>
+                <flux:button variant="danger" wire:click="applyDelete">{{ __('Delete') }}</flux:button>
             </div>
         </div>
     </flux:modal>

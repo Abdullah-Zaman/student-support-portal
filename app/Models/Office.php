@@ -15,7 +15,8 @@ use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * A university office the Admin Officer forwards applications to by
- * email (Accounts, Exams, ...). Never deleted, only deactivated.
+ * email (Accounts, Exams, ...). Deleted only if never used in a forward,
+ * otherwise only deactivated.
  *
  * @property int $department_id
  * @property string $name
@@ -45,6 +46,29 @@ class Office extends Model
             'available_to_hod' => 'boolean',
             'available_to_dean' => 'boolean',
         ];
+    }
+
+    /**
+     * The delete is logged by hand, so the package does not add a second entry.
+     *
+     * @var list<string>
+     */
+    protected static array $doNotRecordEvents = ['deleted'];
+
+    /**
+     * Whether any forward went to this office or one of its contacts, by
+     * link or by the saved copy of the office name in the same department.
+     */
+    public function hasBeenUsed(): bool
+    {
+        if ($this->contacts->contains(fn (OfficeContact $contact) => $contact->hasBeenUsed())) {
+            return true;
+        }
+
+        return CorrespondenceMessage::query()
+            ->where('to_office_name', $this->name)
+            ->whereHas('application', fn (Builder $query) => $query->withoutGlobalScopes()->where('department_id', $this->department_id))
+            ->exists();
     }
 
     public function getActivitylogOptions(): LogOptions
