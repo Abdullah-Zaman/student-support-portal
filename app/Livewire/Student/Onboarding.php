@@ -136,6 +136,22 @@ class Onboarding extends Component
         return in_array($requirement, $this->pending(), true);
     }
 
+    public function isChecking(): bool
+    {
+        return $this->verification()?->status === VerificationStatus::Checking;
+    }
+
+    /**
+     * Called by the page while a card is being checked, so the student
+     * sees the result (or is sent on) as soon as the queued job is done.
+     */
+    public function refreshStatus(): void
+    {
+        unset($this->verification, $this->pending);
+
+        $this->redirectWhenDone();
+    }
+
     public function isUnderReview(): bool
     {
         return $this->verification()?->status === VerificationStatus::NeedsReview;

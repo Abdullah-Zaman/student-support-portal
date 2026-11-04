@@ -153,7 +153,7 @@ test('with both card checks off, an uploaded card is accepted without being read
     switchOff(OnboardingRequirements::CHECK_REGISTRATION_NO_SETTING);
     app()->instance(CardTextReader::class, new class implements CardTextReader
     {
-        public function read(string $absolutePath): never
+        public function read(string $absolutePath, ?Closure $isEnough = null): never
         {
             throw new RuntimeException('The card must not be read.');
         }

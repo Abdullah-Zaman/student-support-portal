@@ -2,6 +2,7 @@
 
 use App\Enums\VerificationMethod;
 use App\Enums\VerificationStatus;
+use App\Jobs\CheckIdCard;
 use App\Livewire\Student\Onboarding;
 use App\Models\StudentVerification;
 use App\Models\TimetableClass;
@@ -9,9 +10,12 @@ use App\Models\TimetableVersion;
 use App\Models\User;
 use App\Support\OnboardingRequirements;
 use App\Support\Verification\CardMatcher;
+use App\Support\Verification\CardTextReader;
+use App\Support\Verification\CardVerifier;
 use App\Support\Verification\TesseractCardTextReader;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
@@ -294,4 +298,90 @@ test('a guest cannot open a card image', function () {
     $verification = StudentVerification::factory()->create();
 
     $this->get(route('verifications.card.show', $verification))->assertRedirect(route('login'));
+});
+
+test('uploading a card saves it, shows "checking" and queues a job that sets the final status', function () {
+    Queue::fake();
+    $student = onboardingStudent();
+    completeOtherSteps($student);
+    fakeCardReader(cardText());
+
+    uploadCardAs($student)->assertHasNoErrors()->assertSee('Checking your card...')->assertSeeHtml('wire:poll.3s="refreshStatus"');
+
+    $verification = StudentVerification::query()->sole();
+    expect($verification->status)->toBe(VerificationStatus::Checking)
+        ->and(Storage::disk('local')->exists($verification->card_path))->toBeTrue();
+    Queue::assertPushed(CheckIdCard::class, fn (CheckIdCard $job) => $job->verificationId === $verification->id);
+
+    // A second upload is refused while the first is being checked.
+    Livewire::actingAs($student)->test(Onboarding::class)
+        ->set('card', UploadedFile::fake()->image('again.jpg'))
+        ->call('uploadCard')
+        ->assertHasErrors(['card']);
+
+    (new CheckIdCard($verification->id))->handle(app(CardVerifier::class));
+
+    expect($verification->refresh()->status)->toBe(VerificationStatus::Approved)->and($verification->card_path)->toBeNull();
+
+    Livewire::actingAs($student)->test(Onboarding::class)->assertRedirect(route('student.dashboard'));
+});
+
+test('the job records a mismatch as rejected and an unreadable card as needs review', function () {
+    Queue::fake();
+    $student = onboardingStudent();
+
+    fakeCardReader(cardText(registrationNo: 'SU92-BSSEM-F22-999'));
+    uploadCardAs($student);
+    $verification = StudentVerification::query()->sole();
+    (new CheckIdCard($verification->id))->handle(app(CardVerifier::class));
+    expect($verification->refresh()->status)->toBe(VerificationStatus::Rejected);
+
+    fakeCardReader(null);
+    uploadCardAs($student);
+    (new CheckIdCard($verification->id))->handle(app(CardVerifier::class));
+    expect($verification->refresh()->status)->toBe(VerificationStatus::NeedsReview);
+});
+
+test('a job that dies leaves the card with staff instead of checking forever', function () {
+    $verification = StudentVerification::factory()->create(['status' => VerificationStatus::Checking]);
+
+    (new CheckIdCard($verification->id))->failed(new RuntimeException('worker crashed'));
+
+    expect($verification->refresh()->status)->toBe(VerificationStatus::NeedsReview);
+});
+
+test('the reader is told to stop as soon as both name and registration number match', function () {
+    Queue::fake();
+    $student = onboardingStudent();
+    $reader = new class implements CardTextReader
+    {
+        public array $answers = [];
+
+        public function read(string $absolutePath, ?Closure $isEnough = null): ?string
+        {
+            $this->answers = [
+                'wrong number' => $isEnough(cardText(registrationNo: 'SU92-BSSEM-F22-999')),
+                'wrong name' => $isEnough(cardText(name: 'Somebody Else Entirely')),
+                'both match' => $isEnough(cardText()),
+            ];
+
+            return cardText();
+        }
+    };
+    app()->instance(CardTextReader::class, $reader);
+
+    uploadCardAs($student);
+    (new CheckIdCard(StudentVerification::query()->sole()->id))->handle(app(CardVerifier::class));
+
+    expect($reader->answers)->toBe(['wrong number' => false, 'wrong name' => false, 'both match' => true]);
+});
+
+test('a card stuck in checking for several minutes can be uploaded again', function () {
+    $verification = StudentVerification::factory()->create(['status' => VerificationStatus::Checking]);
+
+    expect($verification->acceptsUpload())->toBeFalse();
+
+    $this->travel(6)->minutes();
+
+    expect($verification->acceptsUpload())->toBeTrue();
 });

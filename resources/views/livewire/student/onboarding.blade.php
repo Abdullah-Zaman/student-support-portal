@@ -18,14 +18,16 @@
                         <p class="m-0 mt-1 text-sm text-muted">{{ __('Upload a clear photo of the front of your university ID card. JPG, PNG or WebP, up to 5 MB. We only compare your name and registration number; the image is deleted once it is accepted.') }}</p>
                     </div>
                     @if ($this->isPending(OnboardingRequirement::IdCard))
-                        <flux:badge :color="$this->isUnderReview() ? 'amber' : 'zinc'" size="sm" :icon="$this->isUnderReview() ? 'clock' : 'identification'">{{ $this->isUnderReview() ? __('Under review') : __('To do') }}</flux:badge>
+                        <flux:badge :color="$this->isChecking() ? 'blue' : ($this->isUnderReview() ? 'amber' : 'zinc')" size="sm" :icon="$this->isChecking() || $this->isUnderReview() ? 'clock' : 'identification'">{{ $this->isChecking() ? __('Checking') : ($this->isUnderReview() ? __('Under review') : __('To do')) }}</flux:badge>
                     @else
                         <flux:badge color="green" size="sm" icon="check">{{ __('Done') }}</flux:badge>
                     @endif
                 </div>
 
                 @if ($this->isPending(OnboardingRequirement::IdCard))
-                    @if ($this->isUnderReview())
+                    @if ($this->isChecking())
+                        <p class="m-0 mt-4 rounded-lg bg-[#EAF2FF] px-4 py-3 text-sm text-ink-soft" role="status" wire:poll.3s="refreshStatus" data-test="card-checking">{{ __('Checking your card...') }} {{ __('This can take a minute or two. You can leave this page open.') }}</p>
+                    @elseif ($this->isUnderReview())
                         <p class="m-0 mt-4 rounded-lg bg-[#FFF7E6] px-4 py-3 text-sm text-ink-soft" data-test="card-under-review">{{ __('Your card will be reviewed by the department. You can also upload a clearer photo now; it is checked again straight away.') }}</p>
                     @endif
 
@@ -33,8 +35,8 @@
                         <p class="m-0 mt-4 rounded-lg bg-[#FDECEA] px-4 py-3 text-sm text-[#8A1C14]" role="alert" data-test="card-rejected">{{ $verification->rejection_reason }}</p>
                     @endif
 
+                    @unless ($this->isChecking())
                     <div>
-
                         <div class="mt-4 flex flex-col gap-3">
                             <input
                                 type="file"
@@ -53,6 +55,7 @@
                             </div>
                         </div>
                     </div>
+                    @endunless
                 @endif
             </x-card>
         @endif

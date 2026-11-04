@@ -2,6 +2,7 @@
 
 namespace App\Support\Verification;
 
+use Closure;
 use Illuminate\Support\Facades\Log;
 use thiagoalessio\TesseractOCR\TesseractOCR;
 use Throwable;
@@ -24,7 +25,7 @@ class TesseractCardTextReader implements CardTextReader
 
     public function __construct(private readonly CardImagePreprocessor $preprocessor) {}
 
-    public function read(string $absolutePath): ?string
+    public function read(string $absolutePath, ?Closure $isEnough = null): ?string
     {
         $variants = $this->preprocessor->variants($absolutePath);
 
@@ -48,6 +49,10 @@ class TesseractCardTextReader implements CardTextReader
 
                     if ($text !== '') {
                         $outputs[] = $text;
+
+                        if ($isEnough !== null && $isEnough(implode(PHP_EOL, $outputs))) {
+                            break 2;
+                        }
                     }
                 }
             }

@@ -77,11 +77,17 @@ class StudentVerification extends Model
 
     /**
      * Whether the student may upload (another) card: any time until it is
-     * approved, including while it waits for staff review.
+     * approved, including while it waits for staff review. Not while a
+     * check is running, unless it has been stuck for several minutes
+     * (for example because no queue worker was running).
      */
     public function acceptsUpload(): bool
     {
-        return $this->status !== VerificationStatus::Approved;
+        return match ($this->status) {
+            VerificationStatus::Approved => false,
+            VerificationStatus::Checking => $this->updated_at !== null && $this->updated_at->lt(now()->subMinutes(5)),
+            default => true,
+        };
     }
 
     public function hasCardFile(): bool

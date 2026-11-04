@@ -138,7 +138,7 @@ function fakeCardReader(?string $text): void
     {
         public function __construct(private ?string $text) {}
 
-        public function read(string $absolutePath): ?string
+        public function read(string $absolutePath, ?Closure $isEnough = null): ?string
         {
             return $this->text;
         }
