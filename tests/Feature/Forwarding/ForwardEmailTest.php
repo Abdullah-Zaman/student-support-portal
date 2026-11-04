@@ -17,6 +17,7 @@ use App\Models\Setting;
 use App\Support\Gmail\GmailSender;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Socialite\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
@@ -401,19 +402,24 @@ test('in production no redirect applies to staff emails and mail_to_email is sti
 test('MAIL_STUDENTS_TO does not redirect staff Gmail emails', function () {
     fakeGmailApi();
     config(['mail.always_to' => null, 'mail.students_to' => 'student-test@superior.edu.pk']);
-    $department = Department::factory()->create();
-    $admin = createAdminOfficer($department);
+    Mail::alwaysTo('student-test@superior.edu.pk');
+    $admin = createAdminOfficer(Department::factory()->create());
     connectGmail($admin);
-    $hod = createHod($department);
-    $application = createApplicationInDepartment($department, createStudentUser($department));
 
-    Livewire::actingAs($admin)
-        ->test(AdminShow::class, ['application' => $application])
-        ->set('forward_recipients', ['hod'])
-        ->set('forward_note', 'Please review.')
-        ->call('forward');
+    $email = (new Email)
+        ->to('office.one@example.test')
+        ->cc('hod@example.test')
+        ->subject('Fwd: test')
+        ->text('Body')
+        ->html('<p>Body</p>');
 
-    expect(sentGmailMessages()[0])->toContain("To: {$hod->email}")->not->toContain('student-test@superior.edu.pk');
+    app(GmailSender::class)->send($admin, $email);
+
+    expect(sentGmailMessages()[0])
+        ->toContain('To: office.one@example.test')
+        ->toContain('Cc: hod@example.test')
+        ->not->toContain('student-test@superior.edu.pk')
+        ->not->toContain('Redirected by MAIL_ALWAYS_TO');
 });
 
 test('a Registrar email uses the registrar address current at send time, not the one stored when it was forwarded', function () {
