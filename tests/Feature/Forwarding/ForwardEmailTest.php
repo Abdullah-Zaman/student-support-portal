@@ -22,6 +22,7 @@ use Laravel\Socialite\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
+use Symfony\Component\Mime\Email;
 
 beforeEach(function () {
     createRoles();
@@ -431,4 +432,47 @@ test('a Registrar email uses the registrar address current at send time, not the
     expect(sentGmailMessages()[0])->toContain('To: current-registrar@example.test')->not->toContain('old-registrar@example.test')
         ->and($forward->refresh()->to_email)->toBe('current-registrar@example.test')
         ->and($forward->email_status)->toBe(CorrespondenceEmailStatus::Sent);
+});
+
+test('with no redirect active the real To and Cc headers are sent', function () {
+    fakeGmailApi();
+    config(['mail.always_to' => '', 'mail.require_always_to' => false]);
+    $admin = createAdminOfficer(Department::factory()->create());
+    connectGmail($admin);
+
+    $email = (new Email)
+        ->to('office.one@example.test', 'office.two@example.test')
+        ->cc('hod@example.test')
+        ->subject('Fwd: test')
+        ->text('Body')
+        ->html('<p>Body</p>');
+
+    app(GmailSender::class)->send($admin, $email);
+
+    expect(sentGmailMessages()[0])
+        ->toContain('office.one@example.test')
+        ->toContain('office.two@example.test')
+        ->toContain('Cc: hod@example.test')
+        ->not->toContain('Redirected by MAIL_ALWAYS_TO');
+});
+
+test('when a redirect is active the original To and Cc are kept in a note at the top', function () {
+    fakeGmailApi();
+    config(['mail.always_to' => 'catch-all@superior.edu.pk']);
+    $admin = createAdminOfficer(Department::factory()->create());
+    connectGmail($admin);
+
+    $email = (new Email)
+        ->to('office.one@example.test', 'office.two@example.test')
+        ->cc('hod@example.test')
+        ->subject('Fwd: test')
+        ->text('Body')
+        ->html('<p>Body</p>');
+
+    app(GmailSender::class)->send($admin, $email);
+
+    expect(sentGmailMessages()[0])
+        ->toContain('To: catch-all@superior.edu.pk')
+        ->not->toContain('Cc: hod@example.test')
+        ->toContain('Redirected by MAIL_ALWAYS_TO. Originally sent to: office.one@example.test, office.two@example.test; copied to: hod@example.test');
 });

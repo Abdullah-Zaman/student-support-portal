@@ -123,8 +123,29 @@ class GmailSender
             return;
         }
 
+        $originalTo = $this->addressList($email->getTo());
+        $originalCc = $this->addressList($email->getCc());
+
         $email->to($alwaysTo);
         $email->getHeaders()->remove('Cc');
         $email->getHeaders()->remove('Bcc');
+
+        $note = 'Redirected by MAIL_ALWAYS_TO. Originally sent to: '.($originalTo ?: '-').'; copied to: '.($originalCc ?: '-');
+
+        if ($email->getHtmlBody() !== null) {
+            $email->html('<p style="padding:8px;background:#fff7e0;border:1px solid #e6d08a;">'.e($note).'</p>'.$email->getHtmlBody());
+        }
+
+        if ($email->getTextBody() !== null) {
+            $email->text('['.$note."]\n\n".$email->getTextBody());
+        }
+    }
+
+    /**
+     * @param  array<int, Address>  $addresses
+     */
+    private function addressList(array $addresses): string
+    {
+        return implode(', ', array_map(fn (Address $address) => $address->getAddress(), $addresses));
     }
 }
