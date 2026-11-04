@@ -11,8 +11,10 @@ use App\Models\Department;
 use App\Models\Faculty;
 use App\Models\GoogleAccount;
 use App\Models\Program;
+use App\Models\Setting;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\OnboardingRequirements;
 use Database\Seeders\DepartmentSeeder;
 use Database\Seeders\FacultySeeder;
 use Database\Seeders\ProgramSeeder;
@@ -42,6 +44,11 @@ pest()->extend(TestCase::class)
         // process; Setting::get()/set() cache forever, so a value set in
         // one test would otherwise leak into the next.
         Cache::flush();
+
+        // Onboarding is on by default in the app, but most tests are about
+        // something else and need a student who can reach every page. The
+        // onboarding tests switch it back on with enableOnboarding().
+        Setting::set(OnboardingRequirements::ENABLED_SETTING, '0');
     })
     ->in('Feature');
 
@@ -108,6 +115,14 @@ function createStudentUser(?Department $department = null): User
     Student::factory()->create(['user_id' => $user->id, 'program_id' => $program->id]);
 
     return $user->refresh();
+}
+
+/**
+ * Switch the onboarding gate on (the test suite keeps it off by default).
+ */
+function enableOnboarding(): void
+{
+    Setting::set(OnboardingRequirements::ENABLED_SETTING, '1');
 }
 
 /**

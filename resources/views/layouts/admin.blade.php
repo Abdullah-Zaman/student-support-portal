@@ -138,6 +138,19 @@
                     {{ __('Students') }}
                 </flux:sidebar.item>
 
+                @unless ($isReviewer)
+                    <flux:sidebar.item
+                        icon="identification"
+                        :href="route($routePrefix.'verifications.index')"
+                        :current="request()->routeIs($routePrefix.'verifications.*')"
+                        wire:navigate
+                        :class="$navItemClass"
+                        data-test="sidebar-verifications"
+                    >
+                        {{ __('Student verification') }}
+                    </flux:sidebar.item>
+                @endunless
+
                 @if ($isSuperAdmin)
                     <flux:sidebar.item
                         icon="tag"

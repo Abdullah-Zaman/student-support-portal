@@ -5,9 +5,11 @@ namespace App\Livewire\Admin\Students;
 use App\Concerns\RegistrationValidationRules;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
+use App\Livewire\Concerns\ReviewsStudentVerifications;
 use App\Models\Application;
 use App\Models\Program;
 use App\Models\Student;
+use App\Models\StudentVerification;
 use App\Support\RegistrationNumber;
 use App\Support\StudentSemester;
 use Flux\Flux;
@@ -22,7 +24,7 @@ use Livewire\Component;
 #[Title('Student Profile')]
 class Show extends Component
 {
-    use RegistrationValidationRules;
+    use RegistrationValidationRules, ReviewsStudentVerifications;
 
     public Student $student;
 
@@ -83,6 +85,17 @@ class Show extends Component
             ->with('category')
             ->latest()
             ->get();
+    }
+
+    #[Computed]
+    public function verification(): ?StudentVerification
+    {
+        return StudentVerification::query()->where('student_id', $this->student->id)->first();
+    }
+
+    protected function verificationReviewed(): void
+    {
+        unset($this->verification);
     }
 
     #[Computed]

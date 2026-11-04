@@ -36,4 +36,16 @@ return [
 
     'enforce_email_matches_registration_no' => env('STUDENT_EMAIL_MATCHES_REGISTRATION_NO', true),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tesseract OCR program
+    |--------------------------------------------------------------------------
+    |
+    | Used to read ID cards at onboarding. Leave empty when `tesseract` is on
+    | the PATH. Without the program, every card goes to staff for review.
+    |
+    */
+
+    'tesseract_path' => env('TESSERACT_PATH'),
+
 ];

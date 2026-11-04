@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Middleware\RequireAnnouncementAcknowledgement;
+use App\Http\Middleware\RequireOnboarding;
 use App\Listeners\ActivateVerifiedUser;
 use App\Listeners\LogOutOtherSessionsOnPasswordReset;
 use App\Listeners\RecordFailedLogin;
@@ -11,6 +12,8 @@ use App\Models\User;
 use App\Policies\ActivityPolicy;
 use App\Support\BrandedMailMessage;
 use App\Support\Mail\MailSafetyGuard;
+use App\Support\Verification\CardTextReader;
+use App\Support\Verification\TesseractCardTextReader;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -34,6 +37,14 @@ use Spatie\Activitylog\Models\Activity;
 class AppServiceProvider extends ServiceProvider
 {
     /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        $this->app->bind(CardTextReader::class, TesseractCardTextReader::class);
+    }
+
+    /**
      * Bootstrap any application services.
      */
     public function boot(): void
@@ -41,7 +52,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureMailSafety();
 
-        Livewire::addPersistentMiddleware([RequireAnnouncementAcknowledgement::class]);
+        Livewire::addPersistentMiddleware([RequireAnnouncementAcknowledgement::class, RequireOnboarding::class]);
 
         Gate::policy(Activity::class, ActivityPolicy::class);
 

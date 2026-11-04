@@ -12,10 +12,12 @@ use App\Http\Controllers\PublicTimetableController;
 use App\Http\Controllers\Student\AnnouncementAcknowledgementController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\ReopenApplicationController;
+use App\Http\Controllers\StudentVerificationCardController;
 use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
 use App\Http\Controllers\SupportRequestAttachmentController;
 use App\Http\Controllers\TimetableFileController;
 use App\Http\Middleware\RequireAnnouncementAcknowledgement;
+use App\Http\Middleware\RequireOnboarding;
 use App\Livewire\Admin\Announcements\Index as AdminAnnouncementsIndex;
 use App\Livewire\Admin\Applications\Index as AdminApplicationsIndex;
 use App\Livewire\Admin\Applications\Show as AdminApplicationsShow;
@@ -24,6 +26,7 @@ use App\Livewire\Admin\Students\Index as AdminStudentsIndex;
 use App\Livewire\Admin\Students\Show as AdminStudentsShow;
 use App\Livewire\Admin\Timetables\Index as AdminTimetablesIndex;
 use App\Livewire\Admin\Timetables\Show as AdminTimetablesShow;
+use App\Livewire\Admin\Verifications\Index as AdminVerificationsIndex;
 use App\Livewire\Correspondence\Inbox as CorrespondenceInbox;
 use App\Livewire\Notifications\Index as NotificationsIndex;
 use App\Livewire\Reviewer\Applications\Index as ReviewerApplicationsIndex;
@@ -34,6 +37,7 @@ use App\Livewire\Student\Announcements\Index as StudentAnnouncementsIndex;
 use App\Livewire\Student\Applications\Create as ApplicationsCreate;
 use App\Livewire\Student\Applications\Index as ApplicationsIndex;
 use App\Livewire\Student\Applications\Show as ApplicationsShow;
+use App\Livewire\Student\Onboarding as StudentOnboarding;
 use App\Livewire\Student\Profile as StudentProfile;
 use App\Livewire\Student\Timetable as StudentTimetable;
 use App\Livewire\SuperAdmin\AdminOfficers\Index as SuperAdminAdminOfficersIndex;
@@ -102,17 +106,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('announcements/{announcement}/attachment', [AnnouncementFileController::class, 'attachment'])
         ->name('announcements.attachment.show');
 
+    Route::get('student-verifications/{verification}/card', [StudentVerificationCardController::class, 'show'])
+        ->middleware('throttle:60,1')
+        ->name('verifications.card.show');
+
     Route::get('timetable/versions/{version}/download', [TimetableFileController::class, 'download'])
         ->name('timetable.download');
 });
 
 /*
- * The acknowledgement page sits outside the gated group below, so a
- * student with a pending mandatory announcement can always reach it.
+ * The acknowledgement and onboarding pages sit outside the gated group
+ * below, so a student who still has to acknowledge an announcement or
+ * finish onboarding can always reach them.
  */
 Route::middleware(['auth', 'verified', 'role:'.RoleName::Student->value])
     ->prefix('student')->name('student.')
     ->group(function () {
+        Route::livewire('onboarding', StudentOnboarding::class)->name('onboarding');
         Route::get('announcements/acknowledge', [AnnouncementAcknowledgementController::class, 'show'])
             ->name('announcements.acknowledge');
         Route::post('announcements/{announcement}/acknowledge', [AnnouncementAcknowledgementController::class, 'store'])
@@ -120,7 +130,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::Student->value])
             ->name('announcements.acknowledge.store');
     });
 
-Route::middleware(['auth', 'verified', 'role:'.RoleName::Student->value, RequireAnnouncementAcknowledgement::class])
+Route::middleware(['auth', 'verified', 'role:'.RoleName::Student->value, RequireOnboarding::class, RequireAnnouncementAcknowledgement::class])
     ->prefix('student')->name('student.')
     ->group(function () {
         Route::get('dashboard', StudentDashboardController::class)->name('dashboard');
@@ -150,6 +160,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value])
 
         Route::livewire('students', AdminStudentsIndex::class)->name('students.index');
         Route::livewire('students/{student}', AdminStudentsShow::class)->name('students.show');
+        Route::livewire('verifications', AdminVerificationsIndex::class)->name('verifications.index');
 
         Route::livewire('notifications', NotificationsIndex::class)->name('notifications.index');
         Route::livewire('announcements', AdminAnnouncementsIndex::class)->name('announcements.index');
@@ -185,6 +196,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
 
         Route::livewire('students', AdminStudentsIndex::class)->name('students.index');
         Route::livewire('students/{student}', AdminStudentsShow::class)->name('students.show');
+        Route::livewire('verifications', AdminVerificationsIndex::class)->name('verifications.index');
 
         Route::livewire('categories', SuperAdminCategoriesIndex::class)->name('categories.index');
 

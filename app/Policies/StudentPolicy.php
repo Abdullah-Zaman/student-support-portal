@@ -41,6 +41,14 @@ class StudentPolicy
     }
 
     /**
+     * Only the student themselves uploads their own ID card.
+     */
+    public function submitVerification(User $user, Student $student): bool
+    {
+        return $user->id === $student->user_id && $user->hasRole(RoleName::Student->value);
+    }
+
+    /**
      * Super Admin for any department; Admin Officer for their own.
      */
     public function suspend(User $user, Student $student): bool

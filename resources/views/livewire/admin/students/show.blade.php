@@ -101,6 +101,43 @@
                 </x-panel>
             @endunless
 
+            @unless ($student->is_alumni)
+                @php($verification = $this->verification)
+                <x-panel :title="__('ID card verification')" data-test="verification-panel">
+                    <div class="flex flex-col gap-3 px-[22px] py-4">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <flux:badge :color="($verification?->status ?? \App\Enums\VerificationStatus::Pending)->color()" size="sm">{{ ($verification?->status ?? \App\Enums\VerificationStatus::Pending)->label() }}</flux:badge>
+                            @if ($verification?->method)
+                                <span class="text-sm text-muted">{{ $verification->method->label() }}</span>
+                            @endif
+                        </div>
+
+                        @if ($verification?->rejection_reason && $verification->status === \App\Enums\VerificationStatus::Rejected)
+                            <p class="m-0 text-sm text-muted">{{ $verification->rejection_reason }}</p>
+                        @endif
+                        @if ($verification?->review_note)
+                            <p class="m-0 text-sm text-muted">{{ __('Reason: :reason', ['reason' => $verification->review_note]) }}</p>
+                        @endif
+
+                        <x-verification-details :student="$student" :verification="$verification" />
+
+                        @if ($verification?->hasCardFile())
+                            <flux:button size="sm" icon="photo" :href="route('verifications.card.show', $verification)" target="_blank" class="self-start">{{ __('View card') }}</flux:button>
+                        @endif
+
+                        @unless ($verification?->isApproved())
+                            <div class="flex flex-wrap gap-2">
+                                @if ($verification?->hasCardFile())
+                                    <flux:button size="sm" variant="primary" wire:click="startVerificationAction('approve', {{ $student->id }})" data-test="approve-verification">{{ __('Approve') }}</flux:button>
+                                    <flux:button size="sm" variant="danger" wire:click="startVerificationAction('reject', {{ $student->id }})" data-test="reject-verification">{{ __('Reject') }}</flux:button>
+                                @endif
+                                <flux:button size="sm" wire:click="startVerificationAction('without_card', {{ $student->id }})" data-test="verify-without-card">{{ __('Verify without card') }}</flux:button>
+                            </div>
+                        @endunless
+                    </div>
+                </x-panel>
+            @endunless
+
             <x-panel :title="__('Account')">
                 <div class="flex flex-col gap-3 px-[22px] py-4">
                     @can('markEmailVerified', $student)
@@ -149,4 +186,6 @@
             </x-panel>
         </aside>
     </div>
+
+    <x-verification-action-modal />
 </div>

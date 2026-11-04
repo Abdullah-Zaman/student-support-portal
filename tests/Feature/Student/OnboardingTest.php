@@ -1,0 +1,303 @@
+<?php
+
+use App\Enums\VerificationMethod;
+use App\Enums\VerificationStatus;
+use App\Livewire\Student\Onboarding;
+use App\Models\StudentVerification;
+use App\Models\TimetableClass;
+use App\Models\TimetableVersion;
+use App\Models\User;
+use App\Support\OnboardingRequirements;
+use App\Support\Verification\CardMatcher;
+use App\Support\Verification\CardTextReader;
+use App\Support\Verification\TesseractCardTextReader;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+
+beforeEach(function () {
+    createRoles();
+    Storage::fake('local');
+    enableOnboarding();
+});
+
+/**
+ * Make the next card reading return the given text (null = unreadable).
+ */
+function fakeCardReader(?string $text): void
+{
+    app()->instance(CardTextReader::class, new class($text) implements CardTextReader
+    {
+        public function __construct(private ?string $text) {}
+
+        public function read(string $absolutePath): ?string
+        {
+            return $this->text;
+        }
+    });
+}
+
+function onboardingStudent(): User
+{
+    $user = createStudentUser();
+    $user->update(['name' => 'Ayesha Khan']);
+    $user->student->update(['registration_no' => 'SU92-BSSEM-F22-171']);
+
+    return $user->refresh();
+}
+
+function cardText(string $name = 'Ayesha Khan', string $registrationNo = 'SU92-BSSEM-F22-171'): string
+{
+    return "SUPERIOR UNIVERSITY\nStudent ID Card\nName: {$name}\nReg # {$registrationNo}\nProgram: BS Software Engineering";
+}
+
+function uploadCardAs(User $user, ?UploadedFile $file = null): Testable
+{
+    return Livewire::actingAs($user)
+        ->test(Onboarding::class)
+        ->set('card', $file ?? UploadedFile::fake()->image('card.jpg', 800, 500))
+        ->call('uploadCard');
+}
+
+function completeOtherSteps(User $user): void
+{
+    $user->forceFill(['avatar_path' => 'avatars/me.jpg'])->save();
+}
+
+test('a student with unmet requirements is sent to the onboarding page and nowhere else', function () {
+    $student = onboardingStudent();
+
+    $this->actingAs($student)->get(route('student.dashboard'))->assertRedirect(route('student.onboarding'));
+    $this->actingAs($student)->get(route('student.applications.index'))->assertRedirect(route('student.onboarding'));
+    $this->actingAs($student)->get(route('security.edit'))->assertRedirect(route('student.onboarding'));
+    $this->actingAs($student)->get(route('student.onboarding'))->assertOk()->assertSee('Finish setting up your account');
+});
+
+test('a student can still log out while onboarding is pending', function () {
+    $student = onboardingStudent();
+
+    $this->actingAs($student)->post(route('logout'))->assertRedirect();
+
+    $this->assertGuest();
+});
+
+test('the student reaches the portal once every requirement is met', function () {
+    $student = onboardingStudent();
+    StudentVerification::factory()->create(['student_id' => $student->student->id, 'status' => VerificationStatus::Approved]);
+    completeOtherSteps($student);
+
+    $this->actingAs($student)->get(route('student.dashboard'))->assertOk();
+    $this->actingAs($student)->get(route('student.onboarding'))->assertRedirect(route('student.dashboard'));
+});
+
+test('a student who passed out is never sent to onboarding', function () {
+    $student = onboardingStudent();
+    $student->student->update(['is_alumni' => true]);
+
+    expect(OnboardingRequirements::pendingFor($student->refresh()))->toBe([]);
+    $this->actingAs($student)->get(route('student.dashboard'))->assertOk();
+});
+
+test('staff are not affected by the onboarding gate', function () {
+    $this->actingAs(createAdminOfficer())->get(route('admin.dashboard'))->assertOk();
+});
+
+test('the section must be one of the semester\'s sections in the published timetable', function () {
+    $student = onboardingStudent();
+    StudentVerification::factory()->create(['student_id' => $student->student->id, 'status' => VerificationStatus::Approved]);
+    completeOtherSteps($student);
+
+    $version = TimetableVersion::factory()->published()->create(['department_id' => $student->department_id]);
+    $semester = $student->student->current_semester;
+    $code = $student->student->program->code;
+    TimetableClass::factory()->forSections(["{$code}-{$semester}A", "{$code}-{$semester}B"])->create(['timetable_version_id' => $version->id]);
+
+    $this->actingAs($student)->get(route('student.dashboard'))->assertRedirect(route('student.onboarding'));
+
+    Livewire::actingAs($student)->test(Onboarding::class)
+        ->set('section', 'NOPE-1A')
+        ->call('saveSection')
+        ->assertHasErrors(['section']);
+
+    Livewire::actingAs($student)->test(Onboarding::class)
+        ->set('section', "{$code}-{$semester}B")
+        ->call('saveSection')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('student.dashboard'));
+
+    expect($student->student->refresh()->section)->toBe("{$code}-{$semester}B");
+    $this->actingAs($student)->get(route('student.dashboard'))->assertOk();
+});
+
+test('a card whose name and registration number match is approved and the image is deleted', function () {
+    $student = onboardingStudent();
+    completeOtherSteps($student);
+    fakeCardReader(cardText());
+
+    uploadCardAs($student)->assertHasNoErrors()->assertRedirect(route('student.dashboard'));
+
+    $verification = StudentVerification::query()->sole();
+    expect($verification->status)->toBe(VerificationStatus::Approved)
+        ->and($verification->method)->toBe(VerificationMethod::Automatic)
+        ->and($verification->name_matched)->toBeTrue()
+        ->and($verification->roll_matched)->toBeTrue()
+        ->and($verification->extracted_registration_no)->toBe('SU92BSSEMF22171')
+        ->and($verification->card_path)->toBeNull();
+
+    expect(Storage::disk('local')->allFiles('id-cards'))->toBe([]);
+});
+
+test('a registration number that does not match is rejected with a clear message and the student can try again', function () {
+    $student = onboardingStudent();
+    fakeCardReader(cardText(registrationNo: 'SU92-BSSEM-F22-999'));
+
+    uploadCardAs($student)->assertSee('The registration number on the card does not match the one in your account.');
+
+    $verification = StudentVerification::query()->sole();
+    expect($verification->status)->toBe(VerificationStatus::Rejected)
+        ->and($verification->roll_matched)->toBeFalse()
+        ->and($verification->name_matched)->toBeTrue()
+        ->and($verification->attempts)->toBe(1)
+        ->and($verification->rejection_reason)->toBe('The registration number on the card does not match the one in your account.');
+
+    fakeCardReader(cardText());
+    uploadCardAs($student)->assertHasNoErrors();
+
+    expect($verification->refresh()->status)->toBe(VerificationStatus::Approved);
+});
+
+test('a name that does not match is rejected with its own message', function () {
+    $student = onboardingStudent();
+    fakeCardReader(cardText(name: 'Bilal Ahmed Qureshi'));
+
+    uploadCardAs($student)->assertSee('The name on the card does not match the name in your account.');
+
+    expect(StudentVerification::query()->sole())
+        ->status->toBe(VerificationStatus::Rejected)
+        ->name_matched->toBeFalse()
+        ->roll_matched->toBeTrue();
+});
+
+test('an unreadable card goes to staff review and the student waits', function () {
+    $student = onboardingStudent();
+    fakeCardReader(null);
+
+    uploadCardAs($student)->assertSee('Your card will be reviewed by the department.');
+
+    expect(StudentVerification::query()->sole()->status)->toBe(VerificationStatus::NeedsReview);
+
+    Livewire::actingAs($student)->test(Onboarding::class)
+        ->assertSee('Your card will be reviewed by the department.')
+        ->set('card', UploadedFile::fake()->image('again.jpg'))
+        ->call('uploadCard')
+        ->assertHasErrors(['card']);
+});
+
+test('three failed automatic attempts send the card to staff review', function () {
+    $student = onboardingStudent();
+    fakeCardReader(cardText(registrationNo: 'SU92-BSSEM-F22-999'));
+
+    uploadCardAs($student);
+    uploadCardAs($student);
+
+    expect(StudentVerification::query()->sole()->status)->toBe(VerificationStatus::Rejected);
+
+    uploadCardAs($student)->assertSee('Your card will be reviewed by the department.');
+
+    $verification = StudentVerification::query()->sole();
+    expect($verification->status)->toBe(VerificationStatus::NeedsReview)->and($verification->attempts)->toBe(3);
+});
+
+test('replacing a rejected card deletes the previous file', function () {
+    $student = onboardingStudent();
+    fakeCardReader(cardText(registrationNo: 'SU92-BSSEM-F22-999'));
+
+    uploadCardAs($student);
+    $first = StudentVerification::query()->sole()->card_path;
+    expect(Storage::disk('local')->exists($first))->toBeTrue();
+
+    uploadCardAs($student);
+    $second = StudentVerification::query()->sole()->card_path;
+
+    expect($second)->not->toBe($first)
+        ->and(Storage::disk('local')->exists($first))->toBeFalse()
+        ->and(Storage::disk('local')->exists($second))->toBeTrue()
+        ->and(Storage::disk('local')->allFiles('id-cards'))->toHaveCount(1);
+});
+
+test('only a real JPG, PNG or WebP under 5 MB is accepted, and uploads are rate limited', function () {
+    $student = onboardingStudent();
+    fakeCardReader(cardText());
+
+    uploadCardAs($student, UploadedFile::fake()->create('card.pdf', 100, 'application/pdf'))->assertHasErrors(['card']);
+    uploadCardAs($student, UploadedFile::fake()->create('card.jpg', 100, 'text/plain'))->assertHasErrors(['card']);
+    uploadCardAs($student, UploadedFile::fake()->image('big.jpg')->size(6000))->assertHasErrors(['card']);
+
+    expect(StudentVerification::query()->count())->toBe(0);
+
+    RateLimiter::clear('id-card-upload:'.$student->id);
+    for ($attempt = 0; $attempt < 10; $attempt++) {
+        RateLimiter::hit('id-card-upload:'.$student->id, 3600);
+    }
+
+    uploadCardAs($student)->assertHasErrors(['card']);
+    expect(StudentVerification::query()->count())->toBe(0);
+});
+
+test('without the Tesseract program the card is reported unreadable and nothing crashes', function () {
+    config(['students.tesseract_path' => '/no/such/tesseract-binary']);
+    $path = tempnam(sys_get_temp_dir(), 'card').'.png';
+    imagepng(imagecreatetruecolor(60, 40), $path);
+
+    expect(app(TesseractCardTextReader::class)->read($path))->toBeNull();
+
+    @unlink($path);
+});
+
+test('the card matcher ignores case, spaces and punctuation in the name but is exact on the registration number', function () {
+    $matcher = new CardMatcher;
+
+    $match = $matcher->match("student card\nAYESHA   KHAN.\nsu92 - bssem - f22 - 171", 'Ayesha Khan', 'SU92-BSSEM-F22-171');
+    expect($match->nameMatched)->toBeTrue()->and($match->rollMatched)->toBeTrue();
+
+    $close = $matcher->match("Ayesha Khann\nSU92-BSSEM-F22-171", 'Ayesha Khan', 'SU92-BSSEM-F22-171');
+    expect($close->nameMatched)->toBeTrue();
+
+    $wrongRoll = $matcher->match("Ayesha Khan\nSU92-BSSEM-F22-172", 'Ayesha Khan', 'SU92-BSSEM-F22-171');
+    expect($wrongRoll->rollMatched)->toBeFalse()->and($wrongRoll->extractedRegistrationNo)->toBe('SU92BSSEMF22172');
+
+    $wrongName = $matcher->match("Zainab Ali\nSU92-BSSEM-F22-171", 'Ayesha Khan', 'SU92-BSSEM-F22-171');
+    expect($wrongName->nameMatched)->toBeFalse();
+});
+
+test('a student can only upload a card for themselves', function () {
+    $other = onboardingStudent();
+
+    expect(Gate::forUser(createStudentUser())->allows('submitVerification', $other->student))->toBeFalse()
+        ->and(Gate::forUser(createAdminOfficer($other->department))->allows('submitVerification', $other->student))->toBeFalse()
+        ->and(Gate::forUser($other)->allows('submitVerification', $other->student))->toBeTrue();
+});
+
+test('the card image is only served to the student, their department Admin Officer and the Super Admin', function () {
+    $student = onboardingStudent();
+    Storage::disk('local')->put('id-cards/card.jpg', 'jpeg-bytes');
+    $verification = StudentVerification::factory()->needsReview('id-cards/card.jpg')->create(['student_id' => $student->student->id]);
+    $route = route('verifications.card.show', $verification);
+
+    $this->actingAs($student)->get($route)->assertOk();
+    $this->actingAs(createAdminOfficer($student->department))->get($route)->assertOk();
+    $this->actingAs(createSuperAdmin())->get($route)->assertOk();
+
+    $this->actingAs(createStudentUser())->get($route)->assertForbidden();
+    $this->actingAs(createAdminOfficer())->get($route)->assertForbidden();
+    $this->actingAs(createHod($student->department))->get($route)->assertForbidden();
+});
+
+test('a guest cannot open a card image', function () {
+    $verification = StudentVerification::factory()->create();
+
+    $this->get(route('verifications.card.show', $verification))->assertRedirect(route('login'));
+});
