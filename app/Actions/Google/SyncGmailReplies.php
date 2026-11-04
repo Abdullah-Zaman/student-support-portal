@@ -82,11 +82,13 @@ class SyncGmailReplies
             $account->update(['inbox_synced_at' => $startedAt]);
         }
 
-        activity()
-            ->causedBy($user)
-            ->performedOn($account)
-            ->withProperties($result)
-            ->log('gmail replies synced');
+        if ($result['imported'] > 0 || $result['status'] !== 'ok') {
+            activity()
+                ->causedBy($user)
+                ->performedOn($account)
+                ->withProperties($result)
+                ->log('gmail replies synced');
+        }
 
         return $result;
     }

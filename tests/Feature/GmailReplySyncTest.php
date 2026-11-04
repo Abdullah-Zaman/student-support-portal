@@ -438,7 +438,30 @@ test('Refresh now imports replies for the application and is rate limited', func
     expect($searches())->toBe(4);
 });
 
-test('each sync is audit logged with counts only', function () {
+test('a sync that imports nothing writes no audit entry', function () {
+    $chain = replyChain();
+    fakeMailbox();
+
+    $result = app(SyncGmailReplies::class)->handle($chain['account']);
+
+    expect($result['imported'])->toBe(0)
+        ->and($result['status'])->toBe('ok')
+        ->and(Activity::query()->where('description', 'gmail replies synced')->exists())->toBeFalse();
+});
+
+test('a failed sync is audit logged', function () {
+    $admin = createAdminOfficer();
+    $account = GoogleAccount::factory()->expired()->create(['user_id' => $admin->id]);
+    Http::preventStrayRequests();
+    Http::fake(['oauth2.googleapis.com/token' => Http::response(['error' => 'invalid_grant'], 400)]);
+
+    app(SyncGmailReplies::class)->handle($account);
+
+    $entry = Activity::query()->where('description', 'gmail replies synced')->sole();
+    expect($entry->properties['status'])->toBe('needs_reconnect');
+});
+
+test('a sync that imports a message is audit logged with counts only', function () {
     Notification::fake();
     $chain = replyChain();
     fakeMailbox(threadWithHodReply($chain));
