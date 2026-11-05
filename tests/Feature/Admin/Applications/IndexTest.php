@@ -105,6 +105,35 @@ test('search matches by application number', function () {
         ->assertSee('Searchable subject');
 });
 
+test('search matches anywhere in the registration number and the application number', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $student = createStudentUser($department);
+    $student->student->update(['registration_no' => 'SU92-BSSEM-F22-171']);
+    $category = ApplicationCategory::factory()->create(['department_id' => $department->id]);
+    $application = Application::createWithApplicationNumber([
+        'student_id' => $student->student->id,
+        'department_id' => $department->id,
+        'category_id' => $category->id,
+        'subject' => 'Middle match subject',
+        'body' => 'Body text.',
+        'semester_at_submission' => 3,
+    ]);
+    $application->update(['application_no' => 'SE-2026-000010']);
+
+    foreach (['171', 'F22-171', '000010'] as $term) {
+        Livewire::actingAs($admin)
+            ->test(Index::class)
+            ->set('search', $term)
+            ->assertSee('Middle match subject');
+    }
+
+    Livewire::actingAs($admin)
+        ->test(Index::class)
+        ->set('search', '999999')
+        ->assertDontSee('Middle match subject');
+});
+
 test('the status filter can be reset back to showing everything', function () {
     $department = Department::factory()->create();
     $admin = createAdminOfficer($department);

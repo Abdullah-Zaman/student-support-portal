@@ -74,7 +74,7 @@ trait FiltersByStudentProfile
 
         $ids = Student::query()
             ->where(function (Builder $query) use ($term, $includeEmail) {
-                $query->where('registration_no', 'like', $term.'%')
+                $query->where('registration_no', 'like', '%'.$term.'%')
                     ->orWhereIn('user_id', User::query()
                         ->withoutGlobalScopes()
                         ->select('id')

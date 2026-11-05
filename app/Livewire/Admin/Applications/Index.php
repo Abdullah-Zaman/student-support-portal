@@ -135,7 +135,7 @@ class Index extends Component
             ->with(['category', 'student.user', 'unreadStudentResponses', 'latestAdminCorrespondence'])
             ->when($this->search !== '', function (Builder $query) {
                 $query->where(function (Builder $query) {
-                    $query->where('application_no', 'like', trim($this->search).'%')
+                    $query->whereIn('id', Application::query()->withoutGlobalScopes()->where('application_no', 'like', '%'.trim($this->search).'%')->limit(1000)->pluck('id'))
                         ->orWhereIn('student_id', $this->studentIdsMatching($this->search));
                 });
             })
