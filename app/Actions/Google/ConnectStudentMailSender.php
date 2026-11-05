@@ -36,22 +36,25 @@ class ConnectStudentMailSender
             $this->fail(__('Google did not return offline access. Remove the portal from that Google account\'s permissions, then connect again.'));
         }
 
-        $existing = StudentMailSender::query()->where('google_email', $googleEmail)->first();
+        $sender = StudentMailSender::firstOrNew(['google_email' => $googleEmail]);
 
-        if ($existing !== null && $existing->department_id !== $admin->department_id) {
+        if ($sender->exists && $sender->department_id !== $admin->department_id) {
             $this->fail(__('This Gmail account is already used by another department.'));
         }
 
-        $sender = StudentMailSender::updateOrCreate(['google_email' => $googleEmail], [
+        if (! $sender->exists) {
+            $sender->created_by = $admin->id;
+        }
+
+        $sender->fill([
             'department_id' => $admin->department_id,
-            'created_by' => $existing?->created_by ?? $admin->id,
             'access_token' => $googleUser->token,
             'refresh_token' => $googleUser->refreshToken,
             'token_expires_at' => $googleUser->expiresIn ? now()->addSeconds((int) $googleUser->expiresIn) : null,
             'scopes' => implode(' ', $googleUser->approvedScopes),
             'needs_reconnect' => false,
             'connected_at' => now(),
-        ]);
+        ])->save();
 
         activity()
             ->causedBy($admin)

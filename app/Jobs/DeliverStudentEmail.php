@@ -33,7 +33,7 @@ class DeliverStudentEmail implements ShouldQueue
     {
         static::dispatch(serialize($email), $departmentId)->delay($reason->retryAt);
 
-        static::alertAdmins($departmentId, $reason);
+        self::alertAdmins($departmentId, $reason);
     }
 
     public function retryUntil(): DateTimeInterface
@@ -60,7 +60,7 @@ class DeliverStudentEmail implements ShouldQueue
         try {
             $delivery->deliver($email, $this->departmentId);
         } catch (NoStudentMailSender $exception) {
-            static::alertAdmins($this->departmentId, $exception);
+            self::alertAdmins($this->departmentId, $exception);
             $this->release((int) max(60, now()->diffInSeconds($exception->retryAt, false)));
         }
     }
