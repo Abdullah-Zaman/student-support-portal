@@ -20,6 +20,7 @@ use App\Models\CorrespondenceConversation;
 use App\Models\CorrespondenceMessage;
 use App\Models\OfficeContact;
 use App\Models\User;
+use App\Policies\CorrespondenceMessagePolicy;
 use App\Support\Correspondence\AddressNames;
 use App\Support\Correspondence\CorrespondenceEmailBuilder;
 use App\Support\Correspondence\CorrespondenceInbox;
@@ -189,10 +190,34 @@ class Thread extends Component
 
         return $this->selected->messages()
             ->readableBy(Auth::user())
-            ->with(['sender', 'recipient', 'author', 'attachments'])
+            ->with(['sender', 'recipient', 'author', 'attachments', 'participants:id'])
             ->orderBy('created_at')
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->each(fn (CorrespondenceMessage $message) => $message->setRelation('application', $this->application));
+    }
+
+    /**
+     * What the viewer may do with each open message, by message id, from
+     * one application check and the preloaded participants instead of
+     * policy queries per message.
+     *
+     * @return array<int, array{reply: bool, replyAll: bool, retryEmail: bool}>
+     */
+    #[Computed]
+    public function messageAbilities(): array
+    {
+        $user = Auth::user();
+        $policy = app(CorrespondenceMessagePolicy::class);
+        $canOpenApplication = $user->can('viewCorrespondence', $this->application);
+
+        return $this->messages->mapWithKeys(fn (CorrespondenceMessage $message) => [
+            $message->id => [
+                'reply' => $policy->mayReplyWithin($user, $message, $canOpenApplication, all: false),
+                'replyAll' => $policy->mayReplyWithin($user, $message, $canOpenApplication),
+                'retryEmail' => $policy->retryEmail($user, $message),
+            ],
+        ])->all();
     }
 
     /**
@@ -671,7 +696,7 @@ class Thread extends Component
 
     private function forgetComputed(): void
     {
-        unset($this->conversations, $this->selected, $this->messages, $this->replyingTo, $this->forwardStatusLines, $this->gmailNotice, $this->inboxNotice, $this->canRefreshReplies);
+        unset($this->conversations, $this->selected, $this->messages, $this->messageAbilities, $this->replyingTo, $this->forwardStatusLines, $this->gmailNotice, $this->inboxNotice, $this->canRefreshReplies);
     }
 
     /**

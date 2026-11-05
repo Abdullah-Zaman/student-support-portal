@@ -15,9 +15,7 @@ class CorrespondenceMessagePolicy
      */
     public function reply(User $user, CorrespondenceMessage $message): bool
     {
-        return ($message->from_user_id !== null || $message->is_imported)
-            && $message->from_user_id !== $user->id
-            && $this->replyAll($user, $message);
+        return $this->mayReplyWithin($user, $message, $user->can('viewCorrespondence', $message->application), all: false);
     }
 
     /**
@@ -27,10 +25,31 @@ class CorrespondenceMessagePolicy
      */
     public function replyAll(User $user, CorrespondenceMessage $message): bool
     {
-        return in_array($message->type, [CorrespondenceType::Forward, CorrespondenceType::Reply, CorrespondenceType::Remark, CorrespondenceType::ImportedEmail], true)
+        return $this->mayReplyWithin($user, $message, $user->can('viewCorrespondence', $message->application));
+    }
+
+    /**
+     * Reply or Reply all on a message when the caller has already
+     * decided once whether the viewer may open its application, so a list
+     * of messages does not repeat that check (and its query) per row.
+     * Eager-load the participants relation to avoid a query per message too.
+     */
+    public function mayReplyWithin(User $user, CorrespondenceMessage $message, bool $canOpenApplication, bool $all = true): bool
+    {
+        if (! $all && ! ($message->from_user_id !== null || $message->is_imported)) {
+            return false;
+        }
+
+        if (! $all && $message->from_user_id === $user->id) {
+            return false;
+        }
+
+        return $canOpenApplication
+            && in_array($message->type, [CorrespondenceType::Forward, CorrespondenceType::Reply, CorrespondenceType::Remark, CorrespondenceType::ImportedEmail], true)
             && ! $message->application->isFinal()
-            && $user->can('viewCorrespondence', $message->application)
-            && $message->participants()->whereKey($user->id)->exists();
+            && ($message->relationLoaded('participants')
+                ? $message->participants->contains('id', $user->id)
+                : $message->participants()->whereKey($user->id)->exists());
     }
 
     /**

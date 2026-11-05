@@ -174,7 +174,7 @@
                                                 </span>
                                             @endif
 
-                                            @can('retryEmail', $message)
+                                            @if ($this->messageAbilities[$message->id]['retryEmail'])
                                                 <flux:button
                                                     size="xs"
                                                     icon="arrow-path"
@@ -185,16 +185,16 @@
                                                 >
                                                     {{ $message->email_status === $emailStatus::Failed ? __('Retry') : __('Send now') }}
                                                 </flux:button>
-                                            @endcan
+                                            @endif
                                         @endif
                                     </div>
 
-                                    @canany(['reply', 'replyAll'], $message)
+                                    @if ($this->messageAbilities[$message->id]['reply'] || $this->messageAbilities[$message->id]['replyAll'])
                                         <div class="flex gap-1.5">
-                                            @can('reply', $message)
+                                            @if ($this->messageAbilities[$message->id]['reply'])
                                                 <flux:button size="xs" icon="arrow-uturn-left" wire:click="startReply({{ $message->id }}, false)" data-test="reply-{{ $message->id }}">{{ __('Reply') }}</flux:button>
                                             @endcan
-                                            @can('replyAll', $message)
+                                            @if ($this->messageAbilities[$message->id]['replyAll'])
                                                 <flux:button size="xs" icon="arrow-uturn-left" wire:click="startReply({{ $message->id }}, true)" data-test="reply-all-{{ $message->id }}">{{ __('Reply all') }}</flux:button>
                                             @endcan
                                         </div>

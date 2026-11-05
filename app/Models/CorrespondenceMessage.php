@@ -270,6 +270,7 @@ class CorrespondenceMessage extends Model
     public function forwardGroupRows(): Builder
     {
         return self::query()
+            ->with('recipient')
             ->when(
                 $this->forward_group !== null,
                 fn (Builder $query) => $query->where('application_id', $this->application_id)->where('forward_group', $this->forward_group),

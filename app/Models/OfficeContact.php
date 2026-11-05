@@ -51,18 +51,25 @@ class OfficeContact extends Model
      */
     protected static array $doNotRecordEvents = ['deleted'];
 
+    /** Set by Office::resolveUsage() so a list does not query per contact. */
+    public ?bool $usageResolved = null;
+
     /**
      * Whether any forward went to this contact, by link or by the saved
      * copy of the recipient's email and office.
      */
     public function hasBeenUsed(): bool
     {
+        if ($this->usageResolved !== null) {
+            return $this->usageResolved;
+        }
+
         return CorrespondenceMessage::query()
             ->where(function (Builder $query) {
                 $query->where('office_contact_id', $this->id)
                     ->orWhere(function (Builder $query) {
                         $query->where('to_email', $this->email)
-                            ->where('to_office_name', $this->office->name);
+                            ->where('to_office_name', $this->loadMissing('office')->office->name);
                     });
             })
             ->exists();

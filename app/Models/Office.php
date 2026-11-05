@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Models\Concerns\ScopedToAdminDepartment;
 use Database\Factories\OfficeFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -55,12 +56,52 @@ class Office extends Model
      */
     protected static array $doNotRecordEvents = ['deleted'];
 
+    /** Set by resolveUsage() so a list does not query per office and contact. */
+    public ?bool $usageResolved = null;
+
+    /**
+     * Work out hasBeenUsed() for the offices of one department and all
+     * their contacts (loaded as `contacts`) with a single query.
+     *
+     * @param  EloquentCollection<int, self>  $offices
+     */
+    public static function resolveUsage(EloquentCollection $offices): void
+    {
+        $contacts = $offices->flatMap(fn (self $office) => $office->contacts);
+
+        $messages = $offices->isEmpty() ? collect() : CorrespondenceMessage::query()
+            ->join('applications', 'applications.id', '=', 'correspondence_messages.application_id')
+            ->where(function (Builder $query) use ($offices, $contacts) {
+                $query->whereIn('correspondence_messages.office_contact_id', $contacts->pluck('id')->all())
+                    ->orWhereIn('correspondence_messages.to_office_name', $offices->pluck('name')->all());
+            })
+            ->get(['correspondence_messages.office_contact_id', 'correspondence_messages.to_email', 'correspondence_messages.to_office_name', 'applications.department_id as application_department_id']);
+
+        foreach ($offices as $office) {
+            $anyContactUsed = false;
+
+            foreach ($office->contacts as $contact) {
+                $contact->setRelation('office', $office);
+                $contact->usageResolved = $messages->contains(fn ($message) => $message->office_contact_id === $contact->id
+                    || (mb_strtolower((string) $message->to_email) === mb_strtolower($contact->email) && mb_strtolower((string) $message->to_office_name) === mb_strtolower($office->name)));
+                $anyContactUsed = $anyContactUsed || $contact->usageResolved;
+            }
+
+            $office->usageResolved = $anyContactUsed || $messages->contains(fn ($message) => mb_strtolower((string) $message->to_office_name) === mb_strtolower($office->name)
+                && (int) $message->application_department_id === (int) $office->department_id);
+        }
+    }
+
     /**
      * Whether any forward went to this office or one of its contacts, by
      * link or by the saved copy of the office name in the same department.
      */
     public function hasBeenUsed(): bool
     {
+        if ($this->usageResolved !== null) {
+            return $this->usageResolved;
+        }
+
         if ($this->contacts->contains(fn (OfficeContact $contact) => $contact->hasBeenUsed())) {
             return true;
         }

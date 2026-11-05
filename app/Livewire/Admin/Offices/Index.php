@@ -70,12 +70,16 @@ class Index extends Component
     #[Computed]
     public function offices(): Collection
     {
-        return Office::query()
+        $offices = Office::query()
             ->where('department_id', Auth::user()->department_id)
             ->with('contacts')
             ->orderByDesc('is_active')
             ->orderBy('name')
             ->get();
+
+        Office::resolveUsage($offices);
+
+        return $offices;
     }
 
     public function startCreateOffice(): void

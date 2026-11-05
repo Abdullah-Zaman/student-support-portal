@@ -39,7 +39,7 @@
                         <tbody>
                             @forelse ($openApplications as $application)
                                 @php
-                                    $priorApplications = $application->student->applications()->count() - 1;
+                                    $priorApplications = $application->student->applications_count - 1;
                                 @endphp
                                 <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
                                     <td class="px-[22px] py-3.5">

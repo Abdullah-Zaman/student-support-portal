@@ -38,7 +38,7 @@ class DashboardController extends Controller
         $openTotal = $openQuery()->count();
 
         $openApplications = $openQuery()
-            ->with(['category', 'student.user'])
+            ->with(['category', 'student' => fn ($query) => $query->withCount('applications'), 'student.user'])
             ->orderByPrioritySeverity('desc')
             ->orderBy('updated_at', 'desc')
             ->take(6)
@@ -54,7 +54,7 @@ class DashboardController extends Controller
         $needsAttentionTotal = $needsAttentionQuery()->count();
 
         $needsAttention = $needsAttentionQuery()
-            ->with(['student.user', 'unreadStudentResponses'])
+            ->with(['category', 'student.user', 'unreadStudentResponses'])
             ->orderByPrioritySeverity('desc')
             ->orderBy('updated_at')
             ->take(5)
