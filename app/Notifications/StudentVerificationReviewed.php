@@ -3,9 +3,11 @@
 namespace App\Notifications;
 
 use App\Concerns\RetriesQueuedDelivery;
+use App\Enums\StudentEmailType;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Support\BrandedMailMessage;
+use App\Support\StudentEmailSettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -33,7 +35,11 @@ class StudentVerificationReviewed extends Notification implements ShouldQueue
      */
     public function via(User $notifiable): array
     {
-        return $notifiable->status === UserStatus::Suspended ? ['database'] : ['database', 'mail'];
+        if ($notifiable->status === UserStatus::Suspended || ! StudentEmailSettings::allowsEmail($notifiable, StudentEmailType::IdCardReviewed)) {
+            return ['database'];
+        }
+
+        return ['database', 'mail'];
     }
 
     public function toMail(User $notifiable): MailMessage

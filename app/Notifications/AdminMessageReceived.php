@@ -2,10 +2,16 @@
 
 namespace App\Notifications;
 
+use App\Enums\StudentEmailType;
 use App\Models\Application;
 
 class AdminMessageReceived extends ApplicationStudentNotification
 {
+    public function emailType(): StudentEmailType
+    {
+        return StudentEmailType::AdminMessage;
+    }
+
     public function __construct(Application $application, public string $body)
     {
         parent::__construct($application);

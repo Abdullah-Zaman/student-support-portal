@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -26,6 +27,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property bool $onboarding_exempt
  * @property list<string>|null $onboarding_satisfied
  * @property string|null $onboarding_override_reason
+ * @property Carbon|null $emails_stopped_at
  */
 class Student extends Model
 {
@@ -45,6 +47,7 @@ class Student extends Model
         'onboarding_exempt',
         'onboarding_satisfied',
         'onboarding_override_reason',
+        'emails_stopped_at',
     ];
 
     /**
@@ -59,6 +62,7 @@ class Student extends Model
             'semester_offset' => 'integer',
             'onboarding_exempt' => 'boolean',
             'onboarding_satisfied' => 'array',
+            'emails_stopped_at' => 'datetime',
         ];
     }
 
@@ -85,7 +89,7 @@ class Student extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['registration_no', 'program_id', 'semester_offset', 'semester_override_reason', 'batch', 'is_alumni', 'section', 'onboarding_exempt', 'onboarding_satisfied', 'onboarding_override_reason'])
+            ->logOnly(['registration_no', 'program_id', 'semester_offset', 'semester_override_reason', 'batch', 'is_alumni', 'section', 'onboarding_exempt', 'onboarding_satisfied', 'onboarding_override_reason', 'emails_stopped_at'])
             ->logOnlyDirty();
     }
 

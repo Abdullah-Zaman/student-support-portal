@@ -3,10 +3,16 @@
 namespace App\Notifications;
 
 use App\Enums\MessageType;
+use App\Enums\StudentEmailType;
 use App\Models\Application;
 
 class ApplicationInfoRequested extends ApplicationStudentNotification
 {
+    public function emailType(): StudentEmailType
+    {
+        return StudentEmailType::InfoRequested;
+    }
+
     public function __construct(Application $application, public MessageType $requestType, public string $body)
     {
         parent::__construct($application);

@@ -2,8 +2,15 @@
 
 namespace App\Notifications;
 
+use App\Enums\StudentEmailType;
+
 class ApplicationSubmitted extends ApplicationStudentNotification
 {
+    public function emailType(): StudentEmailType
+    {
+        return StudentEmailType::ApplicationSubmitted;
+    }
+
     protected function subject(): string
     {
         return __('Application submitted');

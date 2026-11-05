@@ -3,11 +3,17 @@
 namespace App\Notifications;
 
 use App\Enums\ApplicationStatus;
+use App\Enums\StudentEmailType;
 use App\Models\Application;
 use Illuminate\Support\Str;
 
 class ApplicationStatusChanged extends ApplicationStudentNotification
 {
+    public function emailType(): StudentEmailType
+    {
+        return StudentEmailType::StatusChanged;
+    }
+
     public function __construct(Application $application, public ApplicationStatus $to)
     {
         parent::__construct($application);

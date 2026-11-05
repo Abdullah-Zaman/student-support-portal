@@ -2,10 +2,16 @@
 
 namespace App\Notifications;
 
+use App\Enums\StudentEmailType;
 use App\Models\Application;
 
 class ApplicationRejected extends ApplicationStudentNotification
 {
+    public function emailType(): StudentEmailType
+    {
+        return StudentEmailType::Rejected;
+    }
+
     public function __construct(Application $application, public string $rejectionReason)
     {
         parent::__construct($application);

@@ -2,10 +2,16 @@
 
 namespace App\Notifications;
 
+use App\Enums\StudentEmailType;
 use App\Models\Application;
 
 class ApplicationResolved extends ApplicationStudentNotification
 {
+    public function emailType(): StudentEmailType
+    {
+        return StudentEmailType::Resolved;
+    }
+
     public function __construct(Application $application, public string $resolutionNote)
     {
         parent::__construct($application);

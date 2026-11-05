@@ -3,10 +3,12 @@
 namespace App\Notifications;
 
 use App\Concerns\RetriesQueuedDelivery;
+use App\Enums\StudentEmailType;
 use App\Enums\UserStatus;
 use App\Models\Application;
 use App\Models\User;
 use App\Support\BrandedMailMessage;
+use App\Support\StudentEmailSettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -16,7 +18,9 @@ use Illuminate\Notifications\Notification;
  * Shared shape for every notification sent to a student about their own
  * application: a database row and a branded, queued email — unless the
  * student's account has been suspended, in which case only the database
- * row is kept (no mail is ever sent to a suspended account).
+ * row is kept (no mail is ever sent to a suspended account). The mail is
+ * also skipped when the department switched off all student emails or
+ * this kind of email, or when the student's emails were stopped.
  */
 abstract class ApplicationStudentNotification extends Notification implements ShouldQueue
 {
@@ -30,7 +34,7 @@ abstract class ApplicationStudentNotification extends Notification implements Sh
      */
     public function via(User $notifiable): array
     {
-        if ($notifiable->status === UserStatus::Suspended) {
+        if ($notifiable->status === UserStatus::Suspended || ! StudentEmailSettings::allowsEmail($notifiable, $this->emailType())) {
             return ['database'];
         }
 
@@ -69,6 +73,8 @@ abstract class ApplicationStudentNotification extends Notification implements Sh
             'url' => route('student.applications.show', $this->application),
         ];
     }
+
+    abstract public function emailType(): StudentEmailType;
 
     abstract protected function subject(): string;
 
