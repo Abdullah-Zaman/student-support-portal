@@ -94,7 +94,7 @@
                                 @endif
                                 <li class="flex flex-col gap-1 {{ $isMine ? 'items-end' : 'items-start' }}" wire:key="message-{{ $message->id }}" data-test="correspondence-{{ $message->id }}">
                                     <div class="max-w-[85%] rounded-[14px] px-3.5 py-2.5 {{ $isMine ? 'bg-plum text-white' : 'border border-border bg-white text-ink-soft' }}">
-                                        <p class="m-0 text-xs font-semibold {{ $isMine ? 'text-white/80' : 'text-subtle' }}">{{ $message->senderName() }} · {{ __($message->from_party->label()) }}</p>
+                                        <p class="m-0 text-xs font-semibold {{ $isMine ? 'text-white/80' : 'text-subtle' }}" data-test="sender-{{ $message->id }}">{{ $this->senderName($message) }} · {{ __($message->from_party->label()) }}</p>
 
                                         @if ($message->type === \App\Enums\CorrespondenceType::Forward || $message->remark_type || $message->type === \App\Enums\CorrespondenceType::LoggedReply || $message->is_imported)
                                             <div class="mt-1 flex flex-wrap gap-1.5">
@@ -215,7 +215,7 @@
                             @endphp
                             <form wire:submit="sendMessageReply" class="flex flex-col gap-3 border-t border-border-soft px-4 py-3" data-test="message-reply-form">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="text-sm font-semibold text-ink">{{ $this->replyToAll ? __('Reply all') : __('Reply') }} · {{ __('to a message from :name', ['name' => $this->replyingTo->senderName()]) }}</span>
+                                    <span class="text-sm font-semibold text-ink">{{ $this->replyToAll ? __('Reply all') : __('Reply') }} · {{ __('to a message from :name', ['name' => $this->senderName($this->replyingTo)]) }}</span>
                                     <flux:button type="button" size="sm" variant="ghost" wire:click="cancelReply">{{ __('Cancel') }}</flux:button>
                                 </div>
 

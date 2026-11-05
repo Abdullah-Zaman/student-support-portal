@@ -258,6 +258,20 @@ class Thread extends Component
     }
 
     /**
+     * The sender shown in a message header: an imported email's sender is
+     * looked up by address like the To and CC names; portal messages use
+     * the sending user's name.
+     */
+    public function senderName(CorrespondenceMessage $message): string
+    {
+        if ($message->is_imported && $message->from_email !== null && trim($message->from_email) !== '') {
+            return $this->addressList([$message->from_email]);
+        }
+
+        return $message->senderName();
+    }
+
+    /**
      * Comma-separated names for a list of addresses, falling back to the
      * raw address when it is not known.
      *

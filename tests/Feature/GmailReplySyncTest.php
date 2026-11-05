@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Correspondence\ReplyToMessage;
+use App\Actions\Forwarding\ForwardApplication;
 use App\Actions\Google\SyncGmailReplies;
 use App\Enums\CorrespondenceEmailStatus;
 use App\Enums\CorrespondenceParty;
@@ -13,6 +14,7 @@ use App\Models\CorrespondenceAttachment;
 use App\Models\CorrespondenceMessage;
 use App\Models\Department;
 use App\Models\GoogleAccount;
+use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\CorrespondenceReplyImported;
 use App\Support\Gmail\GmailMessageParser;
@@ -608,4 +610,29 @@ test('a sync fills the To addresses of an imported email stored before and makes
     expect($message->refresh()->to_emails)->toBe([strtolower($chain['admin']->email), strtolower($chain['other']->email)])
         ->and($message->participants()->pluck('users.id')->all())->toContain($chain['other']->id)
         ->and(DB::table('correspondence_message_participants')->where('correspondence_message_id', $message->id)->where('user_id', $chain['admin']->id)->value('gmail_message_id'))->toBe('hod-reply-1');
+});
+
+test('the sender header of an imported email uses the same names as the From line, for every sender type', function () {
+    Notification::fake();
+    $chain = replyChain();
+    Setting::set(ForwardApplication::REGISTRAR_EMAIL_SETTING, 'Registrar.Inbox@example.test');
+    Setting::set(ForwardApplication::REGISTRAR_NAME_SETTING, 'Mr. Kamran');
+    $mailbox = threadWithHodReply($chain);
+    $mailbox['thread-1']['messages'][] = gmailMessage('registrar-reply-1', 'thread-1', 'registrar.inbox@example.test', $chain['admin']->email, 'Approved.', ['message_id' => 'registrar-reply-1@mail.test']);
+    $mailbox['thread-1']['messages'][] = gmailMessage('stranger-reply-1', 'thread-1', 'stranger@outside.test', $chain['admin']->email, 'Hello there.', ['message_id' => 'stranger-reply-1@mail.test']);
+    fakeMailbox($mailbox);
+    app(SyncGmailReplies::class)->handle($chain['account']);
+
+    $open = function (string $fromEmail, string $expected) use ($chain) {
+        $message = CorrespondenceMessage::query()->where('is_imported', true)->where('from_email', $fromEmail)->sole();
+
+        Livewire::actingAs($chain['admin'])
+            ->test(Thread::class, ['application' => $chain['application']])
+            ->call('selectConversation', $message->conversation_id)
+            ->assertSeeHtml('data-test="sender-'.$message->id.'">'.$expected);
+    };
+
+    $open(strtolower($chain['hod']->email), 'HOD · HOD<');
+    $open('registrar.inbox@example.test', 'Mr. Kamran · Registrar<');
+    $open('stranger@outside.test', 'stranger@outside.test · ');
 });
