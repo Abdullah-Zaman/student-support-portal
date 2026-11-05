@@ -4,10 +4,6 @@ namespace App\Providers;
 
 use App\Http\Middleware\RequireAnnouncementAcknowledgement;
 use App\Http\Middleware\RequireOnboarding;
-use App\Listeners\ActivateVerifiedUser;
-use App\Listeners\LogOutOtherSessionsOnPasswordReset;
-use App\Listeners\RecordFailedLogin;
-use App\Listeners\RecordSuccessfulLogin;
 use App\Models\User;
 use App\Policies\ActivityPolicy;
 use App\Support\BrandedMailMessage;
@@ -15,10 +11,6 @@ use App\Support\Mail\MailSafetyGuard;
 use App\Support\Verification\CardTextReader;
 use App\Support\Verification\TesseractCardTextReader;
 use Carbon\CarbonImmutable;
-use Illuminate\Auth\Events\Failed;
-use Illuminate\Auth\Events\Login;
-use Illuminate\Auth\Events\PasswordReset;
-use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Database\Eloquent\Model;
@@ -58,11 +50,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Activity::class, ActivityPolicy::class);
 
         Gate::define('manage-gmail', fn (User $user): bool => $user->staffRole() !== null);
-
-        Event::listen(Verified::class, ActivateVerifiedUser::class);
-        Event::listen(Login::class, RecordSuccessfulLogin::class);
-        Event::listen(Failed::class, RecordFailedLogin::class);
-        Event::listen(PasswordReset::class, LogOutOtherSessionsOnPasswordReset::class);
 
         VerifyEmail::toMailUsing(function ($notifiable, string $url) {
             $message = (new MailMessage)

@@ -119,3 +119,13 @@ test('a failed login with an unknown email is still recorded, without a causer',
     expect($activity->causer_id)->toBeNull();
     expect($activity->properties->get('email'))->toBe('nobody@superior.edu.pk');
 });
+
+test('each login attempt writes exactly one audit entry', function () {
+    $user = User::factory()->create();
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'wrong-password']);
+    expect(Activity::query()->where('description', 'login_failed')->count())->toBe(1);
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    expect(Activity::query()->where('description', 'login')->count())->toBe(1);
+});
