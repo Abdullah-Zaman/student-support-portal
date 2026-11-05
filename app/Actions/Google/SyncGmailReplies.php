@@ -253,6 +253,7 @@ class SyncGmailReplies
             $result['duplicates']++;
 
             if ($existing->is_imported) {
+                $this->backfillRecipients($existing, $email, $application);
                 $this->joinExisting($existing, $email, $application, $user, $account);
             }
 
@@ -305,6 +306,27 @@ class SyncGmailReplies
             ->where('gmail_message_id', $email->gmailMessageId)
             ->where('from_user_id', $user->id)
             ->first();
+    }
+
+    /**
+     * An imported email stored before to_emails existed: fill every To
+     * address from Gmail and make it readable to the other portal staff
+     * who were on it (sender, To or CC).
+     */
+    private function backfillRecipients(CorrespondenceMessage $existing, ParsedEmail $email, Application $application): void
+    {
+        if ($existing->to_emails !== null || $email->to === []) {
+            return;
+        }
+
+        $existing->disableLogging();
+        $existing->forceFill(['to_emails' => $email->to])->save();
+
+        $listed = $existing->participants()->pluck('users.id');
+
+        $existing->participants()->attach(
+            $this->staffOn($email, $application)->reject(fn (User $member) => $listed->contains($member->id))->pluck('id')->all(),
+        );
     }
 
     /**
@@ -442,6 +464,7 @@ class SyncGmailReplies
                 'to_party' => $route['toParty'],
                 'to_user_id' => $route['toUser']?->id,
                 'to_email' => $route['toEmail'],
+                'to_emails' => $email->to !== [] ? $email->to : null,
                 'body' => $email->body !== '' ? $email->body : null,
                 'email_status' => CorrespondenceEmailStatus::NotEmailed,
                 'rfc_message_id' => $rfcMessageId,

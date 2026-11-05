@@ -51,6 +51,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property int|null $seen_by_id
  * @property bool $is_imported
  * @property string|null $subject
+ * @property array<int, string>|null $to_emails
  * @property array<int, string>|null $cc_emails
  * @property array<int, string>|null $cc_recipients
  * @property int|null $reply_to_id
@@ -94,6 +95,7 @@ class CorrespondenceMessage extends Model
         'seen_by_id',
         'is_imported',
         'subject',
+        'to_emails',
         'cc_emails',
         'cc_recipients',
         'reply_to_id',
@@ -104,6 +106,7 @@ class CorrespondenceMessage extends Model
     {
         return [
             'is_imported' => 'boolean',
+            'to_emails' => 'array',
             'cc_emails' => 'array',
             'cc_recipients' => 'array',
             'sent_at' => 'datetime',
@@ -291,6 +294,21 @@ class CorrespondenceMessage extends Model
         }
 
         return $this->from_email ?? $this->from_party->label();
+    }
+
+    /**
+     * Every To address of an imported email; rows stored before to_emails
+     * existed fall back to their single to_email.
+     *
+     * @return array<int, string>
+     */
+    public function allToEmails(): array
+    {
+        if ($this->to_emails !== null && $this->to_emails !== []) {
+            return $this->to_emails;
+        }
+
+        return $this->to_email !== null ? [$this->to_email] : [];
     }
 
     public function recipientName(): string

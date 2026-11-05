@@ -115,7 +115,7 @@
 
                                         @if ($message->is_imported)
                                             <p class="m-0 mt-1 text-xs {{ $isMine ? 'text-white/80' : 'text-subtle' }}" data-test="imported-meta-{{ $message->id }}">
-                                                {{ __('From :from to :to', ['from' => $message->from_email, 'to' => $message->to_email]) }}@if ($message->cc_emails), {{ __('CC :cc', ['cc' => implode(', ', $message->cc_emails)]) }}@endif
+                                                {{ __('From :from to :to', ['from' => $message->from_email, 'to' => implode(', ', $message->allToEmails())]) }}@if ($message->cc_emails), {{ __('CC :cc', ['cc' => implode(', ', $message->cc_emails)]) }}@endif
                                             </p>
                                         @endif
 

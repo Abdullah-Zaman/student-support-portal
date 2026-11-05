@@ -151,7 +151,7 @@ class ReplyToMessage
         $own = $this->addressesOf($replier);
         $withoutMe = fn (array $addresses): array => array_values(array_filter($addresses, fn (string $address) => ! in_array($address, $own, true)));
 
-        $toAddresses = $withoutMe($this->normalized($all ? [$message->from_email, $message->to_email] : [$message->from_email]));
+        $toAddresses = $withoutMe($this->normalized($all ? [$message->from_email, ...$message->allToEmails()] : [$message->from_email]));
         $ccAddresses = $all ? array_values(array_diff($withoutMe($this->normalized($message->cc_emails ?? [])), $toAddresses)) : [];
 
         return [
@@ -167,7 +167,7 @@ class ReplyToMessage
      */
     private function importedAddresses(CorrespondenceMessage $message): array
     {
-        return $this->normalized([$message->from_email, $message->to_email, ...($message->cc_emails ?? [])]);
+        return $this->normalized([$message->from_email, ...$message->allToEmails(), ...($message->cc_emails ?? [])]);
     }
 
     /**

@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Correspondence\ReplyToMessage;
 use App\Actions\Google\SyncGmailReplies;
 use App\Enums\CorrespondenceEmailStatus;
 use App\Enums\CorrespondenceParty;
@@ -562,4 +563,49 @@ test('Reply and Reply all are offered on an imported email reply', function () {
     expect($chain['admin']->can('reply', $message))->toBeTrue()
         ->and($chain['admin']->can('replyAll', $message))->toBeTrue()
         ->and($chain['other']->can('replyAll', $message))->toBeFalse();
+});
+
+test('an imported email with two To addresses stores both, shows both staff the email and pre-fills Reply all with both', function () {
+    Notification::fake();
+    $chain = replyChain();
+    $mailbox = threadWithHodReply($chain);
+    $mailbox['thread-1']['messages'][1] = gmailMessage('hod-reply-1', 'thread-1', $chain['hod']->email, $chain['admin']->email.', '.$chain['other']->email, 'Please see the attached note.', [
+        'message_id' => 'hod-reply-1@mail.test',
+        'cc' => 'someone@outside.test',
+    ]);
+    fakeMailbox($mailbox);
+
+    app(SyncGmailReplies::class)->handle($chain['account']);
+
+    $message = CorrespondenceMessage::query()->where('is_imported', true)->sole();
+    expect($message->to_emails)->toBe([strtolower($chain['admin']->email), strtolower($chain['other']->email)])
+        ->and(CorrespondenceMessage::query()->visibleTo($chain['other'])->whereKey($message->id)->exists())->toBeTrue();
+
+    $defaults = app(ReplyToMessage::class)->defaultRecipients($message, $chain['admin'], true);
+
+    expect($defaults['to'])->toBe(['hod', 'admin_officer'])
+        ->and($defaults['cc'])->toBe(['email:someone@outside.test']);
+});
+
+test('a sync fills the To addresses of an imported email stored before and makes it readable to everyone on it', function () {
+    Notification::fake();
+    $chain = replyChain();
+    $mailbox = threadWithHodReply($chain);
+    $mailbox['thread-1']['messages'][1] = gmailMessage('hod-reply-1', 'thread-1', $chain['hod']->email, $chain['admin']->email.', '.$chain['other']->email, 'Please see the attached note.', [
+        'message_id' => 'hod-reply-1@mail.test',
+    ]);
+    fakeMailbox($mailbox);
+    app(SyncGmailReplies::class)->handle($chain['account']);
+
+    $message = CorrespondenceMessage::query()->where('is_imported', true)->sole();
+    $message->forceFill(['to_emails' => null])->save();
+    $message->participants()->detach($chain['other']->id);
+    $mailbox['thread-1']['historyId'] = '101';
+    fakeMailbox($mailbox);
+
+    app(SyncGmailReplies::class)->handle($chain['account']->refresh());
+
+    expect($message->refresh()->to_emails)->toBe([strtolower($chain['admin']->email), strtolower($chain['other']->email)])
+        ->and($message->participants()->pluck('users.id')->all())->toContain($chain['other']->id)
+        ->and(DB::table('correspondence_message_participants')->where('correspondence_message_id', $message->id)->where('user_id', $chain['admin']->id)->value('gmail_message_id'))->toBe('hod-reply-1');
 });
