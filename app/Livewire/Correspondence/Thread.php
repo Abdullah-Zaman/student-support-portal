@@ -157,12 +157,16 @@ class Thread extends Component
         $query = CorrespondenceConversation::query()
             ->visibleTo($user)
             ->where('application_id', $this->application->id)
-            ->with('latestMessage')
+            ->with(['latestMessage', 'application.student.user'])
             ->withCount(['messages as unread_count' => fn (Builder $query) => CorrespondenceInbox::constrainToUnread($query, $party, $user)]);
 
-        return CorrespondenceInbox::withLatestReadableMessageId($query, $user)
+        $conversations = CorrespondenceInbox::withLatestReadableMessageId($query, $user)
             ->orderByDesc('latest_message_id')
             ->get();
+
+        CorrespondenceConversation::withTitles($conversations, $user);
+
+        return $conversations;
     }
 
     #[Computed]

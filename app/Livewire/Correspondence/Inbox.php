@@ -63,10 +63,14 @@ class Inbox extends Component
             default => $query,
         };
 
-        return $query
+        $conversations = $query
             ->orderByDesc('unread_count')
             ->orderByDesc('latest_message_id')
             ->paginate(15);
+
+        CorrespondenceConversation::withTitles($conversations->getCollection(), $user);
+
+        return $conversations;
     }
 
     public function conversationUrl(CorrespondenceConversation $conversation): string

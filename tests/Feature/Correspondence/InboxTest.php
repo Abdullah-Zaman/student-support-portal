@@ -1,12 +1,16 @@
 <?php
 
 use App\Actions\Correspondence\ReplyToCorrespondence;
+use App\Enums\CorrespondenceParty;
+use App\Enums\CorrespondenceType;
 use App\Enums\ForwardTarget;
 use App\Livewire\Admin\Applications\Index as AdminApplicationsIndex;
 use App\Livewire\Correspondence\Inbox;
 use App\Livewire\Correspondence\Thread;
+use App\Models\CorrespondenceMessage;
 use App\Models\Department;
 use App\Support\Correspondence\CorrespondenceInbox;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -126,4 +130,48 @@ test('the applications list shows where the Admin Officer\'s correspondence stan
         ->test(AdminApplicationsIndex::class)
         ->assertSee('With HOD · awaiting reply')
         ->assertSee('HOD replied');
+});
+
+/**
+ * Admin Officer ↔ HOD conversations, one per application, each with one
+ * imported email from an office address so titles need the name lookup.
+ */
+function inboxQueryCount(int $conversations): int
+{
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $hod = createHod($department);
+
+    foreach (range(1, $conversations) as $index) {
+        $application = createApplicationInDepartment($department, createStudentUser($department));
+        $forward = recordForward($application, ForwardTarget::Hod, $admin, 'Please advise.', $hod);
+        CorrespondenceMessage::factory()->create([
+            'application_id' => $application->id,
+            'conversation_id' => $forward->conversation_id,
+            'type' => CorrespondenceType::ImportedEmail,
+            'author_id' => $hod->id,
+            'from_party' => CorrespondenceParty::Office,
+            'from_user_id' => null,
+            'from_email' => "office{$index}@superior.edu.pk",
+            'to_party' => CorrespondenceParty::Hod,
+            'to_user_id' => $hod->id,
+            'to_email' => $hod->email,
+            'is_imported' => true,
+        ])->participants()->attach([$hod->id]);
+    }
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    Livewire::actingAs($hod)->test(Inbox::class)->assertSee('Admin Officer, office');
+    $count = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    return $count;
+}
+
+test('the inbox runs the same number of queries for 3 conversations as for 20', function () {
+    $small = inboxQueryCount(3);
+    $large = inboxQueryCount(20);
+
+    expect($large)->toBe($small);
 });

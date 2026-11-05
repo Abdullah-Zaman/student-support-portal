@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CorrespondenceParty;
 use App\Support\Correspondence\AddressNames;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,6 +26,11 @@ use Illuminate\Support\Facades\Auth;
 class CorrespondenceConversation extends Model
 {
     protected $fillable = ['application_id', 'party_a', 'party_b'];
+
+    /** Set by withTitles(); never stored. */
+    public ?string $resolvedTitle = null;
+
+    public ?int $resolvedTitleViewerId = null;
 
     protected function casts(): array
     {
@@ -136,34 +142,59 @@ class CorrespondenceConversation extends Model
     /**
      * Gmail-style title: the distinct senders of the messages this viewer
      * can read, in order of first appearance, with the viewer as "me".
-     * Senders are named like the To/CC lines: staff by role, office
-     * contacts by name, unknown addresses as they are.
+     * Lists should call withTitles() first so no query runs per row.
      */
     public function titleFor(User $viewer): string
     {
-        $messages = $this->messages()
-            ->readableBy($viewer)
-            ->orderBy('id')
-            ->get(['id', 'conversation_id', 'from_user_id', 'from_party', 'from_email']);
-
-        $names = app(AddressNames::class)->for(
-            $this->application,
-            $messages->whereNull('from_user_id')->pluck('from_email')->all(),
-        );
-
-        $senders = $messages
-            ->map(fn (CorrespondenceMessage $message): string => match (true) {
-                $message->from_user_id === $viewer->id => __('me'),
-                $message->from_email !== null && $message->from_email !== '' => $names[mb_strtolower(trim($message->from_email))] ?? $message->from_email,
-                default => __($message->from_party->label()),
-            })
-            ->unique()
-            ->values();
-
-        if ($senders->isEmpty()) {
-            return __($this->party_a->label()).' ↔ '.__($this->party_b->label());
+        if ($this->resolvedTitle === null || $this->resolvedTitleViewerId !== $viewer->id) {
+            /** @var EloquentCollection<int, self> $single */
+            $single = new EloquentCollection([$this]);
+            self::withTitles($single, $viewer);
         }
 
-        return $senders->implode(', ');
+        return (string) $this->resolvedTitle;
+    }
+
+    /**
+     * Resolve the titles of all the given conversations with one query for
+     * their readable messages and one name lookup. Senders are named like
+     * the To/CC lines: staff by role, office contacts by name, unknown
+     * addresses as they are.
+     *
+     * @param  EloquentCollection<int, self>  $conversations  with application.student.user loaded
+     */
+    public static function withTitles(EloquentCollection $conversations, User $viewer): void
+    {
+        if ($conversations->isEmpty()) {
+            return;
+        }
+
+        $messages = CorrespondenceMessage::query()
+            ->whereIn('conversation_id', $conversations->modelKeys())
+            ->readableBy($viewer)
+            ->orderBy('id')
+            ->get(['id', 'conversation_id', 'from_user_id', 'from_party', 'from_email'])
+            ->groupBy('conversation_id');
+
+        $names = app(AddressNames::class)->for(
+            $conversations->map->application->filter()->unique('id'),
+            $messages->flatten(1)->whereNull('from_user_id')->pluck('from_email')->all(),
+        );
+
+        foreach ($conversations as $conversation) {
+            $senders = ($messages[$conversation->id] ?? collect())
+                ->map(fn (CorrespondenceMessage $message): string => match (true) {
+                    $message->from_user_id === $viewer->id => __('me'),
+                    $message->from_email !== null && $message->from_email !== '' => $names[mb_strtolower(trim($message->from_email))] ?? $message->from_email,
+                    default => __($message->from_party->label()),
+                })
+                ->unique()
+                ->values();
+
+            $conversation->resolvedTitleViewerId = $viewer->id;
+            $conversation->resolvedTitle = $senders->isEmpty()
+                ? __($conversation->party_a->label()).' ↔ '.__($conversation->party_b->label())
+                : $senders->implode(', ');
+        }
     }
 }

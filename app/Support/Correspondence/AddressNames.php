@@ -18,10 +18,11 @@ use Illuminate\Support\Facades\DB;
 class AddressNames
 {
     /**
+     * @param  Application|iterable<Application>  $applications  with student.user loaded when several
      * @param  array<int, string|null>  $addresses
      * @return array<string, string> lower case address => name
      */
-    public function for(Application $application, array $addresses): array
+    public function for(Application|iterable $applications, array $addresses): array
     {
         $addresses = array_values(array_unique(array_map(
             fn (string $address) => mb_strtolower(trim($address)),
@@ -38,10 +39,12 @@ class AddressNames
             $names[mb_strtolower($contact->email)] = $contact->name.($contact->office !== null ? ' ('.$contact->office->name.')' : '');
         }
 
-        $student = $application->student?->user;
+        foreach ($applications instanceof Application ? [$applications] : $applications as $application) {
+            $student = $application->student?->user;
 
-        if ($student !== null) {
-            $names[mb_strtolower($student->email)] = $student->name;
+            if ($student !== null) {
+                $names[mb_strtolower($student->email)] = $student->name;
+            }
         }
 
         $registrar = ForwardApplication::registrarEmail();

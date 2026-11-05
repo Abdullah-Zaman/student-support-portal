@@ -23,7 +23,7 @@ class StudentFactory extends Factory
             'user_id' => User::factory(),
             'registration_no' => sprintf(
                 'SU92-BSSEM-F%d-%d',
-                fake()->unique()->numberBetween(20, 25),
+                fake()->numberBetween(20, 25),
                 fake()->unique()->numberBetween(100, 999),
             ),
             'program_id' => Program::factory(),
