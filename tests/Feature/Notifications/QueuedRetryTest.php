@@ -29,6 +29,7 @@ test('a queued notification is released for retry after a transport exception', 
     config([
         'queue.default' => 'database',
         'mail.default' => 'failing',
+        'mail.student_mailer' => 'failing',
         'mail.mailers.failing' => ['transport' => 'failing'],
     ]);
 

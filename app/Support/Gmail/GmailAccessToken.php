@@ -3,6 +3,7 @@
 namespace App\Support\Gmail;
 
 use App\Models\GoogleAccount;
+use App\Models\StudentMailSender;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -18,7 +19,7 @@ class GmailAccessToken
     /**
      * @throws GmailNotConnected when Google refuses the refresh token
      */
-    public function for(GoogleAccount $account, bool $forceRefresh = false): string
+    public function for(GoogleAccount|StudentMailSender $account, bool $forceRefresh = false): string
     {
         if (! $forceRefresh && $account->hasFreshAccessToken()) {
             return (string) $account->access_token;

@@ -7,6 +7,7 @@ use App\Enums\StudentEmailType;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Support\BrandedMailMessage;
+use App\Support\Mail\StudentMail;
 use App\Support\StudentEmailSettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -57,7 +58,7 @@ class StudentVerificationReviewed extends Notification implements ShouldQueue
             route($this->outcome === self::REJECTED ? 'student.onboarding' : 'dashboard'),
         );
 
-        return BrandedMailMessage::finalize($message, __('Your ID card check'));
+        return StudentMail::route(BrandedMailMessage::finalize($message, __('Your ID card check')), $notifiable);
     }
 
     /**

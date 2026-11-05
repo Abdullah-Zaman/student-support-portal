@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Policies\ActivityPolicy;
 use App\Support\BrandedMailMessage;
 use App\Support\Mail\MailSafetyGuard;
+use App\Support\Mail\StudentGmailTransport;
 use App\Support\Verification\CardTextReader;
 use App\Support\Verification\TesseractCardTextReader;
 use Carbon\CarbonImmutable;
@@ -44,6 +45,8 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureMailSafety();
+
+        Mail::extend('student-gmail', fn (): StudentGmailTransport => new StudentGmailTransport);
 
         Livewire::addPersistentMiddleware([RequireAnnouncementAcknowledgement::class, RequireOnboarding::class]);
 

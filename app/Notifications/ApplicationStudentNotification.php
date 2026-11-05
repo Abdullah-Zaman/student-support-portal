@@ -8,6 +8,7 @@ use App\Enums\UserStatus;
 use App\Models\Application;
 use App\Models\User;
 use App\Support\BrandedMailMessage;
+use App\Support\Mail\StudentMail;
 use App\Support\StudentEmailSettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -57,7 +58,7 @@ abstract class ApplicationStudentNotification extends Notification implements Sh
             $message->line($line);
         }
 
-        return BrandedMailMessage::finalize($message, $this->subject());
+        return StudentMail::route(BrandedMailMessage::finalize($message, $this->subject()), $notifiable);
     }
 
     /**

@@ -78,6 +78,10 @@ return [
 
     'mailers' => [
 
+        'student_gmail' => [
+            'transport' => 'student-gmail',
+        ],
+
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),
@@ -155,6 +159,13 @@ return [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
+
+    /*
+    | The mailer student emails go through: the Gmail sender pool. Student
+    | emails never use MAIL_MAILER. Only tests point this at another mailer.
+    */
+
+    'student_mailer' => 'student_gmail',
 
     'subject_prefix' => '[SE Student Support]',
 

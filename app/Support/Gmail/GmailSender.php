@@ -3,6 +3,7 @@
 namespace App\Support\Gmail;
 
 use App\Models\GoogleAccount;
+use App\Models\StudentMailSender;
 use App\Models\User;
 use App\Support\Mail\MailSafetyGuard;
 use Illuminate\Http\Client\ConnectionException;
@@ -57,6 +58,28 @@ class GmailSender
         $email->from(new Address($account->google_email, $sender->name));
         $this->applyAlwaysTo($email);
 
+        return $this->deliver($account, $email, $threadId);
+    }
+
+    /**
+     * Send a finished MIME email from a department's student-mail sender
+     * account. The non-production mail guard and redirect are not applied
+     * here: they already ran on the mail message before it reached the
+     * transport.
+     *
+     * @throws GmailNotConnected when Google refuses the account's refresh token
+     * @throws RequestException when Gmail rejects the message
+     * @throws ConnectionException when Google cannot be reached
+     */
+    public function sendFromSenderAccount(StudentMailSender $account, Email $email): GmailSentMessage
+    {
+        $email->from(new Address($account->google_email, (string) config('mail.from.name')));
+
+        return $this->deliver($account, $email, null);
+    }
+
+    private function deliver(GoogleAccount|StudentMailSender $account, Email $email, ?string $threadId): GmailSentMessage
+    {
         $response = $this->post($this->accessToken($account), $email, $threadId);
 
         if ($response->status() === 401) {
@@ -84,7 +107,7 @@ class GmailSender
     /**
      * @throws GmailNotConnected when Google refuses the refresh token
      */
-    private function accessToken(GoogleAccount $account, bool $forceRefresh = false): string
+    private function accessToken(GoogleAccount|StudentMailSender $account, bool $forceRefresh = false): string
     {
         return app(GmailAccessToken::class)->for($account, $forceRefresh);
     }
