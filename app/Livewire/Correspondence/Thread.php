@@ -21,6 +21,7 @@ use App\Models\CorrespondenceMessage;
 use App\Models\OfficeContact;
 use App\Models\User;
 use App\Support\Correspondence\AddressNames;
+use App\Support\Correspondence\CorrespondenceEmailBuilder;
 use App\Support\Correspondence\CorrespondenceInbox;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -60,6 +61,7 @@ use Livewire\WithFileUploads;
  * @property-read bool $canRefreshReplies
  * @property-read CorrespondenceMessage|null $replyingTo
  * @property-read array<string, string> $addressNames
+ * @property-read array<int, array<int, string>> $recipientAddresses
  */
 class Thread extends Component
 {
@@ -205,7 +207,7 @@ class Thread extends Component
     public function addressNames(): array
     {
         $addresses = $this->messages
-            ->flatMap(fn (CorrespondenceMessage $message) => [$message->from_email, ...$message->allToEmails(), ...($message->cc_emails ?? [])])
+            ->flatMap(fn (CorrespondenceMessage $message) => [$message->from_email, ...$this->toAddresses($message), ...($message->cc_emails ?? [])])
             ->filter(fn (?string $address) => $address !== null && trim($address) !== '')
             ->map(fn (string $address) => mb_strtolower(trim($address)))
             ->unique()
@@ -213,6 +215,46 @@ class Thread extends Component
             ->all();
 
         return app(AddressNames::class)->for($this->application, $addresses);
+    }
+
+    /**
+     * Every To address of each open message, by message id. A portal
+     * message is stored as one row per To recipient (all sharing one
+     * email), so the To line lists the whole group, like the email that
+     * went out; an imported email keeps the To addresses it arrived with.
+     *
+     * @return array<int, array<int, string>>
+     */
+    #[Computed]
+    public function recipientAddresses(): array
+    {
+        $groups = $this->messages->where('is_imported', false)->pluck('forward_group')->filter()->unique()->values();
+        $groupRows = $groups->isEmpty()
+            ? collect()
+            : CorrespondenceMessage::query()
+                ->where('application_id', $this->application->id)
+                ->whereIn('forward_group', $groups)
+                ->with('recipient')
+                ->orderBy('id')
+                ->get()
+                ->groupBy('forward_group');
+        $builder = app(CorrespondenceEmailBuilder::class);
+
+        return $this->messages->mapWithKeys(fn (CorrespondenceMessage $message) => [
+            $message->id => $message->is_imported
+                ? $message->allToEmails()
+                : array_values(array_filter($builder->recipientEmails(
+                    $message->forward_group !== null ? ($groupRows[$message->forward_group] ?? collect([$message])) : collect([$message]),
+                ))),
+        ])->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function toAddresses(CorrespondenceMessage $message): array
+    {
+        return $this->recipientAddresses[$message->id] ?? [];
     }
 
     /**

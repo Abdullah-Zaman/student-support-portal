@@ -445,3 +445,26 @@ test('a conversation title lists only the senders the viewer can read, with the 
         ->assertSeeText('Admin Officer')
         ->assertDontSeeText('↔');
 });
+
+test('every message shows its To line with all To recipients, then its CC line, for a CC reader too', function () {
+    $s = ccSetup();
+    $office = Office::factory()->create(['department_id' => $s['application']->department_id, 'name' => 'HR']);
+    $hr = OfficeContact::factory()->create(['office_id' => $office->id, 'name' => 'HR Manager', 'email' => 'hr.manager@superior.edu.pk']);
+
+    Livewire::actingAs($s['admin'])
+        ->test(AdminShow::class, ['application' => $s['application']])
+        ->set('forward_recipients', ['hod', 'contact:'.$hr->id])
+        ->set('forward_cc', ['dean'])
+        ->set('forward_note', 'Please advise.')
+        ->call('forward')
+        ->assertHasNoErrors();
+
+    $row = CorrespondenceMessage::query()->where('to_party', CorrespondenceParty::Hod)->firstOrFail();
+
+    Livewire::actingAs($s['dean'])
+        ->test(Thread::class, ['application' => $s['application']])
+        ->call('selectConversation', $row->conversation_id)
+        ->assertSeeHtmlInOrder(['data-test="to-line-'.$row->id.'"', 'To HOD, HR Manager (HR)', 'data-test="cc-line-'.$row->id.'"', 'CC Dean'])
+        ->assertDontSeeText($s['dean']->email)
+        ->assertDontSeeText('hr.manager@superior.edu.pk');
+});

@@ -115,8 +115,12 @@
 
                                         @if ($message->is_imported)
                                             <p class="m-0 mt-1 text-xs {{ $isMine ? 'text-white/80' : 'text-subtle' }}" data-test="imported-meta-{{ $message->id }}">
-                                                {{ __('From :from to :to', ['from' => $this->addressList([(string) $message->from_email]), 'to' => $this->addressList($message->allToEmails())]) }}@if ($message->cc_emails), {{ __('CC :cc', ['cc' => $this->addressList($message->cc_emails)]) }}@endif
+                                                {{ __('From :from to :to', ['from' => $this->addressList([(string) $message->from_email]), 'to' => $this->addressList($this->toAddresses($message))]) }}@if ($message->cc_emails), {{ __('CC :cc', ['cc' => $this->addressList($message->cc_emails)]) }}@endif
                                             </p>
+                                        @endif
+
+                                        @if (! $message->is_imported && $this->toAddresses($message) !== [])
+                                            <p class="m-0 mt-1 text-xs {{ $isMine ? 'text-white/80' : 'text-subtle' }}" data-test="to-line-{{ $message->id }}">{{ __('To :to', ['to' => $this->addressList($this->toAddresses($message))]) }}</p>
                                         @endif
 
                                         @if (! $message->is_imported && $message->cc_emails)
