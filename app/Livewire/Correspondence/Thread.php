@@ -393,7 +393,7 @@ class Thread extends Component
         $this->reply_to = array_values(array_unique($this->reply_to));
         $this->reply_cc = array_values(array_diff(array_unique($this->reply_cc), $this->reply_to));
 
-        $recipientRule = ['string', 'regex:/^(admin_officer|hod|dean|registrar|contact:\d+)$/'];
+        $recipientRule = ['string', 'regex:/^(admin_officer|hod|dean|registrar|contact:\d+|email:[^\s@]+@[^\s@]+)$/i'];
         $validated = $this->validateWithFiles('reply_attachments', [
             'reply_body' => ['required', 'string', 'max:'.self::BODY_MAX_LENGTH],
             'reply_to' => ['required', 'array', 'min:1', 'max:'.ForwardApplication::MAX_RECIPIENTS],
@@ -404,6 +404,12 @@ class Thread extends Component
             'reply_body.required' => __('Write your message.'),
             'reply_to.required' => __('Choose at least one recipient.'),
             'reply_to.min' => __('Choose at least one recipient.'),
+            'reply_to.max' => __('You can send to at most :max recipients at once.', ['max' => ForwardApplication::MAX_RECIPIENTS]),
+            'reply_cc.max' => __('You can send to at most :max recipients at once.', ['max' => ForwardApplication::MAX_RECIPIENTS]),
+            'reply_to.*.regex' => __('One of the recipients is not valid. Remove it and choose again.'),
+            'reply_cc.*.regex' => __('One of the CC recipients is not valid. Remove it and choose again.'),
+            'reply_to.*.string' => __('One of the recipients is not valid. Remove it and choose again.'),
+            'reply_cc.*.string' => __('One of the CC recipients is not valid. Remove it and choose again.'),
         ]);
 
         try {
@@ -450,6 +456,8 @@ class Thread extends Component
         foreach ($tokens as $token) {
             if (preg_match('/^contact:(\d+)$/', $token, $matches) === 1) {
                 $contactIds[(int) $matches[1]] = $token;
+            } elseif (str_starts_with($token, ForwardApplication::ADDRESS_TOKEN_PREFIX)) {
+                $labels[$token] = ['name' => substr($token, strlen(ForwardApplication::ADDRESS_TOKEN_PREFIX)), 'office' => null];
             } elseif (($target = ForwardTarget::tryFrom($token)) !== null) {
                 $labels[$token] = ['name' => __($target->label()), 'office' => null];
             }

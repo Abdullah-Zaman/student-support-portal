@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Forwarding\ForwardApplication;
+use App\Enums\CorrespondenceParty;
 use App\Enums\CorrespondenceType;
 use App\Enums\ForwardTarget;
 use App\Livewire\Admin\Applications\Show as AdminShow;
@@ -325,4 +326,59 @@ test('a recipient rejected while sending a reply is reported on the reply form, 
         ->call('sendMessageReply');
 
     expect($component->errors()->has('reply_to') || CorrespondenceMessage::query()->where('type', CorrespondenceType::Reply)->exists())->toBeTrue();
+});
+
+test('reply all on an imported Gmail reply maps To and Cc addresses to contacts, staff and kept addresses', function () {
+    $s = ccSetup();
+    $office = Office::factory()->create(['department_id' => $s['application']->department_id, 'name' => 'HR']);
+    $hr = OfficeContact::factory()->create(['office_id' => $office->id, 'name' => 'HR Manager (Test)', 'email' => 'hr.manager@superior.edu.pk']);
+    $exam = OfficeContact::factory()->create(['office_id' => $office->id, 'name' => 'Examination Controller', 'email' => 'Exam.Office@superior.edu.pk']);
+
+    $imported = CorrespondenceMessage::factory()->create([
+        'application_id' => $s['application']->id,
+        'type' => CorrespondenceType::ImportedEmail,
+        'author_id' => $s['hod']->id,
+        'from_party' => CorrespondenceParty::Office,
+        'from_user_id' => null,
+        'from_email' => 'hr.manager@superior.edu.pk',
+        'to_party' => CorrespondenceParty::Hod,
+        'to_user_id' => $s['hod']->id,
+        'to_email' => $s['hod']->email,
+        'cc_emails' => ['exam.office@superior.edu.pk', $s['admin']->email, 'outsider@example.com'],
+        'is_imported' => true,
+    ]);
+    $imported->participants()->attach([$s['hod']->id, $s['admin']->id]);
+
+    $component = Livewire::actingAs($s['hod'])
+        ->test(Thread::class, ['application' => $s['application']])
+        ->call('startReply', $imported->id, true);
+
+    expect($component->get('reply_to'))->toBe(['contact:'.$hr->id])
+        ->and($component->get('reply_cc'))->toBe(['contact:'.$exam->id, 'admin_officer', 'email:outsider@example.com']);
+
+    $labels = $component->instance()->recipientLabels([...$component->get('reply_to'), ...$component->get('reply_cc')]);
+    expect($labels['contact:'.$hr->id]['name'])->toBe('HR Manager (Test)')
+        ->and($labels['email:outsider@example.com']['name'])->toBe('outsider@example.com');
+
+    $component->set('reply_body', 'Thank you.')->call('sendMessageReply')->assertHasNoErrors();
+
+    $email = preg_replace('/\r?\n[ \t]+/', ' ', (string) collect(ccSentEmails())->last());
+
+    expect($email)->toMatch('/^To: .*'.preg_quote($hr->email, '/').'/mi')
+        ->and($email)->toMatch('/^Cc: .*exam\.office@superior\.edu\.pk/mi')
+        ->and($email)->toMatch('/^Cc: .*outsider@example\.com/mi');
+});
+
+test('a malformed recipient in a reply shows a friendly message, never a field key', function () {
+    $s = ccSetup();
+    $forward = forwardToHodWithCc($s);
+
+    $component = Livewire::actingAs($s['hod'])
+        ->test(Thread::class, ['application' => $s['application']])
+        ->call('startReply', $forward->id, false)
+        ->set('reply_to', ['office'])
+        ->set('reply_body', 'Hello')
+        ->call('sendMessageReply');
+
+    expect($component->errors()->get('reply_to.0'))->toBe(['One of the recipients is not valid. Remove it and choose again.']);
 });

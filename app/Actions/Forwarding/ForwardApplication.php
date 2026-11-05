@@ -38,13 +38,20 @@ use Illuminate\Validation\ValidationException;
  * CC together are limited to MAX_RECIPIENTS. A CC'd staff member can read
  * the message (once, on the first row), but is not forwarded "to".
  *
- * @phpstan-type ResolvedRecipient array{token: string, target: ForwardTarget, party: CorrespondenceParty, user: User|null, email: string, office: array{}|array{office_contact_id: int, to_name: string, to_designation: string|null, to_office_name: string, to_email: string}}
+ * @phpstan-type ResolvedRecipient array{token: string, target: ForwardTarget, party: CorrespondenceParty, user: User|null, email: string, office: array{}|array{to_email: string}|array{office_contact_id: int, to_name: string, to_designation: string|null, to_office_name: string, to_email: string}}
  */
 class ForwardApplication
 {
     public const REGISTRAR_EMAIL_SETTING = 'forwarding.registrar_email';
 
     public const MAX_RECIPIENTS = 10;
+
+    /**
+     * A plain email address that was on a message being replied to but is
+     * not a known contact: 'email:name@example.com'. Only accepted in
+     * replies, for addresses already on the message.
+     */
+    public const ADDRESS_TOKEN_PREFIX = 'email:';
 
     public function __construct(private PostCorrespondence $post) {}
 
@@ -213,13 +220,17 @@ class ForwardApplication
      * becomes a null contact, which is rejected there.
      *
      * @param  array<int, string>  $tokens
-     * @return list<array{target: ForwardTarget, contact: OfficeContact|null}>
+     * @return list<array{target: ForwardTarget, contact: OfficeContact|null, email?: string}>
      */
     public static function recipientsFromTokens(array $tokens): array
     {
         return array_values(array_map(function (string $token): array {
             if (str_starts_with($token, 'contact:')) {
                 return ['target' => ForwardTarget::Office, 'contact' => OfficeContact::query()->find((int) substr($token, 8))];
+            }
+
+            if (str_starts_with($token, self::ADDRESS_TOKEN_PREFIX)) {
+                return ['target' => ForwardTarget::Office, 'contact' => null, 'email' => mb_strtolower(substr($token, strlen(self::ADDRESS_TOKEN_PREFIX)))];
             }
 
             return ['target' => ForwardTarget::from($token), 'contact' => null];
@@ -232,16 +243,16 @@ class ForwardApplication
      * written. A CC already in To is dropped; To and CC together may not
      * exceed MAX_RECIPIENTS.
      *
-     * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null}>  $recipients
+     * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null, email?: string}>  $recipients
      * @param  array<int, string>  $onMessageTokens  recipients already on the message being replied to; they bypass the forward availability checks
-     * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null}>  $cc
+     * @param  list<array{target: ForwardTarget, contact?: OfficeContact|null, email?: string}>  $cc
      * @return array{to: BaseCollection<int, ResolvedRecipient>, cc: BaseCollection<int, ResolvedRecipient>}
      *
      * @throws ValidationException
      */
     public function resolveRecipients(Application $application, User $sender, CorrespondenceParty $fromParty, array $recipients, array $cc = [], array $onMessageTokens = []): array
     {
-        $key = fn (array $recipient): string => $recipient['target']->value.':'.($recipient['contact']->id ?? '');
+        $key = fn (array $recipient): string => $recipient['target']->value.':'.($recipient['contact']->id ?? $recipient['email'] ?? '');
         $unique = collect($recipients)->unique($key)->values();
         $uniqueCc = collect($cc)
             ->unique($key)
@@ -267,7 +278,7 @@ class ForwardApplication
     }
 
     /**
-     * @param  array{target: ForwardTarget, contact?: OfficeContact|null}  $recipient
+     * @param  array{target: ForwardTarget, contact?: OfficeContact|null, email?: string}  $recipient
      * @param  array<int, string>  $onMessageTokens
      * @return ResolvedRecipient
      *
@@ -276,6 +287,11 @@ class ForwardApplication
     private function resolveRecipient(Application $application, User $sender, CorrespondenceParty $fromParty, array $recipient, array $onMessageTokens = []): array
     {
         $target = $recipient['target'];
+
+        if ($target === ForwardTarget::Office && ! isset($recipient['contact']) && isset($recipient['email'])) {
+            return $this->resolveAddressRecipient($fromParty, $recipient['email'], $onMessageTokens);
+        }
+
         $isOnMessage = $target === ForwardTarget::Office
             && isset($recipient['contact'])
             && in_array('contact:'.$recipient['contact']->id, $onMessageTokens, true);
@@ -301,6 +317,37 @@ class ForwardApplication
             'user' => $user,
             'email' => $this->emailFor($target, $user, $office),
             'office' => $office,
+        ];
+    }
+
+    /**
+     * An address that was on the message being replied to, kept as a
+     * plain Office recipient with just its email.
+     *
+     * @param  array<int, string>  $onMessageTokens
+     * @return ResolvedRecipient
+     *
+     * @throws ValidationException when the address was not on the message
+     */
+    private function resolveAddressRecipient(CorrespondenceParty $fromParty, string $email, array $onMessageTokens): array
+    {
+        $token = self::ADDRESS_TOKEN_PREFIX.$email;
+
+        if (! in_array($token, $onMessageTokens, true) || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw ValidationException::withMessages(['forward_recipients' => __('You cannot send this application to one of the chosen recipients.')]);
+        }
+
+        if (! $fromParty->canConverseWith(CorrespondenceParty::Office)) {
+            throw ValidationException::withMessages(['forward_recipients' => __('You cannot forward an application to yourself.')]);
+        }
+
+        return [
+            'token' => $token,
+            'target' => ForwardTarget::Office,
+            'party' => CorrespondenceParty::Office,
+            'user' => null,
+            'email' => $email,
+            'office' => ['to_email' => $email],
         ];
     }
 
