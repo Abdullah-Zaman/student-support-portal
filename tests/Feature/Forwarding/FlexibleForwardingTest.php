@@ -17,6 +17,7 @@ use App\Models\Faculty;
 use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\ApplicationForwardedForReview;
+use App\Support\Correspondence\AddressNames;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -189,7 +190,7 @@ test('an Admin Officer to Registrar forward is emailed to the forwarding.registr
         ->map(fn (array $pair) => quoted_printable_decode($pair[0]->body()))
         ->first();
 
-    expect($mail)->toContain('To: registrar.inbox@example.test', 'Dear registrar.inbox@example.test,');
+    expect($mail)->toContain('To: registrar.inbox@example.test', 'Dear Registrar,');
 });
 
 test('the Admin Officer, HOD or Dean of a Registrar conversation can log the Registrar\'s emailed reply, nobody else', function (string $sender) {
@@ -239,4 +240,33 @@ test('an HOD or Dean cannot forward an application they were never given, and an
     expect($staff['hod']->can('forward', [$otherApplication, ForwardTarget::Dean]))->toBeFalse()
         ->and($staff['dean']->can('forward', [$otherApplication, ForwardTarget::AdminOfficer]))->toBeFalse()
         ->and($otherAdmin->can('forward', [$staff['application'], ForwardTarget::Registrar]))->toBeFalse();
+});
+
+test('the Registrar greeting and names use the Registrar name setting and fall back to Registrar, never the raw email', function (?string $name, string $expected) {
+    fakeGmailApi();
+    config(['mail.always_to' => null]);
+    Setting::set(ForwardApplication::REGISTRAR_EMAIL_SETTING, 'registrar.inbox@example.test');
+    Setting::set(ForwardApplication::REGISTRAR_NAME_SETTING, $name);
+    $staff = flexibleStaff();
+    connectGmail($staff['admin']);
+
+    app(ForwardApplication::class)->handle($staff['application'], $staff['admin'], ForwardTarget::Registrar, 'Please process.', 'admin-registrar-name');
+
+    $mail = Http::recorded(fn (Request $request) => str_starts_with($request->url(), 'https://gmail.googleapis.com/upload/'))
+        ->map(fn (array $pair) => quoted_printable_decode($pair[0]->body()))
+        ->first();
+
+    expect($mail)->toContain("Dear {$expected},")
+        ->and($mail)->not->toContain('Dear registrar.inbox@example.test')
+        ->and(app(AddressNames::class)->for($staff['application'], ['Registrar.Inbox@example.test']))
+        ->toHaveKey('registrar.inbox@example.test', $expected);
+})->with([
+    'name set' => ['Mr. Kamran', 'Mr. Kamran'],
+    'name empty' => [null, 'Registrar'],
+]);
+
+test('a plain email address recipient is greeted by role, never by the raw address', function () {
+    $message = new CorrespondenceMessage(['to_party' => CorrespondenceParty::Office, 'to_email' => 'someone@example.test']);
+
+    expect($message->recipientName())->toBe('Office');
 });

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\Forwarding\ForwardApplication;
 use App\Enums\CorrespondenceEmailStatus;
 use App\Enums\CorrespondenceParty;
 use App\Enums\CorrespondenceType;
@@ -321,6 +322,10 @@ class CorrespondenceMessage extends Model
             return $this->to_name.($this->to_office_name !== null ? ' ('.$this->to_office_name.')' : '');
         }
 
-        return $this->to_email ?? $this->to_party->label();
+        if ($this->to_party === CorrespondenceParty::Registrar) {
+            return ForwardApplication::registrarName() ?? __($this->to_party->label());
+        }
+
+        return __($this->to_party->label());
     }
 }

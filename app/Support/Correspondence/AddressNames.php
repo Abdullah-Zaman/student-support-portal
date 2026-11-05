@@ -50,7 +50,7 @@ class AddressNames
         $registrar = ForwardApplication::registrarEmail();
 
         if ($registrar !== null) {
-            $names[mb_strtolower($registrar)] = __(CorrespondenceParty::Registrar->label());
+            $names[mb_strtolower($registrar)] = ForwardApplication::registrarName() ?? __(CorrespondenceParty::Registrar->label());
         }
 
         $staff = User::query()

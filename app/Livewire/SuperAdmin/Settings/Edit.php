@@ -47,6 +47,11 @@ class Edit extends Component
      */
     public string $registrar_email = '';
 
+    /**
+     * How the Registrar is greeted and named in the portal.
+     */
+    public string $registrar_name = '';
+
     public function mount(): void
     {
         $this->authorize('manage', Setting::class);
@@ -65,6 +70,7 @@ class Edit extends Component
         $this->fall_start_month = StudentSemester::fallStartMonth();
         $this->spring_start_month = StudentSemester::springStartMonth();
         $this->registrar_email = (string) ForwardApplication::registrarEmail();
+        $this->registrar_name = (string) ForwardApplication::registrarName();
     }
 
     public function save(): void
@@ -86,6 +92,7 @@ class Edit extends Component
             'fall_start_month' => ['required', 'integer', 'between:1,12'],
             'spring_start_month' => ['required', 'integer', 'between:1,12', 'different:fall_start_month'],
             'registrar_email' => ['nullable', 'string', 'email', 'max:255'],
+            'registrar_name' => ['nullable', 'string', 'max:100'],
         ]);
 
         Setting::set('applications.subject_max_length', (string) $validated['subject_max_length']);
@@ -107,6 +114,7 @@ class Edit extends Component
         Setting::set(StudentSemester::FALL_START_SETTING, (string) $validated['fall_start_month']);
         Setting::set(StudentSemester::SPRING_START_SETTING, (string) $validated['spring_start_month']);
         Setting::set(ForwardApplication::REGISTRAR_EMAIL_SETTING, $validated['registrar_email'] ? strtolower($validated['registrar_email']) : null);
+        Setting::set(ForwardApplication::REGISTRAR_NAME_SETTING, trim((string) $validated['registrar_name']) !== '' ? trim($validated['registrar_name']) : null);
 
         Flux::toast(variant: 'success', text: __('Settings saved.'));
     }

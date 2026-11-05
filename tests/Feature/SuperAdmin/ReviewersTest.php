@@ -94,8 +94,10 @@ test('a super admin sets the Registrar email', function () {
     Livewire::actingAs(createSuperAdmin())
         ->test(Edit::class)
         ->set('registrar_email', 'Registrar@Superior.edu.pk')
+        ->set('registrar_name', '  Mr. Kamran ')
         ->call('save')
         ->assertHasNoErrors();
 
-    expect(ForwardApplication::registrarEmail())->toBe('registrar@superior.edu.pk');
+    expect(ForwardApplication::registrarEmail())->toBe('registrar@superior.edu.pk')
+        ->and(ForwardApplication::registrarName())->toBe('Mr. Kamran');
 });

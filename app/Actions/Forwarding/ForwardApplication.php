@@ -44,6 +44,8 @@ class ForwardApplication
 {
     public const REGISTRAR_EMAIL_SETTING = 'forwarding.registrar_email';
 
+    public const REGISTRAR_NAME_SETTING = 'forwarding.registrar_name';
+
     public const MAX_RECIPIENTS = 10;
 
     /**
@@ -440,6 +442,16 @@ class ForwardApplication
             'to_office_name' => $office->name,
             'to_email' => $contact->email,
         ];
+    }
+
+    /**
+     * The Registrar's name as set by the Super Admin, or null when empty.
+     */
+    public static function registrarName(): ?string
+    {
+        $name = trim((string) Setting::get(self::REGISTRAR_NAME_SETTING));
+
+        return $name !== '' ? $name : null;
     }
 
     public static function registrarEmail(): ?string
