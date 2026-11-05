@@ -10,6 +10,7 @@ use App\Support\StudentReopen;
 use App\Support\StudentSemester;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -92,7 +93,9 @@ class Edit extends Component
             'fall_start_month' => ['required', 'integer', 'between:1,12'],
             'spring_start_month' => ['required', 'integer', 'between:1,12', 'different:fall_start_month'],
             'registrar_email' => ['nullable', 'string', 'email', 'max:255'],
-            'registrar_name' => ['nullable', 'string', 'max:100'],
+            'registrar_name' => [Rule::requiredIf(fn () => trim($this->registrar_email) !== ''), 'nullable', 'string', 'max:100'],
+        ], [
+            'registrar_name.required' => __('Enter the Registrar name. It is used in the greeting of forwarded emails.'),
         ]);
 
         Setting::set('applications.subject_max_length', (string) $validated['subject_max_length']);

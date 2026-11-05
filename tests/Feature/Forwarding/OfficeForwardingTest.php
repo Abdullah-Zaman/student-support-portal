@@ -171,3 +171,17 @@ test('the picker lists each office contact and hands the chips their name and of
         ->set('forward_recipients', [$value])
         ->assertSet('forward_recipients', [$value]);
 });
+
+test('an office contact needs both a name and an email, with a clear message', function () {
+    $s = officeSetup();
+
+    Livewire::actingAs($s['admin'])->test(Index::class)
+        ->call('startCreateContact', $s['office']->id)
+        ->set('contact_name', '   ')
+        ->set('contact_email', '')
+        ->call('saveContact')
+        ->assertHasErrors(['contact_name' => 'required', 'contact_email' => 'required'])
+        ->assertSee('Enter the contact name.');
+
+    expect($s['office']->contacts()->count())->toBe(1);
+});

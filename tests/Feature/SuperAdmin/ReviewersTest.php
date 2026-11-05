@@ -101,3 +101,16 @@ test('a super admin sets the Registrar email', function () {
     expect(ForwardApplication::registrarEmail())->toBe('registrar@superior.edu.pk')
         ->and(ForwardApplication::registrarName())->toBe('Mr. Kamran');
 });
+
+test('the Registrar name is required whenever the Registrar email is set, and both may be cleared together', function () {
+    $component = Livewire::actingAs(createSuperAdmin())
+        ->test(Edit::class)
+        ->set('registrar_email', 'registrar@superior.edu.pk')
+        ->set('registrar_name', '   ')
+        ->call('save')
+        ->assertHasErrors(['registrar_name' => 'required']);
+
+    expect(ForwardApplication::registrarEmail())->toBeNull();
+
+    $component->set('registrar_email', '')->set('registrar_name', '')->call('save')->assertHasNoErrors();
+});

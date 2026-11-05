@@ -181,6 +181,8 @@ class Index extends Component
                 Rule::unique('office_contacts', 'email')->where('office_id', $office->id)->ignore($contact?->id),
             ],
         ], [
+            'contact_name.required' => __('Enter the contact name. It is used in the greeting of the forwarded email.'),
+            'contact_email.required' => __('Enter the contact email address.'),
             'contact_email.unique' => __('This office already has a contact with that email.'),
         ]);
 
