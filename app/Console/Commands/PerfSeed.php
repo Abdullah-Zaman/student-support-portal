@@ -147,6 +147,7 @@ class PerfSeed extends Command
 
         $admin = User::query()->role('admin_officer')->orderBy('id')->firstOrFail();
         $hod = User::query()->role('hod')->orderBy('id')->firstOrFail();
+        $dean = User::query()->role('dean')->orderBy('id')->firstOrFail();
 
         $typical = DB::table('applications')->select('student_id')->groupBy('student_id')->havingRaw('count(*) = 5')->value('student_id');
         $heaviest = DB::table('applications')->select('student_id')->groupBy('student_id')->orderByRaw('count(*) desc')->value('student_id');
@@ -169,6 +170,8 @@ class PerfSeed extends Command
             ['Admin students, batch+program+status', $admin, route('admin.students.index', ['batch' => 'F23', 'program_id' => $programId, 'status' => 'active'], false)],
             ['Application detail (most events)', $admin, route('admin.applications.show', [$heavyApplication], false)],
             ['Application detail (mid application)', $admin, route('admin.applications.show', [DB::table('applications')->orderBy('id')->skip(12000)->value('id')], false)],
+            ['HOD forwarded-to-me list', $hod, route('hod.applications.index', absolute: false)],
+            ['Dean forwarded-to-me list', $dean, route('dean.applications.index', absolute: false)],
             ['Inbox (Admin Officer)', $admin, route('admin.inbox', absolute: false)],
             ['Inbox (HOD)', $hod, route('hod.inbox', absolute: false)],
         ];

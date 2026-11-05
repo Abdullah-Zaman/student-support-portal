@@ -105,10 +105,28 @@ class CorrespondenceConversation extends Model
         }
 
         return $query
-            ->whereHas('application', fn (Builder $application) => $party === CorrespondenceParty::Dean
-                ? $application->whereHas('department', fn (Builder $department) => $department->where('faculty_id', $user->faculty_id))
-                : $application->where('applications.department_id', $user->department_id))
+            ->inScopeOf($user)
             ->whereHas('messages', fn (Builder $messages) => CorrespondenceMessage::constrainToReadable($messages, $user));
+    }
+
+    /**
+     * Conversations on an application in the staff member's department
+     * (or, for a Dean, faculty). Does not check message access.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeInScopeOf(Builder $query, User $user): Builder
+    {
+        $party = CorrespondenceParty::forRole($user->staffRole());
+
+        if ($party === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('application', fn (Builder $application) => $party === CorrespondenceParty::Dean
+            ? $application->whereHas('department', fn (Builder $department) => $department->where('faculty_id', $user->faculty_id))
+            : $application->where('applications.department_id', $user->department_id));
     }
 
     public function isParticipant(User $user): bool
