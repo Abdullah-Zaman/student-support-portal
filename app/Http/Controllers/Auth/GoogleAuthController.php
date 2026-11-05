@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Actions\Google\ConnectGmailAccount;
+use App\Actions\Google\ConnectStudentMailSender;
 use App\Actions\Google\ResolveGoogleSignIn;
 use App\Http\Controllers\Controller;
 use App\Models\GoogleAccount;
@@ -50,6 +51,25 @@ class GoogleAuthController extends Controller
             ->redirect();
     }
 
+    /**
+     * Add a Gmail account the department sends student emails from.
+     * Asks for gmail.send only, never read access.
+     */
+    public function connectSender(Request $request): SymfonyRedirectResponse
+    {
+        Gate::authorize('manage-student-emails');
+
+        $request->session()->put(self::INTENT_SESSION_KEY, 'sender');
+
+        return $this->google()
+            ->scopes([GoogleAccount::GMAIL_SEND_SCOPE])
+            ->with([
+                'access_type' => 'offline',
+                'prompt' => 'consent select_account',
+            ])
+            ->redirect();
+    }
+
     public function login(Request $request): SymfonyRedirectResponse
     {
         $request->session()->put(self::INTENT_SESSION_KEY, 'login');
@@ -66,6 +86,10 @@ class GoogleAuthController extends Controller
 
         if ($intent === 'connect' && $request->user() !== null) {
             return $this->finishConnect($request);
+        }
+
+        if ($intent === 'sender' && $request->user() !== null) {
+            return $this->finishSender($request);
         }
 
         if ($intent === 'login' && $request->user() === null) {
@@ -94,6 +118,25 @@ class GoogleAuthController extends Controller
         return redirect()->route('profile.edit')->with('gmail_status', $request->user()->googleAccount()->first()?->hasReadScope()
             ? __('Gmail connected. Forwards will be emailed from this account, and replies will be imported into the portal.')
             : __('Gmail connected. Forwards will be emailed from this account. Replies are not imported because read access was not allowed: reconnect and allow it to receive replies.'));
+    }
+
+    private function finishSender(Request $request): RedirectResponse
+    {
+        Gate::authorize('manage-student-emails');
+
+        $googleUser = $this->googleUser($request);
+
+        if (! $googleUser instanceof GoogleUser) {
+            return redirect()->route('admin.student-emails')->with('sender_error', __('The sender account was not added. Google sign-in was cancelled or did not finish.'));
+        }
+
+        try {
+            $sender = app(ConnectStudentMailSender::class)->handle($request->user(), $googleUser);
+        } catch (ValidationException $exception) {
+            return redirect()->route('admin.student-emails')->with('sender_error', $exception->validator->errors()->first());
+        }
+
+        return redirect()->route('admin.student-emails')->with('sender_status', __(':email is connected and will send student emails.', ['email' => $sender->google_email]));
     }
 
     private function finishLogin(Request $request): Response

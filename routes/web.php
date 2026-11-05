@@ -22,6 +22,7 @@ use App\Livewire\Admin\Announcements\Index as AdminAnnouncementsIndex;
 use App\Livewire\Admin\Applications\Index as AdminApplicationsIndex;
 use App\Livewire\Admin\Applications\Show as AdminApplicationsShow;
 use App\Livewire\Admin\Offices\Index as AdminOfficesIndex;
+use App\Livewire\Admin\StudentEmails\Index as AdminStudentEmailsIndex;
 use App\Livewire\Admin\Students\Index as AdminStudentsIndex;
 use App\Livewire\Admin\Students\Show as AdminStudentsShow;
 use App\Livewire\Admin\Timetables\Index as AdminTimetablesIndex;
@@ -81,6 +82,9 @@ Route::get('auth/google/login', [GoogleAuthController::class, 'login'])
 Route::get('auth/google/connect', [GoogleAuthController::class, 'connect'])
     ->middleware(['auth', 'verified', 'throttle:10,1'])
     ->name('google.connect');
+Route::get('auth/google/sender', [GoogleAuthController::class, 'connectSender'])
+    ->middleware(['auth', 'verified', 'throttle:10,1'])
+    ->name('google.connect-sender');
 Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])
     ->middleware('throttle:10,1')
     ->name('google.callback');
@@ -169,6 +173,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value])
         Route::livewire('timetable/{version}', AdminTimetablesShow::class)->name('timetable.show');
 
         Route::livewire('offices', AdminOfficesIndex::class)->name('offices.index');
+        Route::livewire('student-emails', AdminStudentEmailsIndex::class)->name('student-emails');
     });
 
 Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value.'|'.RoleName::Hod->value.'|'.RoleName::Dean->value])

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\RoleName;
 use App\Http\Middleware\RequireAnnouncementAcknowledgement;
 use App\Http\Middleware\RequireOnboarding;
 use App\Models\User;
@@ -53,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Activity::class, ActivityPolicy::class);
 
         Gate::define('manage-gmail', fn (User $user): bool => $user->staffRole() !== null);
+        Gate::define('manage-student-emails', fn (User $user): bool => $user->hasRole(RoleName::AdminOfficer->value) && $user->department_id !== null);
 
         VerifyEmail::toMailUsing(function ($notifiable, string $url) {
             $message = (new MailMessage)

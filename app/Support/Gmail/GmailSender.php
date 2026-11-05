@@ -97,7 +97,7 @@ class GmailSender
      * Revoke the tokens at Google. A failure is ignored: the tokens are
      * deleted from the portal either way.
      */
-    public function revoke(GoogleAccount $account): void
+    public function revoke(GoogleAccount|StudentMailSender $account): void
     {
         rescue(fn () => Http::asForm()->post(self::REVOKE_URL, [
             'token' => $account->refresh_token,

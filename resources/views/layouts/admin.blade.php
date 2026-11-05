@@ -243,6 +243,19 @@
                     </flux:sidebar.item>
                 @endcan
 
+                @can('manage-student-emails')
+                    <flux:sidebar.item
+                        icon="envelope"
+                        :href="route('admin.student-emails')"
+                        :current="request()->routeIs('admin.student-emails')"
+                        wire:navigate
+                        :class="$navItemClass"
+                        data-test="sidebar-student-emails"
+                    >
+                        {{ __('Student emails') }}
+                    </flux:sidebar.item>
+                @endcan
+
                 @endunless
 
                 <flux:sidebar.item
