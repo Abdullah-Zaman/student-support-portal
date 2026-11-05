@@ -51,7 +51,7 @@
         </div>
         <flux:error name="forward_cc" />
 
-        <flux:textarea wire:model="forward_note" :label="__('Note')" rows="3" maxlength="1000" :placeholder="__('Why you are forwarding it and what you need.')" />
+        <flux:textarea wire:model="forward_note" :label="__('Note (optional)')" rows="3" maxlength="1000" :placeholder="__('Why you are forwarding it and what you need.')" />
 
         <x-confirm-modal
             name="confirm-forward"

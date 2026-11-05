@@ -104,7 +104,7 @@ class ForwardApplication
      *
      * @throws ValidationException when the target has no recipient
      */
-    public function handle(Application $application, User $sender, ForwardTarget $target, string $note, string $idempotencyKey, ?OfficeContact $contact = null): CorrespondenceMessage
+    public function handle(Application $application, User $sender, ForwardTarget $target, ?string $note, string $idempotencyKey, ?OfficeContact $contact = null): CorrespondenceMessage
     {
         return $this->handleMany($application, $sender, [['target' => $target, 'contact' => $contact]], $note, $idempotencyKey)->firstOrFail();
     }
@@ -124,7 +124,7 @@ class ForwardApplication
      *
      * @throws ValidationException when there is no recipient, too many, or one is not allowed or available
      */
-    public function handleMany(Application $application, User $sender, array $recipients, string $note, string $idempotencyKey, array $cc = []): Collection
+    public function handleMany(Application $application, User $sender, array $recipients, ?string $note, string $idempotencyKey, array $cc = []): Collection
     {
         $fromParty = CorrespondenceParty::forRole($sender->staffRole());
 
@@ -191,7 +191,7 @@ class ForwardApplication
      * @param  (Closure(): void)|null  $onLead  further writes that belong with a new first message
      * @return Collection<int, CorrespondenceMessage>
      */
-    public function postGroup(Application $application, User $sender, CorrespondenceParty $fromParty, array $resolved, CorrespondenceType $type, string $body, string $idempotencyKey, array $extra = [], array $files = [], ?Closure $onLead = null): Collection
+    public function postGroup(Application $application, User $sender, CorrespondenceParty $fromParty, array $resolved, CorrespondenceType $type, ?string $body, string $idempotencyKey, array $extra = [], array $files = [], ?Closure $onLead = null): Collection
     {
         $group = $resolved['to']->count() > 1 ? $idempotencyKey : null;
         $ccStaffIds = $resolved['cc']->map(fn (array $recipient) => $recipient['user']?->id)->filter()->values()->all();

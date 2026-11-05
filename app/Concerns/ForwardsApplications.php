@@ -62,14 +62,13 @@ trait ForwardsApplications
             'forward_recipients.*' => ['string', 'regex:/^(admin_officer|hod|dean|registrar|contact:\d+)$/'],
             'forward_cc' => ['array', 'max:'.ForwardApplication::MAX_RECIPIENTS],
             'forward_cc.*' => ['string', 'regex:/^(admin_officer|hod|dean|registrar|contact:\d+)$/'],
-            'forward_note' => ['required', 'string', 'max:1000'],
+            'forward_note' => ['nullable', 'string', 'max:1000'],
         ], [
             'forward_recipients.required' => __('Choose at least one recipient.'),
             'forward_recipients.min' => __('Choose at least one recipient.'),
             'forward_recipients.max' => __('You can forward to at most :max recipients at once.', ['max' => ForwardApplication::MAX_RECIPIENTS]),
             'forward_recipients.*.regex' => __('Choose a valid recipient.'),
             'forward_cc.*.regex' => __('Choose a valid recipient.'),
-            'forward_note.required' => __('Add a note for the people you are forwarding to.'),
         ]);
 
         if (count($validated['forward_recipients']) + count($validated['forward_cc'] ?? []) > ForwardApplication::MAX_RECIPIENTS) {
@@ -85,7 +84,7 @@ trait ForwardsApplications
             $this->authorize('forward', [$this->application, $recipient['target']]);
         }
 
-        $forwards = $forwardApplication->handleMany($this->application, Auth::user(), $recipients, $validated['forward_note'], $this->forward_key, $cc);
+        $forwards = $forwardApplication->handleMany($this->application, Auth::user(), $recipients, $validated['forward_note'] ?? null, $this->forward_key, $cc);
 
         $this->reset('forward_recipients', 'forward_cc', 'forward_note');
         $this->forward_key = (string) Str::uuid();

@@ -482,3 +482,78 @@ test('when a redirect is active the original To and Cc are kept in a note at the
         ->not->toContain('Cc: hod@example.test')
         ->toContain('Redirected by MAIL_ALWAYS_TO. Originally sent to: office.one@example.test, office.two@example.test; copied to: hod@example.test');
 });
+
+test('a forward without a note is sent with the greeting, signature and forwarded application and no empty lines or placeholder', function () {
+    fakeGmailApi();
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $admin->update(['email_signature' => 'Regards, Admin Office']);
+    connectGmail($admin);
+    createHod($department);
+    $application = createApplicationInDepartment($department, createStudentUser($department));
+
+    Livewire::actingAs($admin)
+        ->test(AdminShow::class, ['application' => $application])
+        ->set('forward_recipients', ['hod'])
+        ->call('forward')
+        ->assertHasNoErrors();
+
+    $forward = CorrespondenceMessage::query()->sole();
+    $text = sentGmailMessages()[0];
+
+    expect($forward->body)->toBeNull()
+        ->and($text)->toContain('Dear ')
+        ->and($text)->toContain('Regards, Admin Office')
+        ->and($text)->toContain('Forwarded application')
+        ->and($text)->not->toMatch('/Dear [^\r\n]*,(\r?\n){3,}/');
+
+    $html = view('mail.gmail.correspondence', [
+        'message' => $forward,
+        'application' => $application,
+        'student' => $application->student,
+        'isForward' => true,
+        'quoted' => null,
+        'signature' => 'Regards, Admin Office',
+        'greetingName' => 'HOD',
+        'notAttached' => collect(),
+        'portalUrl' => null,
+    ])->render();
+
+    expect($html)->not->toContain('<p></p>');
+
+    Livewire::actingAs($admin)
+        ->test(Thread::class, ['application' => $application])
+        ->assertDontSeeHtml('whitespace-pre-line"></p>');
+});
+
+test('a whitespace-only forward note is treated as no note', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    createHod($department);
+    $application = createApplicationInDepartment($department, createStudentUser($department));
+
+    Livewire::actingAs($admin)
+        ->test(AdminShow::class, ['application' => $application])
+        ->set('forward_recipients', ['hod'])
+        ->set('forward_note', "   \n ")
+        ->call('forward')
+        ->assertHasNoErrors();
+
+    expect(CorrespondenceMessage::query()->sole()->body)->toBeNull();
+});
+
+test('the HOD can forward onward without a note', function () {
+    $department = Department::factory()->create();
+    $hod = createHod($department);
+    createDean($department->faculty);
+    $application = createApplicationInDepartment($department, createStudentUser($department));
+    recordForward($application, ForwardTarget::Hod, createAdminOfficer($department));
+
+    Livewire::actingAs($hod)
+        ->test(ReviewerShow::class, ['application' => $application])
+        ->set('forward_recipients', ['dean'])
+        ->call('forward')
+        ->assertHasNoErrors();
+
+    expect(CorrespondenceMessage::query()->where('to_party', CorrespondenceParty::Dean)->sole()->body)->toBeNull();
+});
