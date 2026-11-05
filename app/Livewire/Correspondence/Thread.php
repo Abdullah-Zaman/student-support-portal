@@ -264,7 +264,7 @@ class Thread extends Component
      */
     public function senderName(CorrespondenceMessage $message): string
     {
-        if ($message->is_imported && $message->from_email !== null && trim($message->from_email) !== '') {
+        if ($message->from_user_id === null && $message->from_email !== null && trim($message->from_email) !== '') {
             return $this->addressList([$message->from_email]);
         }
 

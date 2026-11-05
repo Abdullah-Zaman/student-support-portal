@@ -14,6 +14,8 @@ use App\Models\CorrespondenceAttachment;
 use App\Models\CorrespondenceMessage;
 use App\Models\Department;
 use App\Models\GoogleAccount;
+use App\Models\Office;
+use App\Models\OfficeContact;
 use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\CorrespondenceReplyImported;
@@ -617,7 +619,9 @@ test('the sender header of an imported email uses the same names as the From lin
     $chain = replyChain();
     Setting::set(ForwardApplication::REGISTRAR_EMAIL_SETTING, 'Registrar.Inbox@example.test');
     Setting::set(ForwardApplication::REGISTRAR_NAME_SETTING, 'Mr. Kamran');
+    OfficeContact::factory()->create(['office_id' => Office::factory()->create(['name' => 'Accounts'])->id, 'name' => 'Ali Raza', 'email' => 'ali@superior.edu.pk']);
     $mailbox = threadWithHodReply($chain);
+    $mailbox['thread-1']['messages'][] = gmailMessage('office-reply-1', 'thread-1', 'ali@superior.edu.pk', $chain['admin']->email, 'Done.', ['message_id' => 'office-reply-1@mail.test']);
     $mailbox['thread-1']['messages'][] = gmailMessage('registrar-reply-1', 'thread-1', 'registrar.inbox@example.test', $chain['admin']->email, 'Approved.', ['message_id' => 'registrar-reply-1@mail.test']);
     $mailbox['thread-1']['messages'][] = gmailMessage('stranger-reply-1', 'thread-1', 'stranger@outside.test', $chain['admin']->email, 'Hello there.', ['message_id' => 'stranger-reply-1@mail.test']);
     fakeMailbox($mailbox);
@@ -632,7 +636,8 @@ test('the sender header of an imported email uses the same names as the From lin
             ->assertSeeHtml('data-test="sender-'.$message->id.'">'.$expected);
     };
 
-    $open(strtolower($chain['hod']->email), 'HOD · HOD<');
+    $open(strtolower($chain['hod']->email), $chain['hod']->name.' · HOD<');
     $open('registrar.inbox@example.test', 'Mr. Kamran · Registrar<');
+    $open('ali@superior.edu.pk', 'Ali Raza (Accounts) · ');
     $open('stranger@outside.test', 'stranger@outside.test · ');
 });
