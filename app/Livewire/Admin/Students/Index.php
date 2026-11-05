@@ -91,15 +91,7 @@ class Index extends Component
     {
         return Student::query()
             ->with(['user.department', 'program'])
-            ->when($this->search !== '', function (Builder $query) {
-                $query->where(function (Builder $query) {
-                    $query->where('registration_no', 'like', '%'.$this->search.'%')
-                        ->orWhereHas('user', function (Builder $query) {
-                            $query->where('name', 'like', '%'.$this->search.'%')
-                                ->orWhere('email', 'like', '%'.$this->search.'%');
-                        });
-                });
-            })
+            ->when($this->search !== '', fn (Builder $query) => $query->whereIn('students.id', $this->studentIdsMatching($this->search, includeEmail: true)))
             ->tap(fn (Builder $query) => $this->applyStudentProfileFilters($query))
             ->when($this->semester !== '', fn (Builder $query) => $query->inSemester((int) $this->semester))
             ->when($this->status !== '', fn (Builder $query) => $query->whereHas('user', fn (Builder $query) => $query->where('status', $this->status)))

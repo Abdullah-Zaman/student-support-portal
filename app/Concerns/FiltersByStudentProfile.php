@@ -4,6 +4,7 @@ namespace App\Concerns;
 
 use App\Models\Program;
 use App\Models\Student;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
@@ -56,6 +57,39 @@ trait FiltersByStudentProfile
             ->when($this->roll_no !== '', fn (Builder $query) => $query->where('registration_no', 'like', '%'.trim($this->roll_no).'%'))
             ->when($this->batch !== '', fn (Builder $query) => $query->where('batch', $this->batch))
             ->when($this->program_id !== '', fn (Builder $query) => $query->where('program_id', $this->program_id));
+    }
+
+    /**
+     * Ids of students whose registration number starts with the term or
+     * whose name contains it (or, with $includeEmail, whose email starts
+     * with it). Searched on the small students/users tables first so the
+     * applications query only filters by id instead of running a nested
+     * exists for every application row.
+     *
+     * @return list<int>
+     */
+    protected function studentIdsMatching(string $term, bool $includeEmail = false): array
+    {
+        $term = trim($term);
+
+        $ids = Student::query()
+            ->where(function (Builder $query) use ($term, $includeEmail) {
+                $query->where('registration_no', 'like', $term.'%')
+                    ->orWhereIn('user_id', User::query()
+                        ->withoutGlobalScopes()
+                        ->select('id')
+                        ->where(function (Builder $query) use ($term, $includeEmail) {
+                            $query->where('name', 'like', '%'.$term.'%');
+
+                            if ($includeEmail) {
+                                $query->orWhere('email', 'like', $term.'%');
+                            }
+                        }));
+            })
+            ->pluck('students.id')
+            ->all();
+
+        return array_values(array_map(fn (mixed $id): int => (int) $id, $ids));
     }
 
     /**

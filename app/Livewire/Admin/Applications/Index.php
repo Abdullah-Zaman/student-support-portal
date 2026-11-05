@@ -10,6 +10,7 @@ use App\Enums\RoleName;
 use App\Models\Application;
 use App\Models\ApplicationCategory;
 use App\Models\Department;
+use App\Models\Student;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -134,12 +135,11 @@ class Index extends Component
             ->with(['category', 'student.user', 'unreadStudentResponses', 'latestAdminCorrespondence'])
             ->when($this->search !== '', function (Builder $query) {
                 $query->where(function (Builder $query) {
-                    $query->where('application_no', 'like', '%'.$this->search.'%')
-                        ->orWhereHas('student.user', fn (Builder $q) => $q->where('name', 'like', '%'.$this->search.'%'))
-                        ->orWhereHas('student', fn (Builder $q) => $q->where('registration_no', 'like', '%'.$this->search.'%'));
+                    $query->where('application_no', 'like', trim($this->search).'%')
+                        ->orWhereIn('student_id', $this->studentIdsMatching($this->search));
                 });
             })
-            ->when($this->hasStudentProfileFilters(), fn (Builder $query) => $query->whereHas('student', fn (Builder $query) => $this->applyStudentProfileFilters($query)))
+            ->when($this->hasStudentProfileFilters(), fn (Builder $query) => $query->whereIn('student_id', Student::query()->withoutGlobalScopes()->select('id')->tap(fn (Builder $students) => $this->applyStudentProfileFilters($students))))
             ->when($this->status !== '', fn (Builder $query) => $query->where('status', $this->status))
             ->when($this->priority !== '', fn (Builder $query) => $query->where('priority', $this->priority))
             ->when($this->category_id !== '', fn (Builder $query) => $query->where('category_id', $this->category_id))
