@@ -232,7 +232,7 @@ test('an active student gets both database and mail channels', function () {
     expect($notification->via($student))->toBe(['database', 'mail']);
 });
 
-test('a student notification mail is branded with the subject prefix, reply-to and a button to the application', function () {
+test('a student notification mail is branded with the subject prefix, no reply-to and a button to the application', function () {
     $department = Department::factory()->create();
     $student = createStudentUser($department);
     $application = createApplicationInDepartment($department, $student);
@@ -240,9 +240,9 @@ test('a student notification mail is branded with the subject prefix, reply-to a
     $mail = (new ApplicationClosed($application))->toMail($student);
 
     expect($mail->subject)->toBe(config('mail.subject_prefix').' '.__('Application closed'));
-    expect($mail->replyTo[0][0])->toBe(config('mail.reply_to.address'));
+    expect($mail->replyTo)->toBeEmpty();
     expect($mail->actionUrl)->toBe(route('student.applications.show', $application));
-    expect($mail->outroLines)->toContain('This is an automated email. Replies to this address are not received. For any query, log in to the portal.');
+    expect($mail->outroLines)->toContain('Superior University, SE Department. This is an automated email, please do not reply. For any query, log in to the portal.');
 });
 
 test('the branded mail layout actually renders, with the logo and a view-application button', function () {
