@@ -4,8 +4,10 @@ namespace App\Livewire\Reviewer\Applications;
 
 use App\Concerns\FiltersByStudentProfile;
 use App\Enums\ApplicationStatus;
+use App\Enums\CorrespondenceType;
 use App\Enums\RoleName;
 use App\Models\Application;
+use App\Models\CorrespondenceMessage;
 use App\Models\Program;
 use App\Models\Student;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -13,6 +15,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -75,7 +78,7 @@ class Index extends Component
         $role = $this->role();
 
         return Application::query()
-            ->forwardedTo(Auth::user())
+            ->withinReviewerScope(Auth::user())
             ->with([
                 'category',
                 'student.user',
@@ -83,11 +86,35 @@ class Index extends Component
                 'forwards' => fn ($query) => $query->where('to_party', $role)->latest('id'),
                 'remarks' => fn ($query) => $query->where('from_party', $role)->latest('id'),
             ])
-            ->withMax(['forwards as forwarded_at' => fn (Builder $query) => $query->where('to_party', $role)], 'created_at')
+            ->joinSub($this->forwardedMessages($role), 'latest_forwards', 'latest_forwards.application_id', '=', 'applications.id')
+            ->select('applications.*', 'latest_forwards.forwarded_at')
             ->when($this->status !== '', fn (Builder $query) => $query->where('status', $this->status))
             ->when($this->hasStudentProfileFilters(), fn (Builder $query) => $query->whereHas('student', fn (Builder $query) => $this->applyStudentProfileFilters($query)))
             ->orderByDesc('forwarded_at')
             ->paginate(15);
+    }
+
+    /**
+     * One row per application the reviewer may see, with the date of the
+     * latest forward to their role (null when only visible through a
+     * conversation they take part in).
+     *
+     * @return Builder<CorrespondenceMessage>
+     */
+    private function forwardedMessages(string $role, bool $withDate = true): Builder
+    {
+        $userId = Auth::id();
+
+        return CorrespondenceMessage::query()
+            ->when(
+                $withDate,
+                fn (Builder $query) => $query->selectRaw('application_id, max(case when to_party = ? and type = ? then created_at end) as forwarded_at', [$role, CorrespondenceType::Forward->value]),
+                fn (Builder $query) => $query->select('application_id'),
+            )
+            ->where(fn (Builder $query) => $query
+                ->where('to_party', $role)
+                ->orWhereIn('id', DB::table('correspondence_message_participants')->select('correspondence_message_id')->where('user_id', $userId)))
+            ->groupBy('application_id');
     }
 
     /**
@@ -131,10 +158,12 @@ class Index extends Component
     #[Computed]
     public function batches(): array
     {
-        $batches = Student::query()
-            ->whereHas('applications', fn (Builder $query) => $query->forwardedTo(Auth::user()))
+        $batches = Application::query()
+            ->withinReviewerScope(Auth::user())
+            ->whereIn('applications.id', $this->forwardedMessages($this->role(), false))
+            ->join('students', 'students.id', '=', 'applications.student_id')
             ->distinct()
-            ->pluck('batch')
+            ->pluck('students.batch')
             ->sortByDesc(fn (string $batch) => substr($batch, 1).($batch[0] === 'F' ? '1' : '0'))
             ->values()
             ->all();

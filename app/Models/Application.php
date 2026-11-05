@@ -405,6 +405,26 @@ class Application extends Model
     }
 
     /**
+     * Application ids with a message to the party or readable by the
+     * reviewer, as two index-friendly selects joined by a union.
+     *
+     * @return list<int>
+     */
+    private static function forwardedApplicationIdsQuery(CorrespondenceParty $party, User $reviewer): array
+    {
+        $addressed = CorrespondenceMessage::query()
+            ->select('application_id')
+            ->where('to_party', $party);
+
+        $readable = CorrespondenceMessage::query()
+            ->select('correspondence_messages.application_id')
+            ->join('correspondence_message_participants', 'correspondence_message_participants.correspondence_message_id', '=', 'correspondence_messages.id')
+            ->where('correspondence_message_participants.user_id', $reviewer->id);
+
+        return array_values($addressed->union($readable)->pluck('application_id')->map(fn (mixed $id): int => (int) $id)->unique()->all());
+    }
+
+    /**
      * Applications forwarded to the given HOD or Dean: an HOD sees those
      * forwarded to the HOD of their own department, a Dean those
      * forwarded to the Dean from a department of their own faculty. Any
@@ -415,14 +435,27 @@ class Application extends Model
      */
     public function scopeForwardedTo(Builder $query, User $reviewer): Builder
     {
+        $party = $reviewer->hasRole(RoleName::Dean->value) ? CorrespondenceParty::Dean : CorrespondenceParty::Hod;
+
+        return $query->withinReviewerScope($reviewer)
+            ->whereIn($query->qualifyColumn('id'), self::forwardedApplicationIdsQuery($party, $reviewer));
+    }
+
+    /**
+     * Applications of the HOD's department or of the Dean's faculty; no
+     * rows for anyone else. The forward lookup is separate (forwardedTo).
+     *
+     * @param  Builder<Application>  $query
+     * @return Builder<Application>
+     */
+    public function scopeWithinReviewerScope(Builder $query, User $reviewer): Builder
+    {
         if ($reviewer->hasRole(RoleName::Hod->value) && $reviewer->department_id !== null) {
-            return $query->where($query->qualifyColumn('department_id'), $reviewer->department_id)
-                ->whereHas('correspondence', fn (Builder $query) => $query->where('to_party', CorrespondenceParty::Hod)->orWhere(fn (Builder $query) => $query->readableBy($reviewer)));
+            return $query->where($query->qualifyColumn('department_id'), $reviewer->department_id);
         }
 
         if ($reviewer->hasRole(RoleName::Dean->value) && $reviewer->faculty_id !== null) {
-            return $query->whereHas('department', fn (Builder $query) => $query->where('faculty_id', $reviewer->faculty_id))
-                ->whereHas('correspondence', fn (Builder $query) => $query->where('to_party', CorrespondenceParty::Dean)->orWhere(fn (Builder $query) => $query->readableBy($reviewer)));
+            return $query->whereIn($query->qualifyColumn('department_id'), Department::query()->select('id')->where('faculty_id', $reviewer->faculty_id));
         }
 
         return $query->whereRaw('1 = 0');
