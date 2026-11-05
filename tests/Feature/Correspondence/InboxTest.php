@@ -160,6 +160,7 @@ function inboxQueryCount(int $conversations): int
         ])->participants()->attach([$hod->id]);
     }
 
+    app()->forgetInstance('settings.request-memo');
     DB::flushQueryLog();
     DB::enableQueryLog();
     Livewire::actingAs($hod)->test(Inbox::class)->assertSee('Admin Officer, office');
