@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CorrespondenceParty;
+use App\Support\Correspondence\AddressNames;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -133,36 +134,36 @@ class CorrespondenceConversation extends Model
     }
 
     /**
-     * "Zeeshan Ahmed ↔ HOD": the viewer's counterpart, by name when it
-     * is a portal user.
+     * Gmail-style title: the distinct senders of the messages this viewer
+     * can read, in order of first appearance, with the viewer as "me".
+     * Senders are named like the To/CC lines: staff by role, office
+     * contacts by name, unknown addresses as they are.
      */
     public function titleFor(User $viewer): string
     {
-        $viewerParty = CorrespondenceParty::forRole($viewer->staffRole());
+        $messages = $this->messages()
+            ->readableBy($viewer)
+            ->orderBy('id')
+            ->get(['id', 'conversation_id', 'from_user_id', 'from_party', 'from_email']);
 
-        if ($viewerParty === null || ! $this->involves($viewerParty)) {
+        $names = app(AddressNames::class)->for(
+            $this->application,
+            $messages->whereNull('from_user_id')->pluck('from_email')->all(),
+        );
+
+        $senders = $messages
+            ->map(fn (CorrespondenceMessage $message): string => match (true) {
+                $message->from_user_id === $viewer->id => __('me'),
+                $message->from_email !== null && $message->from_email !== '' => $names[mb_strtolower(trim($message->from_email))] ?? $message->from_email,
+                default => __($message->from_party->label()),
+            })
+            ->unique()
+            ->values();
+
+        if ($senders->isEmpty()) {
             return __($this->party_a->label()).' ↔ '.__($this->party_b->label());
         }
 
-        $counterpart = $this->counterpartOf($viewerParty);
-        $name = $this->counterpartUser($counterpart, $viewer)?->name;
-
-        return $name !== null ? $name.' ('.__($counterpart->label()).')' : __($counterpart->label());
-    }
-
-    private function counterpartUser(CorrespondenceParty $counterpart, User $viewer): ?User
-    {
-        $message = $this->messages()
-            ->readableBy($viewer)
-            ->where(fn (Builder $query) => $query->where('from_party', $counterpart)->whereNotNull('from_user_id')
-                ->orWhere(fn (Builder $query) => $query->where('to_party', $counterpart)->whereNotNull('to_user_id')))
-            ->latest('id')
-            ->first();
-
-        if ($message === null) {
-            return null;
-        }
-
-        return $message->from_party === $counterpart ? $message->sender : $message->recipient;
+        return $senders->implode(', ');
     }
 }

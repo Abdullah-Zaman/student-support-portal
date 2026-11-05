@@ -412,3 +412,36 @@ test('the To and CC lines show names for known addresses and the raw address onl
         ->assertDontSeeText($s['dean']->email)
         ->assertDontSeeText($studentUser->email);
 });
+
+test('a conversation title lists only the senders the viewer can read, with the viewer as me', function () {
+    $s = ccSetup();
+    $office = Office::factory()->create(['department_id' => $s['application']->department_id, 'name' => 'Examination']);
+    OfficeContact::factory()->create(['office_id' => $office->id, 'name' => 'Exam Controller', 'email' => 'exam.office@superior.edu.pk']);
+
+    $forward = forwardToHodWithCc($s, ['dean']);
+    $conversation = $forward->conversation;
+
+    $imported = CorrespondenceMessage::factory()->create([
+        'application_id' => $s['application']->id,
+        'conversation_id' => $conversation->id,
+        'type' => CorrespondenceType::ImportedEmail,
+        'author_id' => $s['hod']->id,
+        'from_party' => CorrespondenceParty::Office,
+        'from_user_id' => null,
+        'from_email' => 'exam.office@superior.edu.pk',
+        'to_party' => CorrespondenceParty::Hod,
+        'to_user_id' => $s['hod']->id,
+        'to_email' => $s['hod']->email,
+        'is_imported' => true,
+    ]);
+    $imported->participants()->attach([$s['hod']->id]);
+
+    expect($conversation->titleFor($s['dean']))->toBe('Admin Officer')
+        ->and($conversation->titleFor($s['admin']))->toBe('me')
+        ->and($conversation->titleFor($s['hod']))->toBe('Admin Officer, Exam Controller (Examination)');
+
+    Livewire::actingAs($s['dean'])
+        ->test(Thread::class, ['application' => $s['application']])
+        ->assertSeeText('Admin Officer')
+        ->assertDontSeeText('↔');
+});

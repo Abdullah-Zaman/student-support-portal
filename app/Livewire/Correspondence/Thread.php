@@ -20,13 +20,13 @@ use App\Models\CorrespondenceConversation;
 use App\Models\CorrespondenceMessage;
 use App\Models\OfficeContact;
 use App\Models\User;
+use App\Support\Correspondence\AddressNames;
 use App\Support\Correspondence\CorrespondenceInbox;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -208,51 +208,7 @@ class Thread extends Component
             ->values()
             ->all();
 
-        if ($addresses === []) {
-            return [];
-        }
-
-        $names = [];
-
-        foreach (OfficeContact::query()->with('office')->whereIn(DB::raw('LOWER(email)'), $addresses)->orderBy('is_active')->get() as $contact) {
-            $names[mb_strtolower($contact->email)] = $contact->name.($contact->office !== null ? ' ('.$contact->office->name.')' : '');
-        }
-
-        $student = $this->application->student?->user;
-
-        if ($student !== null) {
-            $names[mb_strtolower($student->email)] = $student->name;
-        }
-
-        $registrar = ForwardApplication::registrarEmail();
-
-        if ($registrar !== null) {
-            $names[mb_strtolower($registrar)] = __(CorrespondenceParty::Registrar->label());
-        }
-
-        $staff = User::query()
-            ->where(fn ($query) => $query
-                ->whereIn(DB::raw('LOWER(email)'), $addresses)
-                ->orWhereIn(DB::raw('LOWER(mail_to_email)'), $addresses)
-                ->orWhereHas('googleAccount', fn ($account) => $account->whereIn(DB::raw('LOWER(google_email)'), $addresses)))
-            ->with(['googleAccount', 'roles'])
-            ->get();
-
-        foreach ($staff as $member) {
-            $party = CorrespondenceParty::forRole($member->staffRole());
-
-            if ($party === null) {
-                continue;
-            }
-
-            foreach ([$member->email, $member->mail_to_email, $member->googleAccount?->google_email] as $address) {
-                if ($address !== null && $address !== '') {
-                    $names[mb_strtolower($address)] = __($party->label());
-                }
-            }
-        }
-
-        return $names;
+        return app(AddressNames::class)->for($this->application, $addresses);
     }
 
     /**
