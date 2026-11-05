@@ -257,27 +257,32 @@ test('the Admin Officer sees one neutral line for a forward between others, neve
         ->assertDontSee('ali@superior.edu.pk');
 });
 
-test('the student only sees the destinations they may know, never offices or notes', function () {
+test('the student sees the roles and office names a forward went to, never people, emails or notes', function () {
     fakeGmailApi();
     $s = multiForwardSetup();
+    $hr = Office::factory()->create(['department_id' => $s['application']->department_id, 'name' => 'HR', 'available_to_hod' => true]);
+    $hrContact = OfficeContact::factory()->create(['office_id' => $hr->id, 'name' => 'Nadia Hussain', 'email' => 'nadia@superior.edu.pk']);
 
     Livewire::actingAs($s['admin'])
         ->test(AdminShow::class, ['application' => $s['application']])
-        ->set('forward_recipients', ['hod', 'registrar', 'contact:'.$s['ali']->id])
+        ->set('forward_recipients', ['hod', 'registrar', 'contact:'.$s['ali']->id, 'contact:'.$s['sara']->id, 'contact:'.$hrContact->id])
         ->set('forward_note', 'STAFF-ONLY-NOTE')
         ->call('forward');
 
     $event = ApplicationEvent::query()->where('event_type', ApplicationEventType::Forwarded)->sole();
 
     expect($event->visible_to_student)->toBeTrue()
-        ->and($event->timelineDescription())->toBe('Forwarded to the HOD and Registrar.')
+        ->and($event->timelineDescription())->toBe('Forwarded to HOD, Registrar, Accounts and HR.')
         ->and($event->timelineDescription(forStaff: true))->toBe('Forwarded to the HOD, Registrar and Office.');
 
     $this->actingAs($s['application']->student->user)
         ->get(route('student.applications.show', $s['application']))
-        ->assertSee('Forwarded to the HOD and Registrar.')
-        ->assertDontSee('Accounts')
+        ->assertSee('Forwarded to HOD, Registrar, Accounts and HR.')
+        ->assertDontSee('Ali Raza')
+        ->assertDontSee('Sara Khan')
+        ->assertDontSee('Nadia Hussain')
         ->assertDontSee('ali@superior.edu.pk')
+        ->assertDontSee('nadia@superior.edu.pk')
         ->assertDontSee('STAFF-ONLY-NOTE');
 
     $this->actingAs(createSuperAdmin())
@@ -341,4 +346,22 @@ test('sending the same forward twice does not repeat it', function () {
     expect(newForwards($s)->count())->toBe(2)
         ->and(multiForwardEmails())->toHaveCount(1)
         ->and(ApplicationEvent::query()->where('event_type', ApplicationEventType::Forwarded)->count())->toBe(1);
+});
+
+test('a forward to offices only still shows on the student timeline with just the office names', function () {
+    fakeGmailApi();
+    $s = multiForwardSetup();
+
+    Livewire::actingAs($s['admin'])
+        ->test(AdminShow::class, ['application' => $s['application']])
+        ->set('forward_recipients', ['contact:'.$s['ali']->id])
+        ->set('forward_note', 'OFFICE-ONLY-NOTE')
+        ->call('forward');
+
+    $this->actingAs($s['application']->student->user)
+        ->get(route('student.applications.show', $s['application']))
+        ->assertSee('Forwarded to Accounts.')
+        ->assertDontSee('Ali Raza')
+        ->assertDontSee('ali@superior.edu.pk')
+        ->assertDontSee('OFFICE-ONLY-NOTE');
 });

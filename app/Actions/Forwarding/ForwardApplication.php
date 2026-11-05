@@ -141,7 +141,7 @@ class ForwardApplication
             CorrespondenceType::Forward,
             $note,
             $idempotencyKey,
-            onLead: fn () => $this->recordForwardOnApplication($application, $sender, $fromParty, $targets),
+            onLead: fn () => $this->recordForwardOnApplication($application, $sender, $fromParty, $targets, $this->officeNames($resolved['to'])),
         );
 
         $lead = $messages->first();
@@ -364,18 +364,37 @@ class ForwardApplication
     }
 
     /**
+     * The distinct office names (never contact names or emails) among the
+     * To recipients, for the student's timeline.
+     *
+     * @param  BaseCollection<int, ResolvedRecipient>  $recipients
+     * @return list<string>
+     */
+    private function officeNames(BaseCollection $recipients): array
+    {
+        return array_values(
+            $recipients
+                ->map(fn (array $recipient) => $recipient['office']['to_office_name'] ?? null)
+                ->filter()
+                ->unique()
+                ->all()
+        );
+    }
+
+    /**
      * The application's "with …" marker and the one forwarded event. The
-     * student sees the event unless every target is the Admin Officer or
-     * an office.
+     * student sees every forward (naming only the roles and offices)
+     * unless it only goes back to the Admin Officer.
      *
      * @param  BaseCollection<int, ForwardTarget>  $targets
+     * @param  list<string>  $officeNames
      */
-    private function recordForwardOnApplication(Application $application, User $sender, CorrespondenceParty $fromParty, BaseCollection $targets): void
+    private function recordForwardOnApplication(Application $application, User $sender, CorrespondenceParty $fromParty, BaseCollection $targets, array $officeNames = []): void
     {
-        $studentVisible = $targets->first(fn (ForwardTarget $target) => ! in_array($target, [ForwardTarget::AdminOfficer, ForwardTarget::Office], true));
+        $marker = $targets->first(fn (ForwardTarget $target) => ! in_array($target, [ForwardTarget::AdminOfficer, ForwardTarget::Office], true));
 
-        if ($studentVisible !== null || $targets->contains(ForwardTarget::AdminOfficer)) {
-            $application->update(['forwarded_to' => $studentVisible]);
+        if ($marker !== null || $targets->contains(ForwardTarget::AdminOfficer)) {
+            $application->update(['forwarded_to' => $marker]);
         }
 
         ApplicationEvent::create([
@@ -384,7 +403,8 @@ class ForwardApplication
             'event_type' => ApplicationEventType::Forwarded,
             'from_value' => $fromParty->value,
             'to_value' => $targets->map(fn (ForwardTarget $target) => $target->value)->implode(','),
-            'visible_to_student' => $studentVisible !== null,
+            'meta' => $officeNames !== [] ? ['offices' => $officeNames] : null,
+            'visible_to_student' => $targets->contains(fn (ForwardTarget $target) => $target !== ForwardTarget::AdminOfficer),
         ]);
     }
 

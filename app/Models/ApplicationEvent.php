@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 
 /**
  * @property ApplicationEventType $event_type
+ * @property array<string, mixed>|null $meta
  */
 class ApplicationEvent extends Model
 {
@@ -70,7 +71,7 @@ class ApplicationEvent extends Model
             ApplicationEventType::Resolved => __(':number was marked resolved.', ['number' => $applicationNo]),
             ApplicationEventType::Closed => __(':number was closed.', ['number' => $applicationNo]),
             ApplicationEventType::Rejected => __(':number was rejected.', ['number' => $applicationNo]),
-            ApplicationEventType::Forwarded => __(':number was forwarded to the :target for review.', ['number' => $applicationNo, 'target' => $this->forwardTargetLabel()]),
+            ApplicationEventType::Forwarded => __(':number was forwarded to :target for review.', ['number' => $applicationNo, 'target' => $this->forwardTargetLabel()]),
             ApplicationEventType::Reopened => __(':number was reopened.', ['number' => $applicationNo]),
         };
     }
@@ -99,7 +100,7 @@ class ApplicationEvent extends Model
             ApplicationEventType::Resolved => __('Application resolved.'),
             ApplicationEventType::Closed => __('Application closed.'),
             ApplicationEventType::Rejected => __('Application rejected.'),
-            ApplicationEventType::Forwarded => __('Forwarded to the :target.', ['target' => $this->forwardTargetLabel($forStaff)]),
+            ApplicationEventType::Forwarded => __('Forwarded to :target.', ['target' => $this->forwardTargetLabel($forStaff)]),
             ApplicationEventType::Reopened => $forStaff
                 ? __('Application reopened (was :from).', ['from' => self::humanizeValue((string) $this->from_value)])
                 : __('Application reopened and under review again.'),
@@ -114,24 +115,31 @@ class ApplicationEvent extends Model
      */
     private function forwardTargetLabel(bool $forStaff = false): string
     {
-        $targets = collect(explode(',', (string) $this->to_value))
+        $forStudent = ! $forStaff && $this->visible_to_student;
+        $offices = $forStudent ? array_values(array_filter((array) ($this->meta['offices'] ?? []), 'is_string')) : [];
+
+        $labels = collect(explode(',', (string) $this->to_value))
             ->map(fn (string $value) => ForwardTarget::tryFrom($value))
             ->filter()
             ->unique()
             ->when(
-                ! $forStaff && $this->visible_to_student,
-                fn ($targets) => $targets->reject(fn (ForwardTarget $target) => in_array($target, [ForwardTarget::AdminOfficer, ForwardTarget::Office], true)),
+                $forStudent,
+                fn ($targets) => $targets->reject(fn (ForwardTarget $target) => $target === ForwardTarget::AdminOfficer
+                    || ($target === ForwardTarget::Office && $offices !== [])),
             )
             ->map(fn (ForwardTarget $target) => $target->label())
+            ->merge($offices)
             ->values();
 
-        if ($targets->isEmpty()) {
+        if ($labels->isEmpty()) {
             return self::humanizeValue((string) $this->to_value);
         }
 
-        return $targets->count() === 1
-            ? $targets->first()
-            : $targets->slice(0, -1)->join(', ').' '.__('and').' '.$targets->last();
+        $list = $labels->count() === 1
+            ? $labels->first()
+            : $labels->slice(0, -1)->join(', ').' '.__('and').' '.$labels->last();
+
+        return $offices === [] ? __('the :target', ['target' => $list]) : $list;
     }
 
     /**
