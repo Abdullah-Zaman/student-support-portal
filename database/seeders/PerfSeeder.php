@@ -136,6 +136,7 @@ class PerfSeeder extends Seeder
                     'registration_no' => $registrationNo,
                     'program_id' => $programs[$programCode],
                     'batch' => $batch,
+                    'onboarding_exempt' => 1,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
