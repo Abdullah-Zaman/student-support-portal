@@ -19,12 +19,14 @@ use App\Models\Application;
 use App\Models\CorrespondenceConversation;
 use App\Models\CorrespondenceMessage;
 use App\Models\OfficeContact;
+use App\Models\User;
 use App\Support\Correspondence\CorrespondenceInbox;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -57,6 +59,7 @@ use Livewire\WithFileUploads;
  * @property-read string|null $inboxNotice
  * @property-read bool $canRefreshReplies
  * @property-read CorrespondenceMessage|null $replyingTo
+ * @property-read array<string, string> $addressNames
  */
 class Thread extends Component
 {
@@ -184,6 +187,85 @@ class Thread extends Component
             ->orderBy('created_at')
             ->orderBy('id')
             ->get();
+    }
+
+    /**
+     * A friendly name for every email address shown on the open messages
+     * (To, CC and sender): the portal staff role, the Registrar, an office
+     * contact or the application's student. Unknown addresses are absent so
+     * the view shows them as they are. Keys are lower case.
+     *
+     * @return array<string, string>
+     */
+    #[Computed]
+    public function addressNames(): array
+    {
+        $addresses = $this->messages
+            ->flatMap(fn (CorrespondenceMessage $message) => [$message->from_email, ...$message->allToEmails(), ...($message->cc_emails ?? [])])
+            ->filter(fn (?string $address) => $address !== null && trim($address) !== '')
+            ->map(fn (string $address) => mb_strtolower(trim($address)))
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($addresses === []) {
+            return [];
+        }
+
+        $names = [];
+
+        foreach (OfficeContact::query()->with('office')->whereIn(DB::raw('LOWER(email)'), $addresses)->orderBy('is_active')->get() as $contact) {
+            $names[mb_strtolower($contact->email)] = $contact->name.($contact->office !== null ? ' ('.$contact->office->name.')' : '');
+        }
+
+        $student = $this->application->student?->user;
+
+        if ($student !== null) {
+            $names[mb_strtolower($student->email)] = $student->name;
+        }
+
+        $registrar = ForwardApplication::registrarEmail();
+
+        if ($registrar !== null) {
+            $names[mb_strtolower($registrar)] = __(CorrespondenceParty::Registrar->label());
+        }
+
+        $staff = User::query()
+            ->where(fn ($query) => $query
+                ->whereIn(DB::raw('LOWER(email)'), $addresses)
+                ->orWhereIn(DB::raw('LOWER(mail_to_email)'), $addresses)
+                ->orWhereHas('googleAccount', fn ($account) => $account->whereIn(DB::raw('LOWER(google_email)'), $addresses)))
+            ->with(['googleAccount', 'roles'])
+            ->get();
+
+        foreach ($staff as $member) {
+            $party = CorrespondenceParty::forRole($member->staffRole());
+
+            if ($party === null) {
+                continue;
+            }
+
+            foreach ([$member->email, $member->mail_to_email, $member->googleAccount?->google_email] as $address) {
+                if ($address !== null && $address !== '') {
+                    $names[mb_strtolower($address)] = __($party->label());
+                }
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Comma-separated names for a list of addresses, falling back to the
+     * raw address when it is not known.
+     *
+     * @param  array<int, string>  $addresses
+     */
+    public function addressList(array $addresses): string
+    {
+        return collect($addresses)
+            ->map(fn (string $address) => $this->addressNames[mb_strtolower(trim($address))] ?? $address)
+            ->implode(', ');
     }
 
     /**

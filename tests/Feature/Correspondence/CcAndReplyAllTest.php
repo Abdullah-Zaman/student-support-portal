@@ -382,3 +382,33 @@ test('a malformed recipient in a reply shows a friendly message, never a field k
 
     expect($component->errors()->get('reply_to.0'))->toBe(['One of the recipients is not valid. Remove it and choose again.']);
 });
+
+test('the To and CC lines show names for known addresses and the raw address only for unknown ones', function () {
+    $s = ccSetup();
+    $office = Office::factory()->create(['department_id' => $s['application']->department_id, 'name' => 'Examination']);
+    OfficeContact::factory()->create(['office_id' => $office->id, 'name' => 'Exam Controller', 'email' => 'Exam.Office@superior.edu.pk']);
+    $studentUser = $s['application']->student->user;
+
+    $imported = CorrespondenceMessage::factory()->create([
+        'application_id' => $s['application']->id,
+        'type' => CorrespondenceType::ImportedEmail,
+        'author_id' => $s['hod']->id,
+        'from_party' => CorrespondenceParty::Office,
+        'from_user_id' => null,
+        'from_email' => 'exam.office@superior.edu.pk',
+        'to_party' => CorrespondenceParty::Hod,
+        'to_user_id' => $s['hod']->id,
+        'to_email' => $s['hod']->email,
+        'to_emails' => [$s['hod']->email],
+        'cc_emails' => [$s['dean']->email, $studentUser->email, 'outsider@example.com'],
+        'is_imported' => true,
+    ]);
+    $imported->participants()->attach([$s['hod']->id]);
+
+    Livewire::actingAs($s['hod'])
+        ->test(Thread::class, ['application' => $s['application']])
+        ->call('selectConversation', $imported->conversation_id)
+        ->assertSeeText('From Exam Controller (Examination) to HOD, CC Dean, '.$studentUser->name.', outsider@example.com')
+        ->assertDontSeeText($s['dean']->email)
+        ->assertDontSeeText($studentUser->email);
+});
