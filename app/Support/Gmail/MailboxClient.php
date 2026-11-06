@@ -167,7 +167,71 @@ class MailboxClient
     public function send(User $user, Email $email, bool $confirmed = false, ?string $threadId = null): GmailSentMessage
     {
         $this->accountFor($user);
+        $this->assertMaySend($user, $email, $confirmed);
 
+        $sent = $this->sender->send($user, $email, $threadId);
+
+        $this->recordSent($user);
+
+        return $sent;
+    }
+
+    /**
+     * Checks the recipient rules and sending limits, then saves the email
+     * as a Gmail draft (nothing is sent) and returns the draft id. The
+     * portal later sends that draft by its id alone.
+     *
+     * @throws AuthorizationException when the user may not use the mailbox
+     * @throws MailboxSendBlocked when a recipient cap or sending limit stops it
+     * @throws MailboxSendNeedsConfirmation when many recipients and not confirmed
+     * @throws GmailNotConnected when the mailbox must be (re)connected
+     * @throws RequestException when Gmail rejects the message
+     * @throws ConnectionException when Google cannot be reached
+     */
+    public function createDraftToSend(User $user, Email $email, bool $confirmed = false, ?string $threadId = null): string
+    {
+        $this->accountFor($user);
+        $this->assertMaySend($user, $email, $confirmed);
+
+        return $this->sender->createDraft($user, $email, $threadId);
+    }
+
+    /**
+     * Sends a Gmail draft by id. False when the draft no longer exists
+     * (it was undone or already sent), in which case nothing is counted.
+     *
+     * @throws AuthorizationException when the user may not use the mailbox
+     * @throws MailboxSendBlocked when a sending limit stops it
+     * @throws GmailNotConnected when the mailbox must be (re)connected
+     * @throws RequestException when Gmail rejects the request
+     * @throws ConnectionException when Google cannot be reached
+     */
+    public function sendDraft(User $user, string $draftId): bool
+    {
+        $this->accountFor($user);
+        $this->assertWithinLimits($user);
+
+        try {
+            $this->post($user, 'drafts/send', ['id' => $draftId]);
+        } catch (RequestException $exception) {
+            if ($exception->response->status() === 404) {
+                return false;
+            }
+
+            throw $exception;
+        }
+
+        $this->recordSent($user);
+
+        return true;
+    }
+
+    /**
+     * @throws MailboxSendBlocked
+     * @throws MailboxSendNeedsConfirmation
+     */
+    private function assertMaySend(User $user, Email $email, bool $confirmed): void
+    {
         $recipients = count($email->getTo()) + count($email->getCc()) + count($email->getBcc());
 
         if ($recipients < 1) {
@@ -182,6 +246,14 @@ class MailboxClient
             throw new MailboxSendNeedsConfirmation($recipients);
         }
 
+        $this->assertWithinLimits($user);
+    }
+
+    /**
+     * @throws MailboxSendBlocked
+     */
+    private function assertWithinLimits(User $user): void
+    {
         $hourKey = 'mailbox-send-hour:'.$user->id;
         $dayKey = 'mailbox-send-day:'.$user->id;
 
@@ -191,19 +263,20 @@ class MailboxClient
 
             throw new MailboxSendBlocked(__('You have reached the sending limit. Try again later.'));
         }
+    }
 
-        $sent = $this->sender->send($user, $email, $threadId);
+    private function recordSent(User $user): void
+    {
+        $hourKey = 'mailbox-send-hour:'.$user->id;
 
         RateLimiter::hit($hourKey, 3600);
-        RateLimiter::hit($dayKey, 86400);
+        RateLimiter::hit('mailbox-send-day:'.$user->id, 86400);
 
         $lastHour = RateLimiter::attempts($hourKey);
 
         if ($lastHour >= (int) config('mailbox.send.alert_per_hour')) {
             $this->alertSuperAdmins($user, $lastHour, limitReached: false);
         }
-
-        return $sent;
     }
 
     /**

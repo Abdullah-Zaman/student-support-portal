@@ -23,6 +23,8 @@ class GmailSender
 {
     public const SEND_URL = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart';
 
+    public const DRAFT_URL = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/drafts?uploadType=multipart';
+
     public const TOKEN_URL = GmailAccessToken::TOKEN_URL;
 
     public const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
@@ -38,6 +40,42 @@ class GmailSender
      * @throws ConnectionException when Google cannot be reached
      */
     public function send(User $sender, Email $email, ?string $threadId = null): GmailSentMessage
+    {
+        $account = $this->prepare($sender, $email);
+
+        return $this->deliver($account, $email, $threadId);
+    }
+
+    /**
+     * Saves the finished email as a Gmail draft in the sender's own mailbox
+     * (the same guard, From address and redirect as a direct send apply) and
+     * returns the draft id. Nothing is sent.
+     *
+     * @throws GmailSendBlocked when the non-production mail guard forbids sending
+     * @throws GmailNotConnected when the sender must (re)connect Gmail
+     * @throws RequestException when Gmail rejects the message
+     * @throws ConnectionException when Google cannot be reached
+     */
+    public function createDraft(User $sender, Email $email, ?string $threadId = null): string
+    {
+        $account = $this->prepare($sender, $email);
+
+        $response = $this->postDraft($this->accessToken($account), $email, $threadId);
+
+        if ($response->status() === 401) {
+            $response = $this->postDraft($this->accessToken($account, forceRefresh: true), $email, $threadId);
+        }
+
+        $response->throw();
+
+        return (string) $response->json('id');
+    }
+
+    /**
+     * @throws GmailSendBlocked
+     * @throws GmailNotConnected
+     */
+    private function prepare(User $sender, Email $email): GoogleAccount
     {
         $blockedReason = MailSafetyGuard::blockedReason();
 
@@ -58,7 +96,7 @@ class GmailSender
         $email->from(new Address($account->google_email, $sender->name));
         $this->applyAlwaysTo($email);
 
-        return $this->deliver($account, $email, $threadId);
+        return $account;
     }
 
     /**
@@ -127,12 +165,23 @@ class GmailSender
      */
     private function post(string $accessToken, Email $email, ?string $threadId): Response
     {
-        $boundary = 'portal-'.bin2hex(random_bytes(12));
-        $metadata = $threadId !== null ? ['threadId' => $threadId] : (object) [];
+        return $this->upload(self::SEND_URL, $accessToken, $email, $threadId === null ? [] : ['threadId' => $threadId]);
+    }
 
+    private function postDraft(string $accessToken, Email $email, ?string $threadId): Response
+    {
+        return $this->upload(self::DRAFT_URL, $accessToken, $email, $threadId === null ? [] : ['message' => ['threadId' => $threadId]]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    private function upload(string $url, string $accessToken, Email $email, array $metadata): Response
+    {
+        $boundary = 'portal-'.bin2hex(random_bytes(12));
         $body = "--{$boundary}\r\n"
             ."Content-Type: application/json; charset=UTF-8\r\n\r\n"
-            .json_encode($metadata)."\r\n"
+            .json_encode($metadata === [] ? (object) [] : $metadata)."\r\n"
             ."--{$boundary}\r\n"
             ."Content-Type: message/rfc822\r\n\r\n"
             .$email->toString()."\r\n"
@@ -140,7 +189,7 @@ class GmailSender
 
         return Http::withToken($accessToken)
             ->withBody($body, 'multipart/related; boundary='.$boundary)
-            ->post(self::SEND_URL);
+            ->post($url);
     }
 
     /**

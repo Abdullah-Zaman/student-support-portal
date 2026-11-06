@@ -13,13 +13,19 @@
                 if (this.left <= 0) {
                     clearInterval(this.timer);
                     this.counting = false;
-                    $wire.send();
+                    $wire.finish();
                 }
             }, 1000);
         },
-        undo() {
+        async undo() {
             clearInterval(this.timer);
             this.counting = false;
+            await $wire.undo();
+        },
+        async start() {
+            if (await $wire.send() === true) {
+                this.arm();
+            }
         },
     }"
 >
@@ -37,7 +43,7 @@
     @if ($confirmRecipients > 0)
         <div role="alert" class="flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" data-test="compose-confirm">
             <span>{{ __('This email goes to :count recipients. Confirm to send it.', ['count' => $confirmRecipients]) }}</span>
-            <flux:button size="sm" variant="primary" x-on:click="$wire.set('confirmed', true).then(() => arm())" data-test="compose-confirm-send">{{ __('Confirm and send') }}</flux:button>
+            <flux:button size="sm" variant="primary" x-on:click="$wire.set('confirmed', true).then(() => start())" data-test="compose-confirm-send">{{ __('Confirm and send') }}</flux:button>
         </div>
     @endif
 
@@ -82,9 +88,9 @@
             <flux:button
                 variant="primary"
                 x-show="! counting"
-                x-on:click="$wire.prepare().then((ok) => { if (ok === true) arm() })"
+                x-on:click="start()"
                 wire:loading.attr="disabled"
-                wire:target="prepare, send"
+                wire:target="send"
                 data-test="compose-send"
             >{{ __('Send') }}</flux:button>
 

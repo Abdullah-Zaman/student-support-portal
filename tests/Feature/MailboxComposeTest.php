@@ -1,13 +1,18 @@
 <?php
 
+use App\Jobs\SendMailboxDraft;
 use App\Livewire\Mailbox\Compose;
 use App\Models\GoogleAccount;
 use App\Models\User;
+use App\Support\Gmail\MailboxClient;
 use App\Support\Mailbox\InvalidOutgoingMail;
 use App\Support\Mailbox\OutgoingAddresses;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Sleep;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -15,6 +20,7 @@ use Livewire\Livewire;
 beforeEach(function () {
     createRoles();
     Sleep::fake();
+    Queue::fake();
     config(['mail.always_to' => null, 'mail.students_to' => null]);
 });
 
@@ -35,6 +41,8 @@ function fakeComposeGmail(array $headers = [], string $text = 'ORIGINAL-SECRET t
 {
     Http::preventStrayRequests();
     Http::fake([
+        'gmail.googleapis.com/upload/gmail/v1/users/me/drafts*' => Http::response(['id' => 'd1']),
+        'gmail.googleapis.com/gmail/v1/users/me/drafts/send' => Http::response(['id' => 'sent1', 'threadId' => 't1']),
         'gmail.googleapis.com/upload/gmail/v1/users/me/messages/send*' => Http::response(['id' => 'sent1', 'threadId' => 't1']),
         'gmail.googleapis.com/gmail/v1/users/me/drafts/*' => Http::response(['id' => 'r1']),
         'gmail.googleapis.com/gmail/v1/users/me/drafts' => Http::response(['id' => 'r1']),
@@ -63,7 +71,7 @@ function fakeComposeGmail(array $headers = [], string $text = 'ORIGINAL-SECRET t
 
 function sentMime(): string
 {
-    $sent = Http::recorded(fn (Request $request) => str_contains($request->url(), 'messages/send'));
+    $sent = Http::recorded(fn (Request $request) => str_contains($request->url(), 'users/me/drafts?uploadType'));
 
     return (string) $sent->last()[0]->body();
 }
@@ -80,9 +88,11 @@ test('sending a new email goes out from the user own Gmail and returns to Sent',
         ->set('to', 'Dr.Ali@Example.test; sara@example.test')
         ->set('subject', 'Hello there')
         ->set('body', 'Meeting at ten.')
-        ->call('prepare')->assertHasNoErrors()
         ->call('send')
         ->assertHasNoErrors()
+        ->assertSet('pendingDraftId', 'd1')
+        ->assertNoRedirect()
+        ->call('finish')
         ->assertRedirect(route('mailbox.index', ['folder' => 'sent']));
 
     $mime = sentMime();
@@ -105,7 +115,7 @@ test('a reply fills the recipients, quotes the original at send time and keeps t
         ->toContain('Approved.')->toContain('> ORIGINAL-SECRET text')
         ->and(json_encode($component->snapshot))->not->toContain('ORIGINAL-SECRET');
 
-    Http::assertSent(fn (Request $request) => str_contains($request->url(), 'messages/send') && str_contains($request->body(), '"threadId":"t1"'));
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), 'users/me/drafts?uploadType') && str_contains($request->body(), '"threadId":"t1"'));
 });
 
 test('reply all adds everyone else but not the user', function () {
@@ -167,7 +177,7 @@ test('line breaks and control characters are refused in recipients and subject, 
         ->call('send')
         ->assertHasErrors([$field]);
 
-    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'messages/send'));
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'users/me/drafts?uploadType'));
 })->with([
     'to with CRLF and Bcc' => ['to', "a@example.test\r\nBcc: evil@example.test"],
     'to with LF' => ['to', "a@example.test\nb@example.test"],
@@ -193,7 +203,7 @@ test('more recipients than the confirm threshold need a confirmation', function 
         ->assertNoRedirect()
         ->set('confirmed', true)
         ->call('send')
-        ->assertRedirect();
+        ->assertSet('pendingDraftId', 'd1');
 });
 
 test('the draft autosaves to Gmail Drafts only, creating then updating the same draft', function () {
@@ -211,7 +221,7 @@ test('the draft autosaves to Gmail Drafts only, creating then updating the same 
 
     Http::assertSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/users/me/drafts'));
     Http::assertSent(fn (Request $request) => $request->method() === 'PUT' && str_ends_with($request->url(), '/drafts/r1'));
-    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'messages/send'));
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'users/me/drafts?uploadType'));
 });
 
 test('an empty form is not saved as a draft', function () {
@@ -269,7 +279,7 @@ test('every action re-checks the policy once the mailbox is switched off', funct
     $hod->forceFill(['mailbox_enabled' => false])->save();
 
     $component->call('send')->assertForbidden();
-    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'messages/send'));
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'users/me/drafts?uploadType'));
 });
 
 test('address parsing is strict', function () {
@@ -277,4 +287,106 @@ test('address parsing is strict', function () {
         ->and(OutgoingAddresses::parseLeniently("ok@example.test, nope\r\nx@example.test"))->toBe(['ok@example.test', 'x@example.test'])
         ->and(fn () => OutgoingAddresses::parse('a@example.test>'))->toThrow(InvalidOutgoingMail::class)
         ->and(fn () => OutgoingAddresses::parse("a@example.test\0"))->toThrow(InvalidOutgoingMail::class);
+});
+
+test('Send queues a delayed job that holds only ids, and closing the tab does not cancel it', function () {
+    fakeComposeGmail();
+    $hod = composeHod();
+
+    Livewire::actingAs($hod)->test(Compose::class)
+        ->set('to', 'secret-recipient@example.test')
+        ->set('subject', 'SECRET-SUBJECT')
+        ->set('body', 'SECRET-BODY')
+        ->call('send')
+        ->assertReturned(true);
+
+    Queue::assertPushed(SendMailboxDraft::class, function (SendMailboxDraft $job) use ($hod): bool {
+        $payload = serialize($job);
+
+        return $job->userId === $hod->id && $job->draftId === 'd1'
+            && $job->delay->getTimestamp() - now()->getTimestamp() >= 9
+            && ! str_contains($payload, 'SECRET') && ! str_contains($payload, 'secret-recipient');
+    });
+
+    Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), 'drafts/send'));
+});
+
+test('Undo removes the Gmail draft so the queued job finds nothing to send', function () {
+    fakeComposeGmail();
+    $hod = composeHod();
+
+    Livewire::actingAs($hod)->test(Compose::class)
+        ->set('to', 'sara@example.test')
+        ->set('subject', 'Hi')
+        ->set('body', 'Text')
+        ->call('send')
+        ->assertSet('pendingDraftId', 'd1')
+        ->call('undo')
+        ->assertSet('pendingDraftId', '')
+        ->assertNoRedirect();
+
+    Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/drafts/d1'));
+});
+
+test('Undo after the draft was already sent goes to Sent instead of pretending it was stopped', function () {
+    Http::fake(['gmail.googleapis.com/gmail/v1/users/me/drafts/d1' => Http::response([], 404)]);
+    fakeComposeGmail();
+
+    Livewire::actingAs(composeHod())->test(Compose::class)
+        ->set('to', 'sara@example.test')
+        ->set('subject', 'Hi')
+        ->set('body', 'Text')
+        ->call('send')
+        ->call('undo')
+        ->assertRedirect(route('mailbox.index', ['folder' => 'sent']));
+});
+
+test('the job sends the draft by id and counts it, and does nothing for an undone draft', function () {
+    fakeComposeGmail();
+    $hod = composeHod();
+    $client = app(MailboxClient::class);
+
+    (new SendMailboxDraft($hod->id, 'd1'))->handle($client);
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), 'drafts/send') && $request['id'] === 'd1');
+    expect(RateLimiter::attempts('mailbox-send-hour:'.$hod->id))->toBe(1);
+});
+
+test('the job does nothing and counts nothing for an undone draft', function () {
+    Http::fake(['gmail.googleapis.com/gmail/v1/users/me/drafts/send' => Http::response([], 404)]);
+    fakeComposeGmail();
+    $hod = composeHod();
+
+    (new SendMailboxDraft($hod->id, 'gone'))->handle(app(MailboxClient::class));
+
+    expect(RateLimiter::attempts('mailbox-send-hour:'.$hod->id))->toBe(0);
+});
+
+test('the job refuses a user whose mailbox was switched off meanwhile', function () {
+    fakeComposeGmail();
+    $hod = composeHod();
+    $hod->forceFill(['mailbox_enabled' => false])->save();
+
+    expect(fn () => (new SendMailboxDraft($hod->id, 'd1'))->handle(app(MailboxClient::class)))
+        ->toThrow(AuthorizationException::class);
+
+    Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), 'drafts/send'));
+});
+
+test('the sending limit stops Send before any draft is created or job queued', function () {
+    fakeComposeGmail();
+    config(['mailbox.send.per_hour' => 1]);
+    $hod = composeHod();
+    RateLimiter::hit('mailbox-send-hour:'.$hod->id, 3600);
+
+    Livewire::actingAs($hod)->test(Compose::class)
+        ->set('to', 'sara@example.test')
+        ->set('subject', 'Hi')
+        ->set('body', 'Text')
+        ->call('send')
+        ->assertReturned(false)
+        ->assertSet('pendingDraftId', '');
+
+    Queue::assertNothingPushed();
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'users/me/drafts?uploadType'));
 });

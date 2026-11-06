@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Mailbox;
 
+use App\Jobs\SendMailboxDraft;
 use App\Models\User;
 use App\Support\Gmail\GmailMessageParser;
 use App\Support\Gmail\GmailNotConnected;
@@ -55,6 +56,9 @@ class Compose extends Component
 
     #[Locked]
     public int $originalAttachmentCount = 0;
+
+    #[Locked]
+    public string $pendingDraftId = '';
 
     public string $to = '';
 
@@ -136,24 +140,20 @@ class Compose extends Component
     }
 
     /**
-     * Checks the form and reports whether it may be sent, so the browser
-     * can start the undo countdown. Nothing is sent here.
+     * Saves the finished email as a Gmail draft and queues a delayed job
+     * that sends that draft by id (nothing but ids goes into the queue), so
+     * Undo can still stop it and closing the tab does not. Returns whether
+     * the countdown may start.
      */
-    public function prepare(): bool
+    public function send(OutgoingMailBuilder $builder): bool
     {
         $this->guard();
         $this->sendError = '';
         $this->confirmRecipients = 0;
-        $this->recipients();
-        $this->validateFields();
 
-        return true;
-    }
-
-    public function send(OutgoingMailBuilder $builder): void
-    {
-        $this->guard();
-        $this->sendError = '';
+        if ($this->pendingDraftId !== '') {
+            return false;
+        }
 
         [$to, $cc, $bcc] = $this->recipients();
         $this->validateFields();
@@ -169,7 +169,7 @@ class Compose extends Component
                 if ($original === null) {
                     $this->sendError = __('The email you are answering is not available any more.');
 
-                    return;
+                    return false;
                 }
             }
 
@@ -188,25 +188,80 @@ class Compose extends Component
                 attachments: $attachments,
             );
 
-            app(MailboxClient::class)->send($user, $email, $this->confirmed, $original?->threadId);
+            $draftId = app(MailboxClient::class)->createDraftToSend($user, $email, $this->confirmed, $original?->threadId);
         } catch (AuthorizationException $exception) {
             throw $exception;
         } catch (MailboxSendNeedsConfirmation $exception) {
             $this->confirmRecipients = $exception->recipientCount;
 
-            return;
+            return false;
         } catch (Throwable $exception) {
             $this->sendError = $this->messageFor($exception);
+
+            return false;
+        }
+
+        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $draftId) !== 1) {
+            $this->sendError = __('The email could not be sent. Try again.');
+
+            return false;
+        }
+
+        $this->pendingDraftId = $draftId;
+        SendMailboxDraft::dispatch($user->id, $draftId)->delay(now()->addSeconds((int) config('mailbox.compose.undo_seconds')));
+        $this->removeDraft();
+
+        return true;
+    }
+
+    /**
+     * Stops the queued send by removing its Gmail draft: the job then finds
+     * nothing to send. If the draft is already gone the email has gone out.
+     */
+    public function undo(): void
+    {
+        $this->guard();
+
+        if ($this->pendingDraftId === '') {
+            return;
+        }
+
+        try {
+            app(MailboxClient::class)->delete($this->user(), 'drafts/'.$this->pendingDraftId);
+        } catch (AuthorizationException $exception) {
+            throw $exception;
+        } catch (RequestException $exception) {
+            if ($exception->response->status() === 404) {
+                $this->finish();
+
+                return;
+            }
+
+            $this->sendError = __('Gmail could not be reached. The email may still be sent.');
+
+            return;
+        } catch (Throwable) {
+            $this->sendError = __('Gmail could not be reached. The email may still be sent.');
 
             return;
         }
 
-        $this->removeDraft();
+        $this->pendingDraftId = '';
+        $this->confirmed = false;
+    }
+
+    /**
+     * Ends the countdown: cleans up the temporary uploads and goes to Sent.
+     */
+    public function finish(): void
+    {
+        $this->guard();
 
         foreach ($this->files as $file) {
             $file->delete();
         }
 
+        $this->pendingDraftId = '';
         session()->flash('mailbox-status', __('Email sent.'));
         $this->redirectRoute('mailbox.index', ['folder' => 'sent'], navigate: true);
     }

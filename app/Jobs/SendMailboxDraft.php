@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\User;
+use App\Support\Gmail\MailboxClient;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+
+/**
+ * Sends a mailbox user's Gmail draft once the Undo window has passed. The
+ * payload holds only the user id and the Gmail draft id, never any part of
+ * the email. Undo removes the draft, so a late run finds nothing to send.
+ * It never retries (a second try after an unclear failure could send
+ * twice), and a failed send leaves the draft in Gmail Drafts so nothing
+ * the user wrote is lost.
+ */
+class SendMailboxDraft implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 1;
+
+    public function __construct(public int $userId, public string $draftId) {}
+
+    public function handle(MailboxClient $client): void
+    {
+        $user = User::query()->find($this->userId);
+
+        if ($user === null) {
+            return;
+        }
+
+        $client->sendDraft($user, $this->draftId);
+    }
+}
