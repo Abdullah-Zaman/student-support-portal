@@ -16,9 +16,9 @@
                     </div>
                 @endif
 
-                @if ($link['is_ip'] || $link['has_credentials'])
+                @if ($link['is_ip'])
                     <div role="alert" class="rounded-lg bg-amber-50 p-3 text-amber-900">
-                        {{ __('This link uses an IP address or embedded login details, which is unusual for a genuine site.') }}
+                        {{ __('This link uses an IP address, which is unusual for a genuine site.') }}
                     </div>
                 @endif
 

@@ -186,7 +186,7 @@ class EmailHtmlSanitizer
     {
         $href = trim($this->stripControlCharacters($href));
 
-        if (preg_match('#^(https?://\S+|mailto:\S+)$#i', $href) !== 1) {
+        if (preg_match('#^(https?://[^\s\\\\]+|mailto:[^\s\\\\]+)$#i', $href) !== 1) {
             return null;
         }
 

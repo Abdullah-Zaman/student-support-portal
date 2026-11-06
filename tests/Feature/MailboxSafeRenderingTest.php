@@ -78,7 +78,49 @@ test('the link guard shows the punycode form of a look-alike domain', function (
         ->and($link['punycode_host'])->toStartWith('xn--')
         ->and((new LinkGuard)->inspect('javascript:alert(1)'))->toBeNull()
         ->and((new LinkGuard)->inspect('https://127.0.0.1/x')['is_ip'])->toBeTrue()
-        ->and((new LinkGuard)->inspect('https://user:pw@example.com/')['has_credentials'])->toBeTrue();
+        ->and((new LinkGuard)->inspect('https://user:pw@example.com/'))->toBeNull();
+});
+
+test('the link guard rejects urls that PHP and browsers could read differently', function (string $url) {
+    expect((new LinkGuard)->inspect($url))->toBeNull();
+})->with([
+    'backslash before at' => 'http://evil.com\@good.com',
+    'login details naming a trusted site' => 'http://good.com@evil.com',
+    'login details with password' => 'http://good.com:pw@evil.com/',
+    'mixed slashes' => 'http:/\evil.com/path',
+    'backslash slashes' => 'https:\\\\evil.com',
+    'backslash in path' => 'https://good.com\evil.com/',
+    'encoded nul in host' => 'http://good.com%00.evil.com/',
+    'percent in host' => 'http://good%2eevil.com/',
+    'zero width space' => "https://good.com\u{200B}.evil.com/",
+    'non breaking space' => "https://good.com/a\u{00A0}b",
+    'tab' => "https://good.com/\tx",
+    'newline' => "https://good.com/\nx",
+    'no host' => 'https:///good.com',
+    'mailto with bad address' => 'mailto:not-an-address',
+]);
+
+test('the link guard returns one normalised url that is both shown and opened', function () {
+    $link = (new LinkGuard)->inspect('HTTPS://Good.COM:8443/a/b?x=1#top');
+
+    expect($link['url'])->toBe('https://good.com:8443/a/b?x=1#top')
+        ->and($link['host'])->toBe('good.com');
+
+    $idn = (new LinkGuard)->inspect('https://аpple.com/login');
+
+    expect($idn['url'])->toStartWith('https://xn--')->toContain($idn['punycode_host']);
+
+    expect((new LinkGuard)->inspect('mailto:Boss@Good.com,other@x.com?cc=a@b.com&bcc=c@d.com&body=hi&subject=Hello')['url'])
+        ->toBe('mailto:boss@good.com?subject=Hello');
+});
+
+test('the link page opens exactly the url it displays and rejects confusing links', function () {
+    $user = renderingHod();
+
+    $this->actingAs($user)->get(URL::signedRoute('mailbox.link', ['u' => 'http://evil.com\@good.com']))->assertNotFound();
+
+    $this->actingAs($user)->get(URL::signedRoute('mailbox.link', ['u' => 'HTTPS://Good.com/a']))
+        ->assertOk()->assertSee('href="https://good.com/a"', false);
 });
 
 test('the sender check flags a display name that fakes another address or domain', function () {
