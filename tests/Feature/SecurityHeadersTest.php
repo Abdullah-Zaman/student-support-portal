@@ -59,22 +59,17 @@ it('allows only the font host and inline styles, keeping scripts on the nonce', 
         ->not->toContain('ws://');
 });
 
-it('allows the Vite dev server and its websocket only in the local environment', function () {
-    $hot = public_path('hot');
-    $original = is_file($hot) ? file_get_contents($hot) : null;
-    file_put_contents($hot, 'http://[::1]:5174');
+it('allows the Vite dev server on localhost only in the local environment', function () {
+    $this->app['env'] = 'local';
+    $local = $this->get(route('login'))->headers->get('Content-Security-Policy');
 
-    try {
-        $this->app['env'] = 'local';
-        $local = $this->get(route('login'))->headers->get('Content-Security-Policy');
-
-        $this->app['env'] = 'production';
-        $production = $this->get(route('login'))->headers->get('Content-Security-Policy');
-    } finally {
-        $original === null ? @unlink($hot) : file_put_contents($hot, $original);
-    }
+    $this->app['env'] = 'production';
+    $production = $this->get(route('login'))->headers->get('Content-Security-Policy');
 
     expect($local)
-        ->toContain('connect-src \'self\' http://[::1]:5174 ws://[::1]:5174 ws://localhost:5174')
-        ->and($production)->not->toContain('5174');
+        ->toContain("script-src 'self'")
+        ->toContain('http://localhost:5173 http://localhost:5174')
+        ->toContain("connect-src 'self' http://localhost:5173 http://localhost:5174 ws://localhost:5173 ws://localhost:5174")
+        ->not->toContain('[::1]')
+        ->and($production)->not->toContain('localhost')->not->toContain('ws://');
 });

@@ -45,28 +45,20 @@ class SecurityHeaders
     protected string $fontHost = 'https://fonts.bunny.net';
 
     /**
-     * In the local environment only, allow the Vite dev server (read from
-     * public/hot) as a source, plus its websocket for hot reload.
+     * In the local environment only, allow the Vite dev server on localhost
+     * (browsers do not match IPv6 literals such as [::1] in a CSP) and its
+     * websocket for hot reload.
      */
     protected function withDevServer(string $directive, bool $websocket = false): string
     {
-        if (! app()->isLocal() || ! is_file(public_path('hot'))) {
+        if (! app()->isLocal()) {
             return $directive;
         }
 
-        $origin = trim((string) file_get_contents(public_path('hot')));
-        $parts = parse_url($origin);
-
-        if (! isset($parts['host'])) {
-            return $directive;
-        }
-
-        $authority = $parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
-        $sources = [$origin];
+        $sources = ['http://localhost:5173', 'http://localhost:5174'];
 
         if ($websocket) {
-            $sources[] = 'ws://'.$authority;
-            $sources[] = 'ws://localhost'.(isset($parts['port']) ? ':'.$parts['port'] : '');
+            $sources = [...$sources, 'ws://localhost:5173', 'ws://localhost:5174'];
         }
 
         return $directive.' '.implode(' ', $sources);
@@ -83,7 +75,7 @@ class SecurityHeaders
             "default-src 'self'",
             $this->withDevServer("script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'"),
             $this->withDevServer("style-src 'self' 'unsafe-inline' {$this->fontHost}"),
-            $this->withDevServer("img-src 'self' data: blob:"),
+            "img-src 'self' data: blob:",
             $this->withDevServer("font-src 'self' {$this->fontHost}"),
             $this->withDevServer("connect-src 'self'", websocket: true),
             "media-src 'self'",
@@ -101,7 +93,7 @@ class SecurityHeaders
             "default-src 'none'",
             $this->withDevServer("script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'"),
             $this->withDevServer("style-src 'self' 'unsafe-inline' {$this->fontHost}"),
-            $this->withDevServer("img-src 'self' data:"),
+            "img-src 'self' data:",
             $this->withDevServer("font-src 'self' {$this->fontHost}"),
             $this->withDevServer("connect-src 'self'", websocket: true),
             "object-src 'none'",
