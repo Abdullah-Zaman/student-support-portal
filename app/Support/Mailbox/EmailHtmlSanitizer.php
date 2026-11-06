@@ -29,7 +29,7 @@ class EmailHtmlSanitizer
         'canvas', 'template', 'noscript', 'head', 'title', 'xml',
     ];
 
-    private const GLOBAL_ATTRIBUTES = ['title', 'dir', 'lang', 'align', 'valign', 'width', 'height', 'bgcolor', 'color'];
+    private const GLOBAL_ATTRIBUTES = ['title', 'dir', 'lang', 'align', 'valign', 'width', 'height', 'bgcolor', 'color', 'class', 'id', 'style', 'role', 'nowrap'];
 
     private const TAG_ATTRIBUTES = [
         'a' => ['href'],
@@ -45,6 +45,10 @@ class EmailHtmlSanitizer
 
     private int $blockedImages = 0;
 
+    private EmailCssSanitizer $css;
+
+    private bool $loadImages = false;
+
     /**
      * @param  Closure(string): string|null  $linkUrl  turns a checked link into the portal URL that shows the interstitial
      */
@@ -53,6 +57,8 @@ class EmailHtmlSanitizer
     public function sanitize(string $html, bool $loadImages = false): SanitizedEmailHtml
     {
         $this->blockedImages = 0;
+        $this->css = new EmailCssSanitizer;
+        $this->loadImages = $loadImages;
 
         $document = new DOMDocument;
         $previous = libxml_use_internal_errors(true);
@@ -63,8 +69,15 @@ class EmailHtmlSanitizer
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
 
+        $stylesheet = '';
+
+        foreach (iterator_to_array($document->getElementsByTagName('style')) as $style) {
+            $stylesheet .= $this->css->sanitizeStylesheet($style->textContent, $loadImages)."\n";
+            $style->parentNode?->removeChild($style);
+        }
+
         $body = $document->getElementsByTagName('body')->item(0);
-        $clean = '';
+        $clean = trim($stylesheet) !== '' ? '<style>'.$stylesheet.'</style>' : '';
 
         if ($body instanceof DOMElement) {
             $this->cleanChildren($body, $loadImages);
@@ -74,7 +87,7 @@ class EmailHtmlSanitizer
             }
         }
 
-        return new SanitizedEmailHtml($clean, $this->blockedImages);
+        return new SanitizedEmailHtml($clean, $this->blockedImages + $this->css->blockedUrls);
     }
 
     private function cleanChildren(DOMNode $parent, bool $loadImages): void
@@ -129,8 +142,14 @@ class EmailHtmlSanitizer
         $allowed = [...self::GLOBAL_ATTRIBUTES, ...(self::TAG_ATTRIBUTES[$tag] ?? [])];
 
         foreach (iterator_to_array($element->attributes) as $attribute) {
-            if (! in_array(strtolower($attribute->name), $allowed, true)) {
+            $name = strtolower($attribute->name);
+
+            if (! in_array($name, $allowed, true)) {
                 $element->removeAttributeNode($attribute);
+            } elseif ($name === 'style') {
+                $style = $this->css->sanitizeDeclarations($attribute->value, $this->loadImages);
+
+                $style === '' ? $element->removeAttribute('style') : $element->setAttribute('style', $style);
             }
         }
     }

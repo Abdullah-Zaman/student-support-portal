@@ -41,9 +41,59 @@ test('the sanitizer removes scripts, handlers, styles, forms and javascript link
 
     expect($html)->toContain('Hi')
         ->not->toContain('script')->not->toContain('onclick')->not->toContain('onerror')->not->toContain('onload')
-        ->not->toContain('style')->not->toContain('javascript')->not->toContain('data:text')
+        ->not->toContain('e.test/a')->not->toContain('javascript')->not->toContain('data:text')
         ->not->toContain('<iframe')->not->toContain('<form')->not->toContain('<input')->not->toContain('<svg')
         ->not->toContain('<object')->not->toContain('<img')->not->toContain('href=');
+});
+
+test('email design survives: style blocks, inline styles and table attributes are kept', function () {
+    $mail = '<html><head><style>.hero{color:#875A7B;font-family:Georgia}@media (max-width:600px){.hero{width:100%}}</style></head>'
+        .'<body><table width="600" cellpadding="0" bgcolor="#fff" class="hero"><tr><td style="padding:10px;color:red" align="center" nowrap>Hi</td></tr></table></body></html>';
+
+    $result = (new EmailHtmlSanitizer)->sanitize($mail);
+
+    expect($result->html)->toContain('<style>')->toContain('.hero{color:#875A7B;font-family:Georgia}')->toContain('@media (max-width:600px)')
+        ->toContain('style="padding:10px;color:red"')->toContain('width="600"')->toContain('cellpadding="0"')->toContain('bgcolor="#fff"')->toContain('class="hero"')
+        ->and($result->blockedImages)->toBe(0);
+});
+
+test('dangerous css is removed from style blocks and inline styles', function (string $css) {
+    $html = (new EmailHtmlSanitizer)->sanitize('<style>p{color:blue;'.$css.'}</style><p style="'.$css.'">x</p>', loadImages: true)->html;
+
+    expect($html)->toContain('color:blue')
+        ->not->toContain('expression')->not->toContain('behavior')->not->toContain('binding')->not->toContain('javascript')
+        ->not->toContain('@import')->not->toContain('image-set')->not->toContain('fixed')->not->toContain('evil');
+})->with([
+    'expression' => 'width:expression(alert(1))',
+    'escaped expression' => 'width:expr\65ssion(alert(1))',
+    'commented expression' => 'width:expr/**/ession(alert(1))',
+    'behavior' => 'behavior:url(evil.htc)',
+    'moz binding' => '-moz-binding:url(http://evil.test/x.xml#a)',
+    'javascript url' => 'background:url(javascript:alert(1))',
+    'import' => '@import url(http://evil.test/a.css);',
+    'image set' => 'background:image-set("http://evil.test/a.png" 1x)',
+    'fixed overlay' => 'position:fixed;top:0',
+    'data url' => 'background:url(data:text/html;base64,PHNjcmlwdD4=)',
+]);
+
+test('css url() is dropped until images are loaded and only http(s) is then kept', function () {
+    $mail = '<style>.a{background:url(https://tracker.test/bg.png)}</style><div style="background-image:url(\'https://tracker.test/i.png\')">x</div>';
+
+    $blocked = (new EmailHtmlSanitizer)->sanitize($mail);
+
+    expect($blocked->html)->not->toContain('tracker.test')->not->toContain('url(')
+        ->and($blocked->blockedImages)->toBe(2);
+
+    $loaded = (new EmailHtmlSanitizer)->sanitize($mail, loadImages: true);
+
+    expect($loaded->html)->toContain('url("https://tracker.test/bg.png")')->toContain('url("https://tracker.test/i.png")')
+        ->and($loaded->blockedImages)->toBe(0);
+});
+
+test('at-rules other than media are removed from style blocks', function () {
+    $html = (new EmailHtmlSanitizer)->sanitize('<style>@font-face{font-family:x;src:url(https://evil.test/f.woff)}@keyframes k{from{color:red}to{color:blue}}p{color:green}</style>')->html;
+
+    expect($html)->toContain('p{color:green}')->not->toContain('font-face')->not->toContain('keyframes')->not->toContain('evil.test');
 });
 
 test('remote images are blocked and counted until the user loads them', function () {
