@@ -636,7 +636,7 @@ test('the sender header of an imported email uses the same names as the From lin
             ->assertSeeHtml('data-test="sender-'.$message->id.'">'.$expected);
     };
 
-    $open(strtolower($chain['hod']->email), $chain['hod']->name.' · HOD<');
+    $open(strtolower($chain['hod']->email), e($chain['hod']->name).' · HOD<');
     $open('registrar.inbox@example.test', 'Mr. Kamran · Registrar<');
     $open('ali@superior.edu.pk', 'Ali Raza (Accounts) · ');
     $open('stranger@outside.test', 'stranger@outside.test · ');
