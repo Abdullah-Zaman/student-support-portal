@@ -48,9 +48,12 @@
                                     </a>
                                 </td>
                                 <td class="px-3 py-3.5">
-                                    <div class="flex flex-col gap-0.5">
-                                        <span class="font-medium text-ink">{{ $application->student->user->name }}</span>
-                                        <span class="text-[13px] text-subtle tabular-nums">{{ $application->student->registration_no }} · {{ $application->student->program->code }}</span>
+                                    <div class="flex items-center gap-2.5">
+                                        <x-avatar :user="$application->student->user" size="sm" class="!bg-[#F3E8FF] !text-[#744F6A]" />
+                                        <div class="flex min-w-0 flex-col gap-0.5">
+                                            <span class="font-medium text-ink">{{ $application->student->user->name }}</span>
+                                            <span class="text-[13px] text-subtle tabular-nums">{{ $application->student->registration_no }} · {{ $application->student->program->code }}</span>
+                                        </div>
                                     </div>
                                 </td>
                                 <td class="px-3 py-3.5"><x-status-badge :status="$application->status" /></td>
