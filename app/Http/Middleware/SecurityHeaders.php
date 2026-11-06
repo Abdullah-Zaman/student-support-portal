@@ -12,7 +12,9 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Two tiers: the whole portal gets a nonce-based CSP, and mailbox pages get
  * a stricter one on top of it plus Cache-Control: no-store so nothing from
- * the mailbox lingers in a browser or proxy cache. 'unsafe-eval' stays on
+ * the mailbox lingers in a browser or proxy cache. Every other authenticated
+ * response gets the same no-store, except responses a controller deliberately
+ * marks as private with a max-age (profile photos). 'unsafe-eval' stays on
  * script-src only because Alpine's standard build needs it.
  */
 class SecurityHeaders
@@ -34,15 +36,17 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        if ($isMailbox) {
+        $keepsPrivateCache = ! $isMailbox
+            && $response->headers->hasCacheControlDirective('private')
+            && $response->headers->hasCacheControlDirective('max-age');
+
+        if (($isMailbox || $request->user() !== null) && ! $keepsPrivateCache) {
             $response->headers->set('Cache-Control', 'no-store, private');
             $response->headers->set('Pragma', 'no-cache');
         }
 
         return $response;
     }
-
-    protected string $fontHost = 'https://fonts.bunny.net';
 
     /**
      * In the local environment only, allow the Vite dev server on localhost
@@ -74,9 +78,9 @@ class SecurityHeaders
         return implode('; ', [
             "default-src 'self'",
             $this->withDevServer("script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'"),
-            $this->withDevServer("style-src 'self' 'unsafe-inline' {$this->fontHost}"),
+            "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob:",
-            $this->withDevServer("font-src 'self' {$this->fontHost}"),
+            $this->withDevServer("font-src 'self'"),
             $this->withDevServer("connect-src 'self'", websocket: true),
             "media-src 'self'",
             "object-src 'none'",
@@ -84,7 +88,16 @@ class SecurityHeaders
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'",
+            ...$this->upgradeInsecureRequests(),
         ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function upgradeInsecureRequests(): array
+    {
+        return app()->isProduction() ? ['upgrade-insecure-requests'] : [];
     }
 
     protected function mailboxPolicy(string $nonce): string
@@ -92,15 +105,16 @@ class SecurityHeaders
         return implode('; ', [
             "default-src 'none'",
             $this->withDevServer("script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'"),
-            $this->withDevServer("style-src 'self' 'unsafe-inline' {$this->fontHost}"),
+            "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data:",
-            $this->withDevServer("font-src 'self' {$this->fontHost}"),
+            $this->withDevServer("font-src 'self'"),
             $this->withDevServer("connect-src 'self'", websocket: true),
             "object-src 'none'",
             "frame-src 'self'",
             "frame-ancestors 'none'",
             "base-uri 'none'",
             "form-action 'self'",
+            ...$this->upgradeInsecureRequests(),
         ]);
     }
 }

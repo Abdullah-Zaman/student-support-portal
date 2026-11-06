@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Livewire\Livewire;
 
 it('sends the security headers with a nonce on portal pages', function () {
     $response = $this->get(route('login'));
@@ -49,14 +51,46 @@ it('sends HSTS only over HTTPS or in production', function () {
     expect($secure->headers->get('Strict-Transport-Security'))->toContain('max-age=31536000');
 });
 
-it('allows only the font host and inline styles, keeping scripts on the nonce', function () {
+it('allows no external hosts and only inline styles, keeping scripts on the nonce', function () {
     $policy = $this->get(route('login'))->headers->get('Content-Security-Policy');
 
     expect($policy)
-        ->toContain("style-src 'self' 'unsafe-inline' https://fonts.bunny.net")
-        ->toContain("font-src 'self' https://fonts.bunny.net")
+        ->toContain("style-src 'self' 'unsafe-inline';")
+        ->toContain("font-src 'self';")
+        ->not->toContain('bunny')
+        ->not->toContain('https://')
         ->not->toMatch("/script-src[^;]*'unsafe-inline'/")
         ->not->toContain('ws://');
+});
+
+it('sends no-store on authenticated responses including Livewire updates', function () {
+    $this->actingAs(User::factory()->create());
+    Route::middleware(['web'])->get('/probe-authenticated', fn () => 'ok');
+
+    expect($this->get('/probe-authenticated')->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
+
+    $update = $this->postJson(Livewire::getUpdateUri(), ['components' => []], ['X-Livewire' => '1']);
+
+    expect($update->headers->get('Cache-Control'))->toContain('no-store')->toContain('private');
+});
+
+it('does not force no-store on guest pages', function () {
+    expect($this->get(route('login'))->headers->get('Cache-Control'))->not->toContain('no-store');
+});
+
+it('adds upgrade-insecure-requests to both policies in production only', function () {
+    Route::middleware(['web'])->get('/mailbox/probe', fn () => 'ok');
+
+    $this->app['env'] = 'local';
+    $localPortal = $this->get(route('login'))->headers->get('Content-Security-Policy');
+
+    $this->app['env'] = 'production';
+    $portal = $this->get(route('login'))->headers->get('Content-Security-Policy');
+    $mailbox = $this->get('/mailbox/probe')->headers->get('Content-Security-Policy');
+
+    expect($localPortal)->not->toContain('upgrade-insecure-requests')
+        ->and($portal)->toContain('upgrade-insecure-requests')
+        ->and($mailbox)->toContain('upgrade-insecure-requests');
 });
 
 it('allows the Vite dev server on localhost only in the local environment', function () {
