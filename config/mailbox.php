@@ -59,6 +59,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Attachment safety
+    |--------------------------------------------------------------------------
+    |
+    | Limits for downloading and sending attachments: the biggest file, the
+    | most entries a zip may list and the biggest size a zip may unpack to.
+    |
+    */
+
+    'attachments' => [
+        'max_kb' => 25600,
+        'max_archive_entries' => 200,
+        'max_unpacked_kb' => 102400,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Retry on Gmail rate limits
     |--------------------------------------------------------------------------
     |

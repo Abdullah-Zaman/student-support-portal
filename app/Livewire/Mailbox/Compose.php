@@ -10,6 +10,7 @@ use App\Support\Gmail\GmailSendBlocked;
 use App\Support\Gmail\MailboxClient;
 use App\Support\Gmail\MailboxSendBlocked;
 use App\Support\Gmail\MailboxSendNeedsConfirmation;
+use App\Support\Mailbox\AttachmentGuard;
 use App\Support\Mailbox\InvalidOutgoingMail;
 use App\Support\Mailbox\OriginalMessage;
 use App\Support\Mailbox\OutgoingAddresses;
@@ -414,6 +415,16 @@ class Compose extends Component
         if ($total > (int) config('mailbox.compose.max_total_kb') * 1024) {
             throw ValidationException::withMessages(['files' => __('The attachments are too big together.')]);
         }
+
+        $guard = app(AttachmentGuard::class);
+
+        foreach ($this->files as $file) {
+            $problem = $guard->problem($file->getClientOriginalName(), (string) $file->get());
+
+            if ($problem !== null) {
+                throw ValidationException::withMessages(['files' => $file->getClientOriginalName().': '.$problem]);
+            }
+        }
     }
 
     /**
@@ -450,7 +461,14 @@ class Compose extends Component
             $data = $this->gmail('messages/'.$original->id.'/attachments/'.rawurlencode($attachment['attachmentId']))->json('data');
 
             if (is_string($data)) {
-                $found[] = ['name' => $attachment['name'], 'mime' => $attachment['mime'], 'bytes' => GmailMessageParser::decodeBase64Url($data)];
+                $bytes = GmailMessageParser::decodeBase64Url($data);
+                $problem = app(AttachmentGuard::class)->problem($attachment['name'], $bytes);
+
+                if ($problem !== null) {
+                    throw new InvalidOutgoingMail($attachment['name'].': '.$problem);
+                }
+
+                $found[] = ['name' => $attachment['name'], 'mime' => $attachment['mime'], 'bytes' => $bytes];
             }
         }
 

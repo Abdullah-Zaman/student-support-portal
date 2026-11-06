@@ -22,7 +22,7 @@ class ThreadPresenter
 {
     private const MAX_INLINE_TEXT = 100000;
 
-    public function __construct(private MessageBodyExtractor $extractor) {}
+    public function __construct(private MessageBodyExtractor $extractor, private AttachmentGuard $attachmentGuard) {}
 
     /**
      * @param  array<string, mixed>  $message
@@ -80,12 +80,32 @@ class ThreadPresenter
             'text_visible' => $parts['visible'],
             'text_quoted' => $parts['quoted'],
             'has_remote_images' => $remoteImages,
+            'attachments' => $this->attachments($id, $payload),
             'body_url' => route('mailbox.body', ['message' => $id]),
             'body_url_with_images' => route('mailbox.body', ['message' => $id, 'images' => 1]),
             'reply_url' => route('mailbox.compose', ['mode' => 'reply', 'message' => $id]),
             'reply_all_url' => route('mailbox.compose', ['mode' => 'replyAll', 'message' => $id]),
             'forward_url' => route('mailbox.compose', ['mode' => 'forward', 'message' => $id]),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return list<array{name: string, size: string, url: string|null, blocked: string|null}>
+     */
+    private function attachments(string $messageId, array $payload): array
+    {
+        return array_map(function (array $attachment) use ($messageId): array {
+            $blocked = $this->attachmentGuard->nameProblem($attachment['name'])
+                ?? ($attachment['size'] > $this->attachmentGuard->maxBytes() ? __('This file is too big.') : null);
+
+            return [
+                'name' => $attachment['name'],
+                'size' => MessageAttachments::sizeLabel($attachment['size']),
+                'url' => $blocked === null ? route('mailbox.attachment', ['message' => $messageId, 'part' => $attachment['partId']]) : null,
+                'blocked' => $blocked,
+            ];
+        }, MessageAttachments::of($payload));
     }
 
     /**

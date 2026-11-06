@@ -7,6 +7,7 @@ use App\Http\Controllers\ApplicationAttachmentController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\CorrespondenceAttachmentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MailboxAttachmentController;
 use App\Http\Controllers\MailboxLinkController;
 use App\Http\Controllers\MailboxMessageBodyController;
 use App\Http\Controllers\ProfilePhotoController;
@@ -104,6 +105,12 @@ Route::middleware(['auth', 'verified', 'can:use-mailbox'])->prefix('mailbox')->g
         ->where('message', '[A-Za-z0-9]{1,64}')
         ->middleware('throttle:120,1')
         ->name('mailbox.body');
+
+    Route::get('messages/{message}/attachments/{part}', [MailboxAttachmentController::class, 'show'])
+        ->where('message', '[A-Za-z0-9]{1,64}')
+        ->where('part', '[0-9.]{1,20}')
+        ->middleware('throttle:60,1')
+        ->name('mailbox.attachment');
 
     Route::get('link', [MailboxLinkController::class, 'show'])
         ->middleware(['signed', 'throttle:60,1'])

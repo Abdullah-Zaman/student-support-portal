@@ -188,6 +188,23 @@
                                         data-test="mailbox-body-frame"
                                     ></iframe>
                                 @endif
+
+                                @if ($message['attachments'] !== [])
+                                    <ul class="m-0 flex list-none flex-wrap gap-2 p-0" data-test="mailbox-attachments">
+                                        @foreach ($message['attachments'] as $attachment)
+                                            <li class="flex items-center gap-2 rounded-lg border border-border-soft px-3 py-1.5 text-[13px]" data-test="mailbox-attachment">
+                                                <flux:icon.paper-clip class="size-4 text-subtle" />
+                                                @if ($attachment['url'] !== null)
+                                                    <a href="{{ $attachment['url'] }}" download class="max-w-56 truncate text-plum-link underline" data-test="mailbox-attachment-link">{{ $attachment['name'] }}</a>
+                                                    <span class="text-subtle">{{ $attachment['size'] }}</span>
+                                                @else
+                                                    <span class="max-w-56 truncate text-ink-soft">{{ $attachment['name'] }}</span>
+                                                    <span class="text-red-700" data-test="mailbox-attachment-blocked">{{ $attachment['blocked'] }}</span>
+                                                @endif
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
                             </div>
                         </div>
                     @endforeach

@@ -46,7 +46,7 @@ function fakeComposeGmail(array $headers = [], string $text = 'ORIGINAL-SECRET t
         'gmail.googleapis.com/upload/gmail/v1/users/me/messages/send*' => Http::response(['id' => 'sent1', 'threadId' => 't1']),
         'gmail.googleapis.com/gmail/v1/users/me/drafts/*' => Http::response(['id' => 'r1']),
         'gmail.googleapis.com/gmail/v1/users/me/drafts' => Http::response(['id' => 'r1']),
-        'gmail.googleapis.com/gmail/v1/users/me/messages/m1/attachments/*' => Http::response(['data' => rtrim(strtr(base64_encode('PDFBYTES'), '+/', '-_'), '=')]),
+        'gmail.googleapis.com/gmail/v1/users/me/messages/m1/attachments/*' => Http::response(['data' => rtrim(strtr(base64_encode("%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF"), '+/', '-_'), '=')]),
         'gmail.googleapis.com/gmail/v1/users/me/messages/m1*' => Http::response([
             'id' => 'm1',
             'threadId' => 't1',
@@ -159,7 +159,7 @@ test('uploaded files are attached to the email', function () {
         ->set('to', 'sara@example.test')
         ->set('subject', 'Files')
         ->set('body', 'See attached.')
-        ->set('files', [UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')])
+        ->set('files', [UploadedFile::fake()->createWithContent('notes.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")])
         ->call('send')
         ->assertHasNoErrors();
 
