@@ -43,7 +43,9 @@ class GoogleAccount extends Model
     protected static function booted(): void
     {
         static::saving(function (GoogleAccount $account): void {
-            if ($account->hasModifyScope() && ! $account->user()->first()?->canUseMailbox()) {
+            $scopesChanged = ! $account->exists || $account->isDirty('scopes');
+
+            if ($scopesChanged && $account->hasModifyScope() && ! $account->user()->first()?->canUseMailbox()) {
                 throw new LogicException('The mailbox scope is only for users with the mailbox enabled.');
             }
         });

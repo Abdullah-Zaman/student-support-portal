@@ -5,6 +5,7 @@ namespace App\Actions\Google;
 use App\Actions\Correspondence\QueueCorrespondenceEmail;
 use App\Models\GoogleAccount;
 use App\Models\User;
+use App\Support\Gmail\GmailSender;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Two\User as GoogleUser;
 
@@ -17,7 +18,7 @@ use Laravel\Socialite\Two\User as GoogleUser;
  */
 class ConnectGmailAccount
 {
-    public function __construct(private QueueCorrespondenceEmail $queueCorrespondenceEmail) {}
+    public function __construct(private QueueCorrespondenceEmail $queueCorrespondenceEmail, private GmailSender $gmail) {}
 
     /**
      * @throws ValidationException when the account cannot be connected
@@ -42,6 +43,12 @@ class ConnectGmailAccount
         $approvedScopes = $googleUser->approvedScopes;
 
         if (in_array(GoogleAccount::GMAIL_MODIFY_SCOPE, $approvedScopes, true) && ! $user->canUseMailbox()) {
+            $rejectedToken = $googleUser->refreshToken ?: $googleUser->token;
+
+            if ($rejectedToken) {
+                $this->gmail->revokeToken($rejectedToken);
+            }
+
             $this->fail(__('The mailbox is not enabled for your account.'));
         }
 

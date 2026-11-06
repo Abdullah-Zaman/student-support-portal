@@ -167,6 +167,10 @@ class Index extends Component
 
         $reviewer->syncRoles([$validated['role']]);
 
+        if (! $reviewer->isMailboxEligible() && SetMailboxAccess::hasAccessToClear($reviewer)) {
+            app(SetMailboxAccess::class)->handle(auth()->user(), $reviewer, false);
+        }
+
         unset($this->reviewers);
         $this->modal('reviewer-form')->close();
         Flux::toast(variant: 'success', text: $this->editing_id ? __('Account updated.') : __('Account created.'));
@@ -179,21 +183,34 @@ class Index extends Component
 
         $reviewer->update(['status' => UserStatus::Suspended]);
 
+        if (SetMailboxAccess::hasAccessToClear($reviewer)) {
+            app(SetMailboxAccess::class)->handle(auth()->user(), $reviewer, false);
+        }
+
         unset($this->reviewers);
         Flux::toast(variant: 'success', text: __('Account suspended.'));
     }
 
     public function setMailbox(int $id, bool $enable, SetMailboxAccess $setMailboxAccess): void
     {
-        $reviewer = $this->findReviewer($id);
+        $reviewer = $enable
+            ? $this->findReviewer($id)
+            : User::query()->where(fn ($query) => $query
+                ->where('mailbox_enabled', true)
+                ->orWhereHas('googleAccount'))->findOrFail($id);
         $this->authorize('toggleMailbox', [$reviewer, $enable]);
 
-        $setMailboxAccess->handle(auth()->user(), $reviewer, $enable);
+        $revoked = $setMailboxAccess->handle(auth()->user(), $reviewer, $enable);
 
         unset($this->reviewers);
-        Flux::toast(variant: 'success', text: $enable
-            ? __('Mailbox enabled.')
-            : __('Mailbox disabled. Gmail access was revoked and deleted.'));
+
+        if ($enable) {
+            Flux::toast(variant: 'success', text: __('Mailbox enabled.'));
+        } elseif ($revoked) {
+            Flux::toast(variant: 'success', text: __('Mailbox disabled. Gmail access was revoked and deleted.'));
+        } else {
+            Flux::toast(variant: 'warning', text: __('Mailbox disabled and the token deleted, but Google did not confirm the revocation. Remove the portal from that Google account\'s permissions.'));
+        }
     }
 
     public function reactivate(int $id): void

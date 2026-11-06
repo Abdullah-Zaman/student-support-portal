@@ -1,7 +1,9 @@
 <?php
 
 use App\Actions\Mailbox\SetMailboxAccess;
+use App\Enums\UserStatus;
 use App\Livewire\SuperAdmin\Reviewers\Index;
+use App\Models\Faculty;
 use App\Models\GoogleAccount;
 use App\Models\User;
 use App\Support\Gmail\GmailSender;
@@ -144,4 +146,98 @@ test('the OAuth callback refuses the mailbox scope for an admin officer', functi
         ->assertSessionHas('gmail_error');
 
     expect($admin->googleAccount()->exists())->toBeFalse();
+});
+
+test('suspending a user with the mailbox on switches it off and revokes the token', function () {
+    fakeGmailApi();
+    $hod = enableMailbox(createHod());
+    $account = connectGmail($hod);
+
+    Livewire::actingAs(createSuperAdmin())->test(Index::class)->call('suspend', $hod->id);
+
+    Http::assertSent(fn (Request $request) => $request->url() === GmailSender::REVOKE_URL
+        && $request['token'] === $account->refresh_token);
+    expect($hod->refresh()->mailbox_enabled)->toBeFalse()
+        ->and(GoogleAccount::query()->count())->toBe(0);
+});
+
+test('changing an HOD to a Dean switches the mailbox off and revokes the token', function () {
+    fakeGmailApi();
+    $hod = enableMailbox(createHod());
+    $hod->forceFill(['email' => 'hod.change@superior.edu.pk'])->save();
+    connectGmail($hod);
+    $faculty = Faculty::factory()->create();
+
+    Livewire::actingAs(createSuperAdmin())
+        ->test(Index::class)
+        ->call('startEdit', $hod->id)
+        ->set('role', 'dean')
+        ->set('faculty_id', (string) $faculty->id)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($hod->refresh()->hasRole('dean'))->toBeTrue()
+        ->and($hod->mailbox_enabled)->toBeFalse()
+        ->and(GoogleAccount::query()->count())->toBe(0);
+    Http::assertSent(fn (Request $request) => $request->url() === GmailSender::REVOKE_URL);
+});
+
+test('a modify-scope token of a suspended owner can still be updated', function () {
+    $hod = enableMailbox(createHod());
+    $account = GoogleAccount::factory()->create([
+        'user_id' => $hod->id,
+        'scopes' => 'openid email profile '.GoogleAccount::GMAIL_MODIFY_SCOPE,
+    ]);
+    $hod->forceFill(['status' => UserStatus::Suspended])->save();
+
+    $account->update(['needs_reconnect' => true]);
+
+    expect($account->refresh()->needs_reconnect)->toBeTrue();
+});
+
+test('the kill switch still works for a flagged user who is no longer an HOD or Dean', function () {
+    fakeGmailApi();
+    $hod = enableMailbox(createHod());
+    connectGmail($hod);
+    $hod->syncRoles(['student']);
+
+    Livewire::actingAs(createSuperAdmin())->test(Index::class)->call('setMailbox', $hod->id, false);
+
+    expect($hod->refresh()->mailbox_enabled)->toBeFalse()
+        ->and(GoogleAccount::query()->count())->toBe(0);
+});
+
+test('a failed revoke at Google still deletes the token and is reported', function () {
+    Http::preventStrayRequests();
+    Http::fake(['oauth2.googleapis.com/revoke' => Http::response([], 400)]);
+    $hod = enableMailbox(createHod());
+    connectGmail($hod);
+
+    $revoked = app(SetMailboxAccess::class)->handle(createSuperAdmin(), $hod, false);
+
+    expect($revoked)->toBeFalse()
+        ->and($hod->refresh()->mailbox_enabled)->toBeFalse()
+        ->and(GoogleAccount::query()->count())->toBe(0);
+});
+
+test('a rejected mailbox-scope grant is revoked at Google', function () {
+    fakeGmailApi();
+    $admin = createAdminOfficer();
+    Socialite::fake('google', GoogleUser::fake([
+        'id' => 'google-123',
+        'name' => 'Staff',
+        'email' => $admin->email,
+        'token' => 'access-token',
+        'refreshToken' => 'rejected-refresh-token',
+        'expiresIn' => 3599,
+        'approvedScopes' => ['openid', 'email', 'profile', GoogleAccount::GMAIL_SEND_SCOPE, GoogleAccount::GMAIL_MODIFY_SCOPE],
+    ]));
+
+    $this->actingAs($admin)
+        ->withSession(['google_oauth_intent' => 'connect'])
+        ->get(route('google.callback'))
+        ->assertSessionHas('gmail_error');
+
+    Http::assertSent(fn (Request $request) => $request->url() === GmailSender::REVOKE_URL
+        && $request['token'] === 'rejected-refresh-token');
 });
