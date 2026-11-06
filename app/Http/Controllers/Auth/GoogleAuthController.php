@@ -152,7 +152,7 @@ class GoogleAuthController extends Controller
     {
         Gate::authorize('use-mailbox');
 
-        $googleUser = $this->googleUser($request);
+        $googleUser = $this->googleUser($request, pkce: true);
 
         if (! $googleUser instanceof GoogleUser) {
             return redirect()->route('profile.edit')->with('gmail_error', __('The mailbox was not connected. Google sign-in was cancelled or did not finish.'));
@@ -217,15 +217,23 @@ class GoogleAuthController extends Controller
 
     /**
      * Null when the user denied access or the OAuth state did not match.
+     * With $pkce the stored code verifier is sent in the token exchange;
+     * it must match the intent that started the flow.
      */
-    private function googleUser(Request $request): ?SocialiteUser
+    private function googleUser(Request $request, bool $pkce = false): ?SocialiteUser
     {
         if ($request->filled('error')) {
             return null;
         }
 
         try {
-            return Socialite::driver('google')->user();
+            $provider = Socialite::driver('google');
+
+            if ($pkce && $provider instanceof AbstractProvider) {
+                $provider->enablePKCE();
+            }
+
+            return $provider->user();
         } catch (Throwable $exception) {
             report($exception);
 
