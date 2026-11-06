@@ -42,6 +42,15 @@ class Index extends Component
         'trash' => ['label' => 'TRASH', 'title' => 'Trash'],
     ];
 
+    /**
+     * What each change does and which change reverses it.
+     */
+    public const ACTIONS = [
+        'archive' => ['undo' => 'unarchive', 'notice' => 'Conversation archived.'],
+        'trash' => ['undo' => 'restore', 'notice' => 'Conversation moved to Trash.'],
+        'restore' => ['undo' => 'trash', 'notice' => 'Conversation restored.'],
+    ];
+
     private const PAGE_SIZE = 20;
 
     #[Url(as: 'folder')]
@@ -63,6 +72,14 @@ class Index extends Component
 
     #[Locked]
     public string $openThreadId = '';
+
+    #[Locked]
+    public string $undoAction = '';
+
+    #[Locked]
+    public string $undoThreadId = '';
+
+    public string $actionError = '';
 
     public function mount(): void
     {
@@ -178,6 +195,103 @@ class Index extends Component
     }
 
     /**
+     * Archives the open thread (removes it from the Inbox in Gmail).
+     */
+    public function archiveThread(): void
+    {
+        $this->changeOpenThread('archive');
+    }
+
+    /**
+     * Moves the open thread to Gmail's Trash. Nothing is deleted for good.
+     */
+    public function trashThread(): void
+    {
+        $this->changeOpenThread('trash');
+    }
+
+    /**
+     * Takes the open thread back out of Gmail's Trash.
+     */
+    public function restoreThread(): void
+    {
+        $this->changeOpenThread('restore');
+    }
+
+    /**
+     * Reverses the last archive, trash or restore. It only uses the
+     * locked thread id and action saved by that change.
+     */
+    public function undoLast(): void
+    {
+        $this->guard();
+
+        $action = $this->undoAction;
+        $threadId = $this->undoThreadId;
+
+        $this->dismissUndo();
+
+        if ($threadId === '' || ! array_key_exists($action, self::ACTIONS)) {
+            return;
+        }
+
+        $this->applyThreadAction($threadId, self::ACTIONS[$action]['undo']);
+        unset($this->threads, $this->thread);
+    }
+
+    #[Renderless]
+    public function dismissUndo(): void
+    {
+        $this->undoAction = '';
+        $this->undoThreadId = '';
+    }
+
+    private function changeOpenThread(string $action): void
+    {
+        $this->guard();
+
+        $this->actionError = '';
+
+        if ($this->openThreadId === '' || ! array_key_exists($action, self::ACTIONS)) {
+            return;
+        }
+
+        $threadId = $this->openThreadId;
+
+        if (! $this->applyThreadAction($threadId, $action)) {
+            return;
+        }
+
+        $this->undoAction = $action;
+        $this->undoThreadId = $threadId;
+        $this->openThreadId = '';
+        unset($this->threads, $this->thread);
+    }
+
+    private function applyThreadAction(string $threadId, string $action): bool
+    {
+        $client = app(MailboxClient::class);
+        $path = 'threads/'.$threadId;
+
+        try {
+            match ($action) {
+                'archive' => $client->post($this->user(), $path.'/modify', ['removeLabelIds' => ['INBOX']]),
+                'unarchive' => $client->post($this->user(), $path.'/modify', ['addLabelIds' => ['INBOX']]),
+                'trash' => $client->post($this->user(), $path.'/trash'),
+                default => $client->post($this->user(), $path.'/untrash'),
+            };
+        } catch (AuthorizationException $exception) {
+            throw $exception;
+        } catch (Throwable) {
+            $this->actionError = __('Gmail could not make that change. Try again in a moment.');
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * The current page of threads as metadata only.
      *
      * @return array{state: string, rows: list<array<string, mixed>>, next: string}
@@ -186,6 +300,10 @@ class Index extends Component
     public function threads(): array
     {
         $this->guard();
+
+        if ($this->folder === 'drafts') {
+            return $this->draftRows();
+        }
 
         $query = [
             'labelIds' => self::FOLDERS[$this->folder]['label'],
@@ -225,6 +343,78 @@ class Index extends Component
             foreach ($client->getMany($this->user(), $requests) as $id => $response) {
                 if ($response instanceof Response && $response->successful()) {
                     $rows[] = $this->summarize((string) $id, (array) $response->json());
+                } else {
+                    $failure ??= $response instanceof Response ? $response->toException() : $response;
+                }
+            }
+
+            if ($rows === [] && $failure !== null) {
+                throw $failure;
+            }
+
+            return ['state' => $rows === [] ? 'empty' : 'ok', 'rows' => $rows, 'next' => (string) ($list['nextPageToken'] ?? '')];
+        } catch (Throwable $exception) {
+            return ['state' => $this->stateFor($exception), 'rows' => [], 'next' => ''];
+        }
+    }
+
+    /**
+     * The Drafts folder: Gmail drafts (not threads), each opening in the
+     * composer by its draft id. Headers only.
+     *
+     * @return array{state: string, rows: list<array<string, mixed>>, next: string}
+     */
+    private function draftRows(): array
+    {
+        $query = ['maxResults' => self::PAGE_SIZE, 'fields' => 'drafts(id,message(id)),nextPageToken'];
+
+        if ($this->activeSearch !== '') {
+            $query['q'] = $this->activeSearch;
+        }
+
+        if ($this->pageToken !== '') {
+            $query['pageToken'] = $this->pageToken;
+        }
+
+        try {
+            $client = app(MailboxClient::class);
+            $list = $client->get($this->user(), 'drafts', $query)->json();
+            $requests = [];
+            $draftIds = [];
+
+            foreach ((array) ($list['drafts'] ?? []) as $item) {
+                $draftId = (string) ($item['id'] ?? '');
+                $messageId = (string) ($item['message']['id'] ?? '');
+
+                if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $draftId) === 1 && preg_match('/^[A-Za-z0-9]{1,64}$/', $messageId) === 1) {
+                    $draftIds[$messageId] = $draftId;
+                    $requests[$messageId] = ['path' => 'messages/'.$messageId, 'query' => [
+                        'format' => 'metadata',
+                        'metadataHeaders' => ['To', 'Subject', 'Date'],
+                        'fields' => 'id,snippet,internalDate,payload/headers',
+                    ]];
+                }
+            }
+
+            $rows = [];
+            $failure = null;
+
+            foreach ($client->getMany($this->user(), $requests) as $messageId => $response) {
+                if ($response instanceof Response && $response->successful()) {
+                    $message = (array) $response->json();
+                    $headers = $this->headers($message);
+
+                    $rows[] = [
+                        'id' => $draftIds[(string) $messageId],
+                        'draft' => true,
+                        'url' => route('mailbox.compose', ['draft' => $draftIds[(string) $messageId]]),
+                        'from' => ($headers['to'] ?? '') !== '' ? Str::limit($headers['to'], 120, '…') : __('(no recipient)'),
+                        'subject' => Str::limit((string) ($headers['subject'] ?? ''), 150, '…'),
+                        'snippet' => Str::limit(html_entity_decode((string) ($message['snippet'] ?? '')), 140, '…'),
+                        'date' => $this->date($message),
+                        'count' => 1,
+                        'unread' => false,
+                    ];
                 } else {
                     $failure ??= $response instanceof Response ? $response->toException() : $response;
                 }

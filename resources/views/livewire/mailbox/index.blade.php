@@ -4,8 +4,53 @@
     $state = $thread['state'] ?? $list['state'];
 @endphp
 
-<div class="flex flex-col gap-5 py-7" data-test="mailbox">
+<div
+    class="flex flex-col gap-5 py-7"
+    data-test="mailbox"
+    x-data="{
+        onKey(event) {
+            if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest('input, textarea, select, [contenteditable]')) {
+                return;
+            }
+            const open = document.querySelector('[data-shortcuts]');
+            const key = event.key;
+            if (key === 'c') {
+                Livewire.navigate(@js(route('mailbox.compose')));
+            } else if (key === '/') {
+                event.preventDefault();
+                document.querySelector('form[role=search] input')?.focus();
+            } else if (open) {
+                if (key === 'u' || key === 'Escape') { $wire.closeThread(); }
+                else if (key === 'e' && open.dataset.archive) { $wire.archiveThread(); }
+                else if (key === '#' && open.dataset.trash) { $wire.trashThread(); }
+                else if (key === 'r' && open.dataset.reply) { Livewire.navigate(open.dataset.reply); }
+                else if (key === 'a' && open.dataset.replyAll) { Livewire.navigate(open.dataset.replyAll); }
+                else if (key === 'f' && open.dataset.forward) { Livewire.navigate(open.dataset.forward); }
+            }
+        },
+    }"
+    x-on:keydown.window="onKey($event)"
+>
     <x-page-header :title="__('Mailbox')" :subtitle="__('Your Gmail, read live. Nothing from it is stored in the portal.')" />
+
+    @if ($actionError !== '')
+        <div role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-900" data-test="mailbox-action-error">{{ $actionError }}</div>
+    @endif
+
+    @if ($undoAction !== '')
+        <div
+            wire:key="undo-{{ $undoAction }}-{{ $undoThreadId }}"
+            x-data="{ show: true }"
+            x-show="show"
+            x-init="setTimeout(() => { show = false; $wire.dismissUndo(); }, 10000)"
+            role="status"
+            class="flex items-center justify-between gap-3 rounded-lg bg-ink px-4 py-2.5 text-sm text-white"
+            data-test="mailbox-undo"
+        >
+            <span>{{ __(\App\Livewire\Mailbox\Index::ACTIONS[$undoAction]['notice']) }}</span>
+            <button type="button" class="font-semibold underline" wire:click="undoLast" data-test="mailbox-undo-button">{{ __('Undo') }}</button>
+        </div>
+    @endif
 
     @if (session('mailbox-status'))
         <div role="status" class="rounded-lg bg-green-50 p-3 text-sm text-green-900" data-test="mailbox-status">{{ session('mailbox-status') }}</div>
@@ -46,9 +91,33 @@
         <x-empty-state icon="cloud" :title="__('Gmail could not be reached')" :description="__('This is usually brief. Try again in a moment.')" data-test="mailbox-state-outage" />
     @elseif ($thread !== null)
         <div class="flex flex-col gap-4">
-            <div>
+            <div class="flex flex-wrap items-center gap-1">
                 <flux:button size="sm" variant="ghost" icon="arrow-left" wire:click="closeThread" data-test="mailbox-back">{{ __('Back to :folder', ['folder' => __(\App\Livewire\Mailbox\Index::FOLDERS[$folder]['title'])]) }}</flux:button>
+
+                @if ($state === 'ok')
+                    <div class="ms-auto flex items-center gap-1">
+                        @if ($folder === 'trash')
+                            <flux:button size="sm" variant="ghost" icon="arrow-uturn-left" wire:click="restoreThread" data-test="mailbox-restore">{{ __('Restore') }}</flux:button>
+                        @else
+                            @if ($folder === 'inbox')
+                                <flux:button size="sm" variant="ghost" icon="archive-box" wire:click="archiveThread" data-test="mailbox-archive">{{ __('Archive') }}</flux:button>
+                            @endif
+                            <flux:button size="sm" variant="ghost" icon="trash" wire:click="trashThread" wire:confirm="{{ __('Move this conversation to Trash?') }}" data-test="mailbox-trash">{{ __('Delete') }}</flux:button>
+                        @endif
+                    </div>
+                @endif
             </div>
+
+            @if ($state === 'ok')
+                @php($lastForKeys = end($thread['messages']))
+                <span hidden data-shortcuts
+                    @if ($folder === 'inbox') data-archive="1" @endif
+                    @if ($folder !== 'trash') data-trash="1" @endif
+                    data-reply="{{ $lastForKeys['reply_url'] }}"
+                    data-reply-all="{{ $lastForKeys['reply_all_url'] }}"
+                    data-forward="{{ $lastForKeys['forward_url'] }}"
+                ></span>
+            @endif
 
             @if ($state === 'ok')
                 <h2 class="m-0 text-lg font-bold text-ink" data-test="mailbox-thread-subject">{{ $thread['subject'] !== '' ? $thread['subject'] : __('(no subject)') }}</h2>
@@ -242,6 +311,18 @@
                     <ul class="m-0 flex list-none flex-col p-0">
                         @foreach ($list['rows'] as $row)
                             <li class="border-t border-border-soft first:border-t-0" wire:key="thread-{{ $row['id'] }}">
+                                @if (isset($row['draft']))
+                                <a href="{{ $row['url'] }}" wire:navigate class="flex w-full flex-wrap items-start gap-x-4 gap-y-1 px-[22px] py-3.5 text-start hover:bg-page" data-test="mailbox-row">
+                                    <span class="flex min-w-0 flex-1 basis-72 flex-col gap-0.5">
+                                        <span class="truncate {{ $row['unread'] ? 'font-bold text-ink' : 'font-semibold text-ink-soft' }}">
+                                            {{ $row['from'] }}@if ($row['count'] > 1) <span class="font-normal text-subtle">({{ $row['count'] }})</span>@endif
+                                        </span>
+                                        <span class="truncate text-[13px] {{ $row['unread'] ? 'font-bold text-ink' : 'text-ink-soft' }}">{{ $row['subject'] !== '' ? $row['subject'] : __('(no subject)') }}</span>
+                                        <span class="truncate text-[13px] text-subtle">{{ $row['snippet'] }}</span>
+                                    </span>
+                                    <span class="shrink-0 text-[13px] text-subtle">{{ $row['date'] }}</span>
+                                </a>
+                                @else
                                 <button type="button" wire:click="openThread('{{ $row['id'] }}')" class="flex w-full flex-wrap items-start gap-x-4 gap-y-1 px-[22px] py-3.5 text-start hover:bg-page" data-test="mailbox-row">
                                     <span class="flex min-w-0 flex-1 basis-72 flex-col gap-0.5">
                                         <span class="truncate {{ $row['unread'] ? 'font-bold text-ink' : 'font-semibold text-ink-soft' }}">
@@ -252,6 +333,7 @@
                                     </span>
                                     <span class="shrink-0 text-[13px] text-subtle">{{ $row['date'] }}</span>
                                 </button>
+                                @endif
                             </li>
                         @endforeach
                     </ul>

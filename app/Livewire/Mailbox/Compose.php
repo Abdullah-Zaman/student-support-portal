@@ -12,9 +12,12 @@ use App\Support\Gmail\MailboxSendBlocked;
 use App\Support\Gmail\MailboxSendNeedsConfirmation;
 use App\Support\Mailbox\AttachmentGuard;
 use App\Support\Mailbox\InvalidOutgoingMail;
+use App\Support\Mailbox\MessageAttachments;
+use App\Support\Mailbox\MessageBodyExtractor;
 use App\Support\Mailbox\OriginalMessage;
 use App\Support\Mailbox\OutgoingAddresses;
 use App\Support\Mailbox\OutgoingMailBuilder;
+use App\Support\Mailbox\ThreadPresenter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Client\ConnectionException;
@@ -92,6 +95,14 @@ class Compose extends Component
     {
         $this->guard();
 
+        $draftId = (string) request()->query('draft', '');
+
+        if ($draftId !== '') {
+            $this->openDraft($draftId);
+
+            return;
+        }
+
         $mode = (string) request()->query('mode', OutgoingMailBuilder::MODE_NEW);
         $this->mode = in_array($mode, OutgoingMailBuilder::MODES, true) ? $mode : OutgoingMailBuilder::MODE_NEW;
 
@@ -138,6 +149,50 @@ class Compose extends Component
         $this->to = implode(', ', $recipients['to']);
         $this->cc = implode(', ', $recipients['cc']);
         $this->showCopies = $this->cc !== '';
+    }
+
+    /**
+     * Fills the form from one of the user's own Gmail drafts so it can be
+     * finished and sent. Saving updates that same draft; sending removes
+     * it. Attachments of the draft are not carried into the form.
+     */
+    private function openDraft(string $draftId): void
+    {
+        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $draftId) !== 1) {
+            $this->sendError = __('This draft is not available any more.');
+
+            return;
+        }
+
+        try {
+            $message = (array) $this->gmail('drafts/'.$draftId, ['format' => 'full'])->json('message', []);
+        } catch (AuthorizationException $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
+            $this->sendError = $exception instanceof RequestException && $exception->response->status() === 404
+                ? __('This draft is not available any more.')
+                : $this->messageFor($exception);
+
+            return;
+        }
+
+        $payload = (array) ($message['payload'] ?? []);
+        $headers = app(ThreadPresenter::class)->headers($payload);
+        $extractor = app(MessageBodyExtractor::class);
+        $text = $extractor->plainTextOnly($payload) ?? trim(html_entity_decode(strip_tags((string) preg_replace('#<(br|/p|/div)[^>]*>#i', "\n", $extractor->html($payload)))));
+
+        $this->draftId = $draftId;
+        $this->threadId = preg_match('/^[A-Za-z0-9]{1,64}$/', (string) ($message['threadId'] ?? '')) === 1 ? (string) $message['threadId'] : '';
+        $this->to = (string) ($headers['to'] ?? '');
+        $this->cc = (string) ($headers['cc'] ?? '');
+        $this->bcc = (string) ($headers['bcc'] ?? '');
+        $this->subject = (string) ($headers['subject'] ?? '');
+        $this->body = $text;
+        $this->showCopies = $this->cc !== '' || $this->bcc !== '';
+
+        if (MessageAttachments::of($payload) !== []) {
+            $this->draftNotice = __('This draft had attachments. Add them again before sending.');
+        }
     }
 
     /**
@@ -189,7 +244,7 @@ class Compose extends Component
                 attachments: $attachments,
             );
 
-            $draftId = app(MailboxClient::class)->createDraftToSend($user, $email, $this->confirmed, $original?->threadId);
+            $draftId = app(MailboxClient::class)->createDraftToSend($user, $email, $this->confirmed, $original?->threadId ?? ($this->threadId !== '' ? $this->threadId : null));
         } catch (AuthorizationException $exception) {
             throw $exception;
         } catch (MailboxSendNeedsConfirmation $exception) {
