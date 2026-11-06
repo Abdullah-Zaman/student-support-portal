@@ -64,6 +64,12 @@ class EmailCssSanitizer
                 continue;
             }
 
+            if (preg_match('/\G@media\b[^{]*prefers-color-scheme\s*:\s*dark/i', $css, $dark, 0, $i) === 1) {
+                $i = $this->skipAtRule($css, $i, $length);
+
+                continue;
+            }
+
             if (preg_match('/\G@media\b/i', $css, $match, 0, $i) === 1) {
                 $out .= '@media';
                 $i += 5;

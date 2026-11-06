@@ -4,8 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="light">
     <title>{{ __('Email') }}</title>
     <style>
+        :root { color-scheme: light; }
         body { margin: 0; padding: 4px; font: 14px/1.55 'Plus Jakarta Sans', system-ui, sans-serif; color: #1F1A1E; background: #fff; overflow-wrap: anywhere; }
         a { color: #875A7B; }
         img { max-width: 100%; height: auto; }

@@ -90,6 +90,17 @@ test('css url() is dropped until images are loaded and only http(s) is then kept
         ->and($loaded->blockedImages)->toBe(0);
 });
 
+test('emails render in light mode: dark colour-scheme rules are dropped and the frame declares light', function () {
+    $html = (new EmailHtmlSanitizer)->sanitize('<style>p{color:black}@media (prefers-color-scheme: dark){p{color:white;background:#000}}@media (prefers-color-scheme: light){p{color:navy}}</style><p>x</p>')->html;
+
+    expect($html)->toContain('p{color:black}')->toContain('prefers-color-scheme: light')->not->toContain('dark')->not->toContain('#000');
+
+    Http::fake(['gmail.googleapis.com/*' => Http::response(gmailHtmlMessage('<p>Hello</p>'))]);
+
+    $this->actingAs(renderingHod())->get(route('mailbox.body', 'abc123'))
+        ->assertOk()->assertSee('color-scheme: light', false)->assertSee('<meta name="color-scheme" content="light">', false);
+});
+
 test('at-rules other than media are removed from style blocks', function () {
     $html = (new EmailHtmlSanitizer)->sanitize('<style>@font-face{font-family:x;src:url(https://evil.test/f.woff)}@keyframes k{from{color:red}to{color:blue}}p{color:green}</style>')->html;
 
