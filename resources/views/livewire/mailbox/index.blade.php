@@ -56,7 +56,7 @@
                                 <span class="ms-auto text-[13px] text-subtle">{{ $message['date'] }}</span>
                             </summary>
 
-                            <div class="flex flex-col gap-3 px-[22px] pb-5" x-data="{ images: false }">
+                            <div class="flex flex-col gap-3 px-[22px] pb-5" x-data="{ images: false, full: false }" x-on:keydown.escape.window="full = false" x-effect="document.body.classList.toggle('overflow-hidden', full)">
                                 @if ($message['mismatch'])
                                     <div role="alert" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" data-test="mailbox-mismatch-banner">
                                         {{ __('Be careful: the sender name does not match the email address this message really came from (:address).', ['address' => $message['from_address']]) }}
@@ -67,14 +67,18 @@
                                     <span>{{ __('To: :to', ['to' => $message['to']]) }}</span>
                                     <flux:button size="xs" variant="outline" x-show="! images" x-on:click="images = true" data-test="mailbox-load-images">{{ __('Load images') }}</flux:button>
                                     <span x-show="images" x-cloak>{{ __('Remote images loaded.') }}</span>
+                                    <flux:button size="xs" variant="outline" icon="arrows-pointing-out" class="ms-auto" x-on:click="full = true" data-test="mailbox-full-screen">{{ __('Open full screen') }}</flux:button>
                                 </div>
+
+                                <button type="button" x-show="full" x-cloak x-on:click="full = false" class="fixed end-4 top-4 z-[60] rounded-lg bg-plum px-4 py-2 text-sm font-semibold text-white shadow-lg" data-test="mailbox-full-screen-close">{{ __('Close full screen') }}</button>
 
                                 <iframe
                                     sandbox="allow-popups allow-popups-to-escape-sandbox"
                                     referrerpolicy="no-referrer"
                                     loading="lazy"
                                     title="{{ __('Email content') }}"
-                                    class="h-112 w-full rounded-lg border border-border-soft bg-white"
+                                    class="w-full border border-border-soft bg-white"
+                                    x-bind:class="full ? 'fixed inset-0 z-50 h-dvh pt-16' : 'h-[max(24rem,calc(100dvh-16rem))] rounded-lg'"
                                     x-bind:src="images ? @js($message['body_url_with_images']) : @js($message['body_url'])"
                                     data-test="mailbox-body-frame"
                                 ></iframe>
