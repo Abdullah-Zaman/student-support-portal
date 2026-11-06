@@ -42,6 +42,36 @@ class SecurityHeaders
         return $response;
     }
 
+    protected string $fontHost = 'https://fonts.bunny.net';
+
+    /**
+     * In the local environment only, allow the Vite dev server (read from
+     * public/hot) as a source, plus its websocket for hot reload.
+     */
+    protected function withDevServer(string $directive, bool $websocket = false): string
+    {
+        if (! app()->isLocal() || ! is_file(public_path('hot'))) {
+            return $directive;
+        }
+
+        $origin = trim((string) file_get_contents(public_path('hot')));
+        $parts = parse_url($origin);
+
+        if (! isset($parts['host'])) {
+            return $directive;
+        }
+
+        $authority = $parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
+        $sources = [$origin];
+
+        if ($websocket) {
+            $sources[] = 'ws://'.$authority;
+            $sources[] = 'ws://localhost'.(isset($parts['port']) ? ':'.$parts['port'] : '');
+        }
+
+        return $directive.' '.implode(' ', $sources);
+    }
+
     protected function isMailboxRequest(Request $request): bool
     {
         return $request->is('mailbox', 'mailbox/*');
@@ -51,12 +81,11 @@ class SecurityHeaders
     {
         return implode('; ', [
             "default-src 'self'",
-            "script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'",
-            "style-src 'self' 'nonce-{$nonce}'",
-            "style-src-attr 'unsafe-inline'",
-            "img-src 'self' data: blob:",
-            "font-src 'self'",
-            "connect-src 'self'",
+            $this->withDevServer("script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'"),
+            $this->withDevServer("style-src 'self' 'unsafe-inline' {$this->fontHost}"),
+            $this->withDevServer("img-src 'self' data: blob:"),
+            $this->withDevServer("font-src 'self' {$this->fontHost}"),
+            $this->withDevServer("connect-src 'self'", websocket: true),
             "media-src 'self'",
             "object-src 'none'",
             "frame-src 'self'",
@@ -70,12 +99,11 @@ class SecurityHeaders
     {
         return implode('; ', [
             "default-src 'none'",
-            "script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'",
-            "style-src 'self' 'nonce-{$nonce}'",
-            "style-src-attr 'unsafe-inline'",
-            "img-src 'self' data:",
-            "font-src 'self'",
-            "connect-src 'self'",
+            $this->withDevServer("script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'"),
+            $this->withDevServer("style-src 'self' 'unsafe-inline' {$this->fontHost}"),
+            $this->withDevServer("img-src 'self' data:"),
+            $this->withDevServer("font-src 'self' {$this->fontHost}"),
+            $this->withDevServer("connect-src 'self'", websocket: true),
             "object-src 'none'",
             "frame-src 'self'",
             "frame-ancestors 'none'",

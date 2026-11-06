@@ -48,3 +48,33 @@ it('sends HSTS only over HTTPS or in production', function () {
 
     expect($secure->headers->get('Strict-Transport-Security'))->toContain('max-age=31536000');
 });
+
+it('allows only the font host and inline styles, keeping scripts on the nonce', function () {
+    $policy = $this->get(route('login'))->headers->get('Content-Security-Policy');
+
+    expect($policy)
+        ->toContain("style-src 'self' 'unsafe-inline' https://fonts.bunny.net")
+        ->toContain("font-src 'self' https://fonts.bunny.net")
+        ->not->toMatch("/script-src[^;]*'unsafe-inline'/")
+        ->not->toContain('ws://');
+});
+
+it('allows the Vite dev server and its websocket only in the local environment', function () {
+    $hot = public_path('hot');
+    $original = is_file($hot) ? file_get_contents($hot) : null;
+    file_put_contents($hot, 'http://[::1]:5174');
+
+    try {
+        $this->app['env'] = 'local';
+        $local = $this->get(route('login'))->headers->get('Content-Security-Policy');
+
+        $this->app['env'] = 'production';
+        $production = $this->get(route('login'))->headers->get('Content-Security-Policy');
+    } finally {
+        $original === null ? @unlink($hot) : file_put_contents($hot, $original);
+    }
+
+    expect($local)
+        ->toContain('connect-src \'self\' http://[::1]:5174 ws://[::1]:5174 ws://localhost:5174')
+        ->and($production)->not->toContain('5174');
+});
