@@ -54,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Activity::class, ActivityPolicy::class);
 
         Gate::define('manage-gmail', fn (User $user): bool => $user->staffRole() !== null);
+        Gate::define('use-mailbox', fn (User $user): bool => $user->canUseMailbox());
         Gate::define('manage-student-emails', fn (User $user): bool => $user->hasRole(RoleName::AdminOfficer->value) && $user->department_id !== null);
 
         VerifyEmail::toMailUsing(function ($notifiable, string $url) {

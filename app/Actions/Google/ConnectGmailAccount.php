@@ -41,6 +41,10 @@ class ConnectGmailAccount
 
         $approvedScopes = $googleUser->approvedScopes;
 
+        if (in_array(GoogleAccount::GMAIL_MODIFY_SCOPE, $approvedScopes, true) && ! $user->canUseMailbox()) {
+            $this->fail(__('The mailbox is not enabled for your account.'));
+        }
+
         if (! in_array(GoogleAccount::GMAIL_SEND_SCOPE, $approvedScopes, true)) {
             $this->fail(__('Google did not grant permission to send email. Connect again and allow "Send email on your behalf".'));
         }

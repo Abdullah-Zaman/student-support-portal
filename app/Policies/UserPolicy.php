@@ -56,6 +56,20 @@ class UserPolicy
         return true;
     }
 
+    /**
+     * Switching a user's mailbox on or off: Super Admin only. Switching
+     * it on also needs an eligible role; switching it off is always allowed
+     * (the kill switch).
+     */
+    public function toggleMailbox(User $user, User $target, bool $enable = true): bool
+    {
+        if (! $user->hasRole(RoleName::SuperAdmin->value)) {
+            return false;
+        }
+
+        return ! $enable || $target->isMailboxEligible();
+    }
+
     public function reactivate(User $user, User $target): bool
     {
         return $user->hasRole(RoleName::SuperAdmin->value);

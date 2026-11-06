@@ -17,6 +17,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use LogicException;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\Permission\Traits\HasRoles;
@@ -36,6 +37,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $email_signature
  * @property string|null $mail_to_email
  * @property bool $is_test
+ * @property bool $mailbox_enabled
  * @property Carbon|null $last_login_at
  * @property string|null $remember_token
  * @property Carbon|null $created_at
@@ -53,6 +55,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     protected $attributes = [
         'has_password' => true,
+        'mailbox_enabled' => false,
     ];
 
     /**
@@ -68,9 +71,47 @@ class User extends Authenticatable implements MustVerifyEmail
             'has_password' => 'boolean',
             'status' => UserStatus::class,
             'is_test' => 'boolean',
+            'mailbox_enabled' => 'boolean',
             'last_login_at' => 'datetime',
             'avatar_updated_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Last line of defence: no code path can save the mailbox switch as on
+     * for a user whose role cannot have a mailbox.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (User $user): void {
+            if ($user->mailbox_enabled && $user->isDirty('mailbox_enabled') && ! $user->isMailboxEligible()) {
+                throw new LogicException('This account cannot have a mailbox.');
+            }
+        });
+    }
+
+    /**
+     * Whether this user's role may have the mailbox: one of the roles in
+     * config/mailbox.php, and never an Admin Officer, Super Admin or student.
+     */
+    public function isMailboxEligible(): bool
+    {
+        if ($this->hasAnyRole([RoleName::AdminOfficer->value, RoleName::SuperAdmin->value, RoleName::Student->value])) {
+            return false;
+        }
+
+        return $this->hasAnyRole((array) config('mailbox.eligible_roles', []));
+    }
+
+    /**
+     * The mailbox is switched on for this user, their role is still
+     * eligible and the account is active.
+     */
+    public function canUseMailbox(): bool
+    {
+        return $this->mailbox_enabled
+            && $this->status === UserStatus::Active
+            && $this->isMailboxEligible();
     }
 
     public function getActivitylogOptions(): LogOptions

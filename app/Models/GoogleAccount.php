@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
  * A staff member's connected Gmail, used to send forwards from their own
@@ -32,6 +33,26 @@ class GoogleAccount extends Model
     public const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 
     public const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+
+    public const GMAIL_MODIFY_SCOPE = 'https://www.googleapis.com/auth/gmail.modify';
+
+    /**
+     * A token holding the mailbox scope may only exist for a user who may
+     * use the mailbox.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (GoogleAccount $account): void {
+            if ($account->hasModifyScope() && ! $account->user()->first()?->canUseMailbox()) {
+                throw new LogicException('The mailbox scope is only for users with the mailbox enabled.');
+            }
+        });
+    }
+
+    public function hasModifyScope(): bool
+    {
+        return in_array(self::GMAIL_MODIFY_SCOPE, preg_split('/\s+/', (string) $this->scopes, -1, PREG_SPLIT_NO_EMPTY) ?: [], true);
+    }
 
     protected $fillable = [
         'user_id',

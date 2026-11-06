@@ -43,6 +43,33 @@
                                     <div class="flex justify-end gap-2">
                                         <flux:button variant="ghost" size="sm" wire:click="startEdit({{ $reviewer->id }})">{{ __('Edit') }}</flux:button>
 
+                                        @if ($reviewer->mailbox_enabled)
+                                            <x-confirm-modal
+                                                :name="'confirm-disable-mailbox-'.$reviewer->id"
+                                                :heading="__('Turn off the mailbox?')"
+                                                :text="__('Their Gmail access is revoked at Google and deleted from the portal.')"
+                                                :confirmLabel="__('Turn off')"
+                                                variant="danger"
+                                                :confirmAction="'setMailbox('.$reviewer->id.', false)'"
+                                            >
+                                                <x-slot:trigger>
+                                                    <flux:button variant="ghost" size="sm">{{ __('Mailbox: on') }}</flux:button>
+                                                </x-slot:trigger>
+                                            </x-confirm-modal>
+                                        @elseif ($reviewer->isMailboxEligible())
+                                            <x-confirm-modal
+                                                :name="'confirm-enable-mailbox-'.$reviewer->id"
+                                                :heading="__('Turn on the mailbox?')"
+                                                :confirmLabel="__('Turn on')"
+                                                variant="primary"
+                                                :confirmAction="'setMailbox('.$reviewer->id.', true)'"
+                                            >
+                                                <x-slot:trigger>
+                                                    <flux:button variant="ghost" size="sm">{{ __('Mailbox: off') }}</flux:button>
+                                                </x-slot:trigger>
+                                            </x-confirm-modal>
+                                        @endif
+
                                         @if ($reviewer->status->value === 'suspended')
                                             <x-confirm-modal
                                                 :name="'confirm-reactivate-reviewer-'.$reviewer->id"

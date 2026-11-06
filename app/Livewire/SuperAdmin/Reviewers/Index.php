@@ -2,6 +2,7 @@
 
 namespace App\Livewire\SuperAdmin\Reviewers;
 
+use App\Actions\Mailbox\SetMailboxAccess;
 use App\Concerns\PasswordValidationRules;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
@@ -180,6 +181,19 @@ class Index extends Component
 
         unset($this->reviewers);
         Flux::toast(variant: 'success', text: __('Account suspended.'));
+    }
+
+    public function setMailbox(int $id, bool $enable, SetMailboxAccess $setMailboxAccess): void
+    {
+        $reviewer = $this->findReviewer($id);
+        $this->authorize('toggleMailbox', [$reviewer, $enable]);
+
+        $setMailboxAccess->handle(auth()->user(), $reviewer, $enable);
+
+        unset($this->reviewers);
+        Flux::toast(variant: 'success', text: $enable
+            ? __('Mailbox enabled.')
+            : __('Mailbox disabled. Gmail access was revoked and deleted.'));
     }
 
     public function reactivate(int $id): void
