@@ -80,7 +80,7 @@
             @endif
 
             @can('viewCorrespondence', $application)
-                <livewire:correspondence.thread :application="$application" />
+                <livewire:correspondence.thread :application="$application" wire:key="correspondence-thread" />
             @endcan
         </div>
 

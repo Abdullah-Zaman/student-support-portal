@@ -117,7 +117,7 @@
             @endif
 
             @can('viewCorrespondence', $application)
-                <livewire:correspondence.thread :application="$application" />
+                <livewire:correspondence.thread :application="$application" wire:key="correspondence-thread" />
             @endcan
 
             <x-panel :title="__('Messages')">
@@ -255,7 +255,7 @@
 
         <aside class="flex min-w-0 flex-1 basis-80 flex-col gap-6">
             @if (! $this->isFinal && $this->forwardOptions !== [])
-                <x-panel :title="__('Forward')">
+                <x-panel :title="__('Forward')" wire:key="open-forward">
                     <x-forward-form :options="$this->forwardOptions" />
                 </x-panel>
             @endif
