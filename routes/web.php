@@ -7,6 +7,8 @@ use App\Http\Controllers\ApplicationAttachmentController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\CorrespondenceAttachmentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MailboxLinkController;
+use App\Http\Controllers\MailboxMessageBodyController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PublicTimetableController;
 use App\Http\Controllers\Student\AnnouncementAcknowledgementController;
@@ -91,6 +93,17 @@ Route::get('auth/google/sender', [GoogleAuthController::class, 'connectSender'])
 Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])
     ->middleware('throttle:10,1')
     ->name('google.callback');
+
+Route::middleware(['auth', 'verified', 'can:use-mailbox'])->prefix('mailbox')->group(function () {
+    Route::get('messages/{message}/body', [MailboxMessageBodyController::class, 'show'])
+        ->where('message', '[A-Za-z0-9]{1,64}')
+        ->middleware('throttle:120,1')
+        ->name('mailbox.body');
+
+    Route::get('link', [MailboxLinkController::class, 'show'])
+        ->middleware(['signed', 'throttle:60,1'])
+        ->name('mailbox.link');
+});
 
 Route::get('profile-photos/{user}', [ProfilePhotoController::class, 'show'])
     ->middleware('auth')

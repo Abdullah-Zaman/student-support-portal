@@ -27,7 +27,10 @@ class SecurityHeaders
 
         $isMailbox = $this->isMailboxRequest($request);
 
-        $response->headers->set('Content-Security-Policy', $isMailbox ? $this->mailboxPolicy($nonce) : $this->portalPolicy($nonce));
+        if (! $response->headers->has('Content-Security-Policy')) {
+            $response->headers->set('Content-Security-Policy', $isMailbox ? $this->mailboxPolicy($nonce) : $this->portalPolicy($nonce));
+        }
+
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'no-referrer');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');

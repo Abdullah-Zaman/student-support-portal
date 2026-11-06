@@ -1,0 +1,156 @@
+<?php
+
+use App\Models\GoogleAccount;
+use App\Models\User;
+use App\Support\Mailbox\EmailHtmlSanitizer;
+use App\Support\Mailbox\LinkGuard;
+use App\Support\Mailbox\SenderCheck;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
+
+beforeEach(function () {
+    createRoles();
+});
+
+function renderingHod(): User
+{
+    $hod = createHod();
+    $hod->forceFill(['mailbox_enabled' => true])->save();
+    GoogleAccount::factory()->create([
+        'user_id' => $hod->id,
+        'google_email' => $hod->email,
+        'scopes' => 'openid email profile '.GoogleAccount::GMAIL_MODIFY_SCOPE,
+    ]);
+
+    return $hod->refresh();
+}
+
+function gmailHtmlMessage(string $html): array
+{
+    return ['payload' => ['mimeType' => 'text/html', 'body' => ['data' => rtrim(strtr(base64_encode($html), '+/', '-_'), '=')]]];
+}
+
+test('the sanitizer removes scripts, handlers, styles, forms and javascript links', function () {
+    $dirty = '<p onclick="x()" style="background:url(http://e.test/a)">Hi<script>alert(1)</script></p>'
+        .'<a href="javascript:alert(1)">a</a><a href=" jav&#x09;ascript:alert(1)">b</a><a href="data:text/html,x">c</a>'
+        .'<iframe src="http://e.test"></iframe><form action="http://e.test"><input name="p"></form>'
+        .'<svg onload="x()"><circle/></svg><img src="x" onerror="alert(1)"><!-- c --><style>*{}</style><object data="x"></object>';
+
+    $html = (new EmailHtmlSanitizer)->sanitize($dirty)->html;
+
+    expect($html)->toContain('Hi')
+        ->not->toContain('script')->not->toContain('onclick')->not->toContain('onerror')->not->toContain('onload')
+        ->not->toContain('style')->not->toContain('javascript')->not->toContain('data:text')
+        ->not->toContain('<iframe')->not->toContain('<form')->not->toContain('<input')->not->toContain('<svg')
+        ->not->toContain('<object')->not->toContain('<img')->not->toContain('href=');
+});
+
+test('remote images are blocked and counted until the user loads them', function () {
+    $mail = '<img src="https://tracker.test/p.gif"><img src="data:image/png;base64,iVBORw0KGgo="><img src="data:image/svg+xml;base64,PHN2Zz4=">';
+
+    $blocked = (new EmailHtmlSanitizer)->sanitize($mail);
+
+    expect($blocked->blockedImages)->toBe(1)
+        ->and($blocked->html)->not->toContain('tracker.test')->toContain('data:image/png')->not->toContain('svg');
+
+    $loaded = (new EmailHtmlSanitizer)->sanitize($mail, loadImages: true);
+
+    expect($loaded->html)->toContain('src="https://tracker.test/p.gif"')->toContain('referrerpolicy="no-referrer"');
+});
+
+test('only http, https and mailto links survive and they go through the interstitial', function () {
+    $sanitizer = new EmailHtmlSanitizer(fn (string $url): string => 'https://portal.test/mailbox/link?u='.urlencode($url));
+
+    $html = $sanitizer->sanitize('<a href="https://example.com/a?b=1">ok</a><a href="mailto:x@example.com">m</a><a href="ftp://x">f</a><a href="//evil.test">r</a>')->html;
+
+    expect($html)->toContain('mailbox/link?u=https%3A%2F%2Fexample.com')
+        ->toContain('mailbox/link?u=mailto%3Ax%40example.com')
+        ->toContain('rel="noopener noreferrer nofollow"')
+        ->not->toContain('ftp:')->not->toContain('evil.test');
+});
+
+test('the link guard shows the punycode form of a look-alike domain', function () {
+    $link = (new LinkGuard)->inspect('https://аpple.com/login');
+
+    expect($link)->not->toBeNull()
+        ->and($link['is_idn'])->toBeTrue()
+        ->and($link['punycode_host'])->toStartWith('xn--')
+        ->and((new LinkGuard)->inspect('javascript:alert(1)'))->toBeNull()
+        ->and((new LinkGuard)->inspect('https://127.0.0.1/x')['is_ip'])->toBeTrue()
+        ->and((new LinkGuard)->inspect('https://user:pw@example.com/')['has_credentials'])->toBeTrue();
+});
+
+test('the sender check flags a display name that fakes another address or domain', function () {
+    $check = new SenderCheck;
+
+    expect($check->nameDoesNotMatchAddress('boss@superior.edu.pk', 'phish@evil.test'))->toBeTrue()
+        ->and($check->nameDoesNotMatchAddress('superior.edu.pk Registrar', 'x@evil.test'))->toBeTrue()
+        ->and($check->nameDoesNotMatchAddress('Registrar Office', 'x@superior.edu.pk'))->toBeFalse()
+        ->and($check->nameDoesNotMatchAddress('boss@superior.edu.pk', 'boss@superior.edu.pk'))->toBeFalse();
+});
+
+test('the body endpoint serves sanitized html with a script-free csp and nothing is stored', function () {
+    Log::spy();
+    Http::fake(['gmail.googleapis.com/*' => Http::response(gmailHtmlMessage('<p>Hello</p><script>alert(1)</script><img src="https://t.test/p.gif">'))]);
+
+    $response = $this->actingAs(renderingHod())->get(route('mailbox.body', 'abc123'));
+
+    $response->assertOk()->assertSee('Hello', false)->assertDontSee('alert(1)', false)->assertDontSee('t.test', false);
+
+    $policy = $response->headers->get('Content-Security-Policy');
+
+    expect($policy)->toContain("default-src 'none'")->toContain('img-src data:')->toContain("frame-ancestors 'self'")
+        ->not->toContain('script-src')->not->toContain('unsafe-eval')
+        ->and($response->headers->get('Cache-Control'))->toContain('no-store');
+
+    Log::shouldNotHaveReceived('info');
+    expect(DB::table('jobs')->count())->toBe(0);
+});
+
+test('load images relaxes only the image policy', function () {
+    Http::fake(['gmail.googleapis.com/*' => Http::response(gmailHtmlMessage('<img src="https://t.test/p.gif">'))]);
+
+    $response = $this->actingAs(renderingHod())->get(route('mailbox.body', ['message' => 'abc123', 'images' => 1]));
+
+    expect($response->getContent())->toContain('https://t.test/p.gif')
+        ->and($response->headers->get('Content-Security-Policy'))->toContain('img-src https: http: data:')->not->toContain('script-src');
+});
+
+test('plain text emails are escaped', function () {
+    $plain = ['payload' => ['mimeType' => 'text/plain', 'body' => ['data' => rtrim(strtr(base64_encode('<script>alert(1)</script> hi'), '+/', '-_'), '=')]]];
+    Http::fake(['gmail.googleapis.com/*' => Http::response($plain)]);
+
+    $this->actingAs(renderingHod())->get(route('mailbox.body', 'abc123'))
+        ->assertOk()->assertDontSee('<script>alert', false)->assertSee('hi');
+});
+
+test('an admin officer, a student and a guest cannot reach the body or link endpoints', function () {
+    Http::preventStrayRequests();
+    $signed = URL::signedRoute('mailbox.link', ['u' => 'https://example.com']);
+
+    $this->actingAs(createAdminOfficer())->get(route('mailbox.body', 'abc123'))->assertForbidden();
+    $this->actingAs(createAdminOfficer())->get($signed)->assertForbidden();
+    $this->actingAs(createHod())->get(route('mailbox.body', 'abc123'))->assertForbidden();
+
+    auth()->logout();
+    $this->get(route('mailbox.body', 'abc123'))->assertRedirect(route('login'));
+});
+
+test('the link page needs a signature and shows the real domain', function () {
+    $hod = renderingHod();
+
+    $this->actingAs($hod)->get(route('mailbox.link', ['u' => 'https://example.com']))->assertForbidden();
+
+    $signed = URL::signedRoute('mailbox.link', ['u' => 'https://аpple.com/login']);
+
+    $this->actingAs($hod)->get($signed)->assertOk()->assertSee('xn--', false);
+
+    $this->actingAs($hod)->get(URL::signedRoute('mailbox.link', ['u' => 'javascript:alert(1)']))->assertNotFound();
+});
+
+test('a message id that is not a gmail id is rejected before any request', function () {
+    Http::preventStrayRequests();
+
+    $this->actingAs(renderingHod())->get('/mailbox/messages/..%2F..%2Fsettings/body')->assertNotFound();
+});
