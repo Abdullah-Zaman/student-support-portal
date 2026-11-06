@@ -33,7 +33,7 @@ class ThreadPresenter
     {
         $id = (string) ($message['id'] ?? '');
 
-        if (preg_match('/^[A-Za-z0-9]{1,64}$/', $id) !== 1) {
+        if (preg_match('/^[A-Za-z0-9]{1,64}$/D', $id) !== 1) {
             return null;
         }
 

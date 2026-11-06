@@ -18,7 +18,7 @@ class MailboxAudit
         $safe = [];
 
         foreach ($ids as $key => $value) {
-            if (is_bool($value) || is_int($value) || (is_string($value) && preg_match('/^[A-Za-z0-9_.-]{1,64}$/', $value) === 1)) {
+            if (is_bool($value) || is_int($value) || (is_string($value) && preg_match('/^[A-Za-z0-9_.-]{1,64}$/D', $value) === 1)) {
                 $safe[$key] = $value;
             }
         }

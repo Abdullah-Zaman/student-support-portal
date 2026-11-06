@@ -180,3 +180,7 @@ test('uploads are checked with the same rules', function (string $name, string $
     'renamed script' => ['report.pdf', '<html><script>x</script></html>'],
     'zip holding an exe' => ['files.zip', zipWith('tool.exe')],
 ]);
+
+test('names hiding a blocked type behind a stream suffix, a leading dot or the extra extensions are refused', function (string $name) {
+    expect(app(AttachmentGuard::class)->nameProblem($name))->not->toBeNull();
+})->with(['report.exe:stream', 'a.exe::$DATA', '.exe', 'tool.ps1xml', 'x.msc', 'run.py']);

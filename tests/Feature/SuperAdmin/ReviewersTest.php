@@ -114,3 +114,11 @@ test('the Registrar name is required whenever the Registrar email is set, and bo
 
     $component->set('registrar_email', '')->set('registrar_name', '')->call('save')->assertHasNoErrors();
 });
+
+test('the account form blocks browser autofill', function () {
+    $this->actingAs(createSuperAdmin());
+
+    Livewire::test(Index::class)
+        ->assertSeeHtml('autocomplete="new-password"')
+        ->assertSeeHtml('autocomplete="off"');
+});

@@ -19,6 +19,7 @@ class AttachmentGuard
     private const BLOCKED_EXTENSIONS = [
         'exe', 'dll', 'com', 'scr', 'pif', 'msi', 'msp', 'bat', 'cmd', 'vbs', 'vbe', 'js', 'jse', 'mjs', 'wsf', 'wsh', 'ps1', 'psm1', 'jar', 'reg', 'cpl', 'gadget',
         'html', 'htm', 'xhtml', 'shtml', 'svg', 'svgz', 'hta', 'xml', 'xsl', 'lnk', 'url', 'scf', 'iso', 'img', 'vhd', 'vhdx', 'dmg', 'apk', 'appx', 'msix', 'app', 'sh', 'bin', 'ws', 'inf', 'chm',
+        'msc', 'jnlp', 'library-ms', 'search-ms', 'settingcontent-ms', 'appref-ms', 'diagcab', 'xbap', 'vb', 'ocx', 'sys', 'py', 'pyw', 'pl', 'php', 'ps1xml',
         'docm', 'dotm', 'xlsm', 'xltm', 'xlam', 'xlsb', 'pptm', 'potm', 'ppam', 'ppsm', 'sldm', 'xll', 'wll', 'one', 'swf',
     ];
 
@@ -47,7 +48,8 @@ class AttachmentGuard
      */
     public function nameProblem(string $name): ?string
     {
-        $segments = explode('.', strtolower(trim($name, " .\t\r\n\0")));
+        $withoutStream = explode(':', $name, 2)[0];
+        $segments = explode('.', strtolower(rtrim(trim($withoutStream), " .\t\r\n\0")));
         array_shift($segments);
 
         foreach ($segments as $segment) {

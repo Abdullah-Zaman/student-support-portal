@@ -45,7 +45,7 @@ final readonly class OriginalMessage
         $threadId = (string) ($message['threadId'] ?? '');
         $payload = (array) ($message['payload'] ?? []);
 
-        if (preg_match('/^[A-Za-z0-9]{1,64}$/', $id) !== 1 || preg_match('/^[A-Za-z0-9]{1,64}$/', $threadId) !== 1) {
+        if (preg_match('/^[A-Za-z0-9]{1,64}$/D', $id) !== 1 || preg_match('/^[A-Za-z0-9]{1,64}$/D', $threadId) !== 1) {
             return null;
         }
 

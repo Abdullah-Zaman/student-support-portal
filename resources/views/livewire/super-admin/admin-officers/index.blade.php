@@ -80,8 +80,8 @@
         <div class="flex flex-col gap-5">
             <flux:heading size="lg">{{ $editing_id ? __('Edit Admin Officer') : __('New Admin Officer') }}</flux:heading>
 
-            <flux:input wire:model="name" :label="__('Full name')" />
-            <flux:input type="email" wire:model="email" :label="__('University email')" :description="__('Must end with :domain', ['domain' => config('students.email_domain')])" />
+            <flux:input wire:model="name" autocomplete="off" :label="__('Full name')" />
+            <flux:input type="email" wire:model="email" autocomplete="off" :label="__('University email')" :description="__('Must end with :domain', ['domain' => config('students.email_domain')])" />
 
             <flux:select wire:model="department_id" :label="__('Department')">
                 <flux:select.option value="">{{ __('Select a department') }}</flux:select.option>
@@ -90,8 +90,8 @@
                 @endforeach
             </flux:select>
 
-            <flux:input type="password" wire:model="password" :label="__('Password')" :description="$editing_id ? __('Leave blank to keep the current password.') : null" />
-            <flux:input type="password" wire:model="password_confirmation" :label="__('Confirm password')" />
+            <flux:input type="password" wire:model="password" autocomplete="new-password" :label="__('Password')" :description="$editing_id ? __('Leave blank to keep the current password.') : null" />
+            <flux:input type="password" wire:model="password_confirmation" autocomplete="new-password" :label="__('Confirm password')" />
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>

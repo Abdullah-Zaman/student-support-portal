@@ -7,6 +7,7 @@ use App\Support\Gmail\MailboxClient;
 use App\Support\Mailbox\MailboxAudit;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Throwable;
 
 /**
  * Sends a mailbox user's Gmail draft once the Undo window has passed. The
@@ -32,7 +33,15 @@ class SendMailboxDraft implements ShouldQueue
             return;
         }
 
-        if ($client->sendDraft($user, $this->draftId)) {
+        try {
+            $sent = $client->sendDraft($user, $this->draftId);
+        } catch (Throwable $exception) {
+            MailboxAudit::record($user, 'send failed', ['draft_id' => $this->draftId]);
+
+            throw $exception;
+        }
+
+        if ($sent) {
             MailboxAudit::record($user, 'sent email', ['draft_id' => $this->draftId]);
         }
     }

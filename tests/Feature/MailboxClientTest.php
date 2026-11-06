@@ -267,3 +267,20 @@ describe('connecting the mailbox', function () {
         expect($hod->googleAccount()->exists())->toBeFalse();
     });
 });
+
+test('a failed send gives its slot back', function () {
+    Http::fake(['*' => Http::response(['error' => 'boom'], 500)]);
+    $hod = mailboxHod();
+
+    expect(fn () => app(MailboxClient::class)->send($hod, mailTo(['a@example.test'])))->toThrow(RequestException::class)
+        ->and(RateLimiter::attempts('mailbox-send-hour:'.$hod->id))->toBe(0);
+});
+
+test('the client refuses paths outside the mailbox resources', function () {
+    Http::fake();
+    $hod = mailboxHod();
+
+    expect(fn () => app(MailboxClient::class)->get($hod, '../settings/filters'))->toThrow(AuthorizationException::class)
+        ->and(fn () => app(MailboxClient::class)->get($hod, "messages/abc\n"))->toThrow(AuthorizationException::class);
+    Http::assertNothingSent();
+});

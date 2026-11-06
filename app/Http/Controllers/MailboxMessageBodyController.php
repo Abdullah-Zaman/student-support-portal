@@ -33,7 +33,7 @@ class MailboxMessageBodyController extends Controller
 
         Gate::authorize('use-mailbox');
 
-        abort_unless(preg_match('/^[A-Za-z0-9]{1,64}$/', $message) === 1, 404);
+        abort_unless(preg_match('/^[A-Za-z0-9]{1,64}$/D', $message) === 1, 404);
 
         $loadImages = $request->boolean('images');
 

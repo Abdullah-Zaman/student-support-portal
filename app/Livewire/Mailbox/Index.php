@@ -61,6 +61,13 @@ class Index extends Component
 
     public string $search = '';
 
+    public function updatedFolder(): void
+    {
+        if (! array_key_exists($this->folder, self::FOLDERS)) {
+            $this->folder = 'inbox';
+        }
+    }
+
     #[Locked]
     public string $activeSearch = '';
 
@@ -150,7 +157,7 @@ class Index extends Component
     {
         $this->guard();
 
-        if (preg_match('/^[A-Za-z0-9]{1,64}$/', $threadId) !== 1) {
+        if (preg_match('/^[A-Za-z0-9]{1,64}$/D', $threadId) !== 1) {
             return;
         }
 
@@ -175,7 +182,7 @@ class Index extends Component
     {
         $this->guard();
 
-        if (preg_match('/^[A-Za-z0-9]{1,64}$/', $messageId) !== 1) {
+        if (preg_match('/^[A-Za-z0-9]{1,64}$/D', $messageId) !== 1) {
             return false;
         }
 
@@ -343,7 +350,7 @@ class Index extends Component
             foreach ((array) ($list['threads'] ?? []) as $item) {
                 $id = (string) ($item['id'] ?? '');
 
-                if (preg_match('/^[A-Za-z0-9]{1,64}$/', $id) === 1) {
+                if (preg_match('/^[A-Za-z0-9]{1,64}$/D', $id) === 1) {
                     $requests[$id] = ['path' => 'threads/'.$id, 'query' => [
                         'format' => 'metadata',
                         'metadataHeaders' => ['From', 'Subject', 'Date'],
@@ -401,7 +408,7 @@ class Index extends Component
                 $draftId = (string) ($item['id'] ?? '');
                 $messageId = (string) ($item['message']['id'] ?? '');
 
-                if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $draftId) === 1 && preg_match('/^[A-Za-z0-9]{1,64}$/', $messageId) === 1) {
+                if (preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $draftId) === 1 && preg_match('/^[A-Za-z0-9]{1,64}$/D', $messageId) === 1) {
                     $draftIds[$messageId] = $draftId;
                     $requests[$messageId] = ['path' => 'messages/'.$messageId, 'query' => [
                         'format' => 'metadata',

@@ -119,8 +119,8 @@
                 <flux:radio :value="\App\Enums\RoleName::Dean->value" :label="__('Dean')" />
             </flux:radio.group>
 
-            <flux:input wire:model="name" :label="__('Full name')" />
-            <flux:input type="email" wire:model="email" :label="__('University email')" :description="__('Must end with :domain', ['domain' => config('students.email_domain')])" />
+            <flux:input wire:model="name" autocomplete="off" :label="__('Full name')" />
+            <flux:input type="email" wire:model="email" autocomplete="off" :label="__('University email')" :description="__('Must end with :domain', ['domain' => config('students.email_domain')])" />
 
             @if ($role === \App\Enums\RoleName::Dean->value)
                 <flux:select wire:model="faculty_id" :label="__('Faculty')">
@@ -138,8 +138,8 @@
                 </flux:select>
             @endif
 
-            <flux:input type="password" wire:model="password" :label="__('Password')" :description="$editing_id ? __('Leave blank to keep the current password.') : null" />
-            <flux:input type="password" wire:model="password_confirmation" :label="__('Confirm password')" />
+            <flux:input type="password" wire:model="password" autocomplete="new-password" :label="__('Password')" :description="$editing_id ? __('Leave blank to keep the current password.') : null" />
+            <flux:input type="password" wire:model="password_confirmation" autocomplete="new-password" :label="__('Confirm password')" />
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>

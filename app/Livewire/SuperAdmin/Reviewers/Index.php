@@ -172,6 +172,7 @@ class Index extends Component
         }
 
         unset($this->reviewers);
+        $this->reset(['password', 'password_confirmation']);
         $this->modal('reviewer-form')->close();
         Flux::toast(variant: 'success', text: $this->editing_id ? __('Account updated.') : __('Account created.'));
     }

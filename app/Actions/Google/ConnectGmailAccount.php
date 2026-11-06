@@ -41,6 +41,8 @@ class ConnectGmailAccount
             ->exists();
 
         if ($alreadyUsed) {
+            $this->revokeRejected($googleUser);
+
             $this->fail(__('This Google account is already connected to another portal account.'));
         }
 
@@ -58,10 +60,12 @@ class ConnectGmailAccount
         }
 
         if (! $mailbox && ! in_array(GoogleAccount::GMAIL_SEND_SCOPE, $approvedScopes, true)) {
+            $this->revokeRejected($googleUser);
             $this->fail(__('Google did not grant permission to send email. Connect again and allow "Send email on your behalf".'));
         }
 
         if (! $googleUser->refreshToken) {
+            $this->revokeRejected($googleUser);
             $this->fail(__('Google did not return offline access. Remove the portal from your Google account permissions, then connect again.'));
         }
 
@@ -78,7 +82,7 @@ class ConnectGmailAccount
         activity()
             ->causedBy($user)
             ->performedOn($account)
-            ->withProperties(['google_email' => $googleEmail])
+            ->withProperties(['google_email' => $googleEmail, 'mailbox' => $mailbox, 'scopes' => $approvedScopes])
             ->log('gmail connected');
 
         $user->unsetRelation('googleAccount');

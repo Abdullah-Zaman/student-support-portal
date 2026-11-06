@@ -390,3 +390,13 @@ test('the sending limit stops Send before any draft is created or job queued', f
     Queue::assertNothingPushed();
     Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'users/me/drafts?uploadType'));
 });
+
+test('changing the recipients withdraws the confirmation', function () {
+    Livewire::actingAs(composeHod())->test(Compose::class)
+        ->set('confirmed', true)
+        ->set('to', 'someone@example.test')
+        ->assertSet('confirmed', false)
+        ->set('confirmed', true)
+        ->set('bcc', 'other@example.test')
+        ->assertSet('confirmed', false);
+});

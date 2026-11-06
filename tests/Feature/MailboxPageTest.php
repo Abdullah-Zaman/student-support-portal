@@ -336,3 +336,12 @@ test('starring a message is synced to Gmail, checked and policy protected', func
     $hod->forceFill(['mailbox_enabled' => false])->save();
     $component->call('setStar', 'm1', true)->assertForbidden();
 });
+
+test('a tampered folder falls back to the inbox instead of failing', function () {
+    fakePageThreads([['name' => 'Subject', 'value' => 'Hi']]);
+
+    Livewire::actingAs(pageHod())->test(Index::class)
+        ->set('folder', 'nonsense')
+        ->assertSet('folder', 'inbox')
+        ->assertOk();
+});

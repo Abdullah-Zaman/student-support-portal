@@ -136,6 +136,7 @@ class Index extends Component
         }
 
         unset($this->admins);
+        $this->reset(['password', 'password_confirmation']);
         $this->modal('admin-officer-form')->close();
         Flux::toast(variant: 'success', text: $this->editing_id ? __('Admin Officer updated.') : __('Admin Officer created.'));
     }

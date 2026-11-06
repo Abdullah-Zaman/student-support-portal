@@ -57,7 +57,7 @@ class LinkGuard
             return null;
         }
 
-        if (! $isIp && preg_match('/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/', $ascii) !== 1) {
+        if (! $isIp && preg_match('/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/D', $ascii) !== 1) {
             return null;
         }
 

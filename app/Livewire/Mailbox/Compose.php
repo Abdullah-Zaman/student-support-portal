@@ -81,6 +81,24 @@ class Compose extends Component
 
     public bool $confirmed = false;
 
+    /**
+     * A confirmation only covers the recipients it was given for.
+     */
+    public function updatedTo(): void
+    {
+        $this->confirmed = false;
+    }
+
+    public function updatedCc(): void
+    {
+        $this->confirmed = false;
+    }
+
+    public function updatedBcc(): void
+    {
+        $this->confirmed = false;
+    }
+
     public int $confirmRecipients = 0;
 
     public string $sendError = '';
@@ -113,7 +131,7 @@ class Compose extends Component
 
         $messageId = (string) request()->query('message', '');
 
-        if (preg_match('/^[A-Za-z0-9]{1,64}$/', $messageId) !== 1) {
+        if (preg_match('/^[A-Za-z0-9]{1,64}$/D', $messageId) !== 1) {
             $this->mode = OutgoingMailBuilder::MODE_NEW;
 
             return;
@@ -159,7 +177,7 @@ class Compose extends Component
      */
     private function openDraft(string $draftId): void
     {
-        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $draftId) !== 1) {
+        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $draftId) !== 1) {
             $this->sendError = __('This draft is not available any more.');
 
             return;
@@ -183,7 +201,7 @@ class Compose extends Component
         $text = $extractor->plainTextOnly($payload) ?? trim(html_entity_decode(strip_tags((string) preg_replace('#<(br|/p|/div)[^>]*>#i', "\n", $extractor->html($payload)))));
 
         $this->draftId = $draftId;
-        $this->threadId = preg_match('/^[A-Za-z0-9]{1,64}$/', (string) ($message['threadId'] ?? '')) === 1 ? (string) $message['threadId'] : '';
+        $this->threadId = preg_match('/^[A-Za-z0-9]{1,64}$/D', (string) ($message['threadId'] ?? '')) === 1 ? (string) $message['threadId'] : '';
         $this->to = (string) ($headers['to'] ?? '');
         $this->cc = (string) ($headers['cc'] ?? '');
         $this->bcc = (string) ($headers['bcc'] ?? '');
@@ -258,7 +276,7 @@ class Compose extends Component
             return false;
         }
 
-        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $draftId) !== 1) {
+        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $draftId) !== 1) {
             $this->sendError = __('The email could not be sent. Try again.');
 
             return false;
@@ -321,7 +339,7 @@ class Compose extends Component
         }
 
         $this->pendingDraftId = '';
-        session()->flash('mailbox-status', __('Email sent.'));
+        session()->flash('mailbox-status', __('Email queued. It appears in Sent once delivered.'));
         $this->redirectRoute('mailbox.index', ['folder' => 'sent'], navigate: true);
     }
 
@@ -369,7 +387,7 @@ class Compose extends Component
             } else {
                 $id = (string) $client->post($user, 'drafts', ['message' => $message])->json('id');
 
-                if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id) === 1) {
+                if (preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $id) === 1) {
                     $this->draftId = $id;
                 }
             }

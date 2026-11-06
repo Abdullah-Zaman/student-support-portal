@@ -7,6 +7,7 @@ use App\Enums\UserStatus;
 use App\Models\GoogleAccount;
 use App\Models\User;
 use App\Notifications\UnusualMailboxSending;
+use App\Support\Mailbox\MailboxAudit;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Pool;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Sleep;
 use Symfony\Component\Mime\Email;
+use Throwable;
 
 /**
  * The portal's Gmail client for the in-portal mailbox. It only ever acts
@@ -50,6 +52,7 @@ class MailboxClient
     public function get(User $user, string $path, array $query = []): Response
     {
         $account = $this->accountFor($user);
+        $this->assertAllowedPath($path);
 
         $response = $this->withBackoff(fn (bool $forceRefresh) => Http::withToken($this->tokens->for($account, $forceRefresh))
             ->acceptJson()
@@ -66,7 +69,7 @@ class MailboxClient
      * did load.
      *
      * @param  array<string, array{path: string, query?: array<string, mixed>}>  $requests
-     * @return array<string, Response|ConnectionException|\Throwable>
+     * @return array<string, Response|ConnectionException|Throwable>
      *
      * @throws AuthorizationException when the user may not use the mailbox
      * @throws GmailNotConnected when the mailbox must be (re)connected
@@ -74,6 +77,10 @@ class MailboxClient
     public function getMany(User $user, array $requests): array
     {
         $account = $this->accountFor($user);
+
+        foreach ($requests as $request) {
+            $this->assertAllowedPath($request['path']);
+        }
 
         if ($requests === []) {
             return [];
@@ -145,6 +152,7 @@ class MailboxClient
     private function write(User $user, string $method, string $path, array $data): Response
     {
         $account = $this->accountFor($user);
+        $this->assertAllowedPath($path);
 
         $response = $this->withBackoff(fn (bool $forceRefresh) => Http::withToken($this->tokens->for($account, $forceRefresh))
             ->acceptJson()
@@ -169,9 +177,17 @@ class MailboxClient
         $this->accountFor($user);
         $this->assertMaySend($user, $email, $confirmed);
 
-        $sent = $this->sender->send($user, $email, $threadId);
+        $this->reserveSlot($user);
 
-        $this->recordSent($user);
+        try {
+            $sent = $this->sender->send($user, $email, $threadId);
+        } catch (Throwable $exception) {
+            $this->releaseSlot($user);
+
+            throw $exception;
+        }
+
+        $this->alertIfHeavy($user);
 
         return $sent;
     }
@@ -209,19 +225,21 @@ class MailboxClient
     public function sendDraft(User $user, string $draftId): bool
     {
         $this->accountFor($user);
-        $this->assertWithinLimits($user);
+        $this->reserveSlot($user);
 
         try {
             $this->post($user, 'drafts/send', ['id' => $draftId]);
-        } catch (RequestException $exception) {
-            if ($exception->response->status() === 404) {
+        } catch (Throwable $exception) {
+            $this->releaseSlot($user);
+
+            if ($exception instanceof RequestException && $exception->response->status() === 404) {
                 return false;
             }
 
             throw $exception;
         }
 
-        $this->recordSent($user);
+        $this->alertIfHeavy($user);
 
         return true;
     }
@@ -265,13 +283,49 @@ class MailboxClient
         }
     }
 
-    private function recordSent(User $user): void
+    /**
+     * Counts the send before it happens. The counters are incremented
+     * atomically, so concurrent sends cannot all slip under the limit.
+     *
+     * @throws MailboxSendBlocked
+     */
+    private function reserveSlot(User $user): void
     {
         $hourKey = 'mailbox-send-hour:'.$user->id;
 
-        RateLimiter::hit($hourKey, 3600);
-        RateLimiter::hit('mailbox-send-day:'.$user->id, 86400);
+        $hour = RateLimiter::hit($hourKey, 3600);
+        $day = RateLimiter::hit('mailbox-send-day:'.$user->id, 86400);
 
+        if ($hour > (int) config('mailbox.send.per_hour') || $day > (int) config('mailbox.send.per_day')) {
+            $this->releaseSlot($user);
+            $this->alertSuperAdmins($user, RateLimiter::attempts($hourKey), limitReached: true);
+            MailboxAudit::record($user, 'send blocked', ['limit' => true]);
+
+            throw new MailboxSendBlocked(__('You have reached the sending limit. Try again later.'));
+        }
+    }
+
+    private function releaseSlot(User $user): void
+    {
+        RateLimiter::decrement('mailbox-send-hour:'.$user->id, 3600);
+        RateLimiter::decrement('mailbox-send-day:'.$user->id, 86400);
+    }
+
+    /**
+     * Only the mailbox resources the portal uses may be requested.
+     *
+     * @throws AuthorizationException
+     */
+    private function assertAllowedPath(string $path): void
+    {
+        if (preg_match('#^(messages|threads|drafts|labels)(/[A-Za-z0-9_%][A-Za-z0-9_%.-]{0,1023}){0,3}$#D', $path) !== 1) {
+            throw new AuthorizationException('That mailbox path is not allowed.');
+        }
+    }
+
+    private function alertIfHeavy(User $user): void
+    {
+        $hourKey = 'mailbox-send-hour:'.$user->id;
         $lastHour = RateLimiter::attempts($hourKey);
 
         if ($lastHour >= (int) config('mailbox.send.alert_per_hour')) {
