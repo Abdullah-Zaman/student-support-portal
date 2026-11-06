@@ -53,6 +53,27 @@ class MailboxClient
     }
 
     /**
+     * A POST with a JSON body on the user's own mailbox (label changes).
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws AuthorizationException when the user may not use the mailbox
+     * @throws GmailNotConnected when the mailbox must be (re)connected
+     * @throws RequestException when Gmail rejects the request
+     * @throws ConnectionException when Google cannot be reached
+     */
+    public function post(User $user, string $path, array $data = []): Response
+    {
+        $account = $this->accountFor($user);
+
+        $response = $this->withBackoff(fn (bool $forceRefresh) => Http::withToken($this->tokens->for($account, $forceRefresh))
+            ->acceptJson()
+            ->post(self::BASE_URL.$path, $data));
+
+        return $response->throw();
+    }
+
+    /**
      * Send an email from the user's own Gmail, within the limits.
      *
      * @throws AuthorizationException when the user may not use the mailbox

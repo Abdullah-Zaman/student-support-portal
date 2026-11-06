@@ -85,6 +85,19 @@
                     >
                         <span class="flex items-center gap-2">{{ __('Inbox') }}<x-sidebar-count :count="$inboxUnreadCount" /></span>
                     </flux:sidebar.item>
+
+                    @can('use-mailbox')
+                        <flux:sidebar.item
+                            icon="envelope"
+                            :href="route('mailbox.index')"
+                            :current="request()->routeIs('mailbox.*')"
+                            wire:navigate
+                            :class="$navItemClass"
+                            data-test="sidebar-mailbox"
+                        >
+                            {{ __('Mailbox') }}
+                        </flux:sidebar.item>
+                    @endcan
                 @endunless
 
                 @unless ($isReviewer)
