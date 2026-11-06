@@ -38,6 +38,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Composing
+    |--------------------------------------------------------------------------
+    |
+    | undo_seconds: how long Send waits, with an Undo button, before the
+    | email really goes. autosave_seconds: pause in typing before the draft
+    | is saved to Gmail Drafts. Attachment limits are in kilobytes.
+    |
+    */
+
+    'compose' => [
+        'undo_seconds' => 10,
+        'autosave_seconds' => 5,
+        'max_files' => 5,
+        'max_file_kb' => 10240,
+        'max_total_kb' => 20480,
+        'max_subject' => 200,
+        'max_body' => 50000,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Retry on Gmail rate limits
     |--------------------------------------------------------------------------
     |

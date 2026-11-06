@@ -53,7 +53,8 @@ class MailboxClient
     }
 
     /**
-     * A POST with a JSON body on the user's own mailbox (label changes).
+     * A POST with a JSON body on the user's own mailbox (label changes,
+     * new drafts).
      *
      * @param  array<string, mixed>  $data
      *
@@ -64,11 +65,48 @@ class MailboxClient
      */
     public function post(User $user, string $path, array $data = []): Response
     {
+        return $this->write($user, 'post', $path, $data);
+    }
+
+    /**
+     * A PUT with a JSON body on the user's own mailbox (draft updates).
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws AuthorizationException when the user may not use the mailbox
+     * @throws GmailNotConnected when the mailbox must be (re)connected
+     * @throws RequestException when Gmail rejects the request
+     * @throws ConnectionException when Google cannot be reached
+     */
+    public function put(User $user, string $path, array $data = []): Response
+    {
+        return $this->write($user, 'put', $path, $data);
+    }
+
+    /**
+     * A DELETE on the user's own mailbox (a draft that was sent).
+     *
+     * @throws AuthorizationException when the user may not use the mailbox
+     * @throws GmailNotConnected when the mailbox must be (re)connected
+     * @throws RequestException when Gmail rejects the request
+     * @throws ConnectionException when Google cannot be reached
+     */
+    public function delete(User $user, string $path): Response
+    {
+        return $this->write($user, 'delete', $path, []);
+    }
+
+    /**
+     * @param  'post'|'put'|'delete'  $method
+     * @param  array<string, mixed>  $data
+     */
+    private function write(User $user, string $method, string $path, array $data): Response
+    {
         $account = $this->accountFor($user);
 
         $response = $this->withBackoff(fn (bool $forceRefresh) => Http::withToken($this->tokens->for($account, $forceRefresh))
             ->acceptJson()
-            ->post(self::BASE_URL.$path, $data));
+            ->{$method}(self::BASE_URL.$path, $data));
 
         return $response->throw();
     }

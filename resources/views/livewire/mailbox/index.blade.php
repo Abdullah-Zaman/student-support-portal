@@ -7,7 +7,13 @@
 <div class="flex flex-col gap-5 py-7" data-test="mailbox">
     <x-page-header :title="__('Mailbox')" :subtitle="__('Your Gmail, read live. Nothing from it is stored in the portal.')" />
 
+    @if (session('mailbox-status'))
+        <div role="status" class="rounded-lg bg-green-50 p-3 text-sm text-green-900" data-test="mailbox-status">{{ session('mailbox-status') }}</div>
+    @endif
+
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{{ __('Folders') }}">
+        <flux:button size="sm" variant="primary" icon="pencil-square" :href="route('mailbox.compose')" wire:navigate data-test="mailbox-compose">{{ __('Write') }}</flux:button>
+
         @foreach (\App\Livewire\Mailbox\Index::FOLDERS as $key => $details)
             <flux:button
                 size="sm"
@@ -62,6 +68,12 @@
                                         {{ __('Be careful: the sender name does not match the email address this message really came from (:address).', ['address' => $message['from_address']]) }}
                                     </div>
                                 @endif
+
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <flux:button size="xs" variant="outline" icon="arrow-uturn-left" :href="route('mailbox.compose', ['mode' => 'reply', 'message' => $message['id']])" wire:navigate data-test="mailbox-reply">{{ __('Reply') }}</flux:button>
+                                    <flux:button size="xs" variant="outline" icon="arrow-uturn-left" :href="route('mailbox.compose', ['mode' => 'replyAll', 'message' => $message['id']])" wire:navigate data-test="mailbox-reply-all">{{ __('Reply all') }}</flux:button>
+                                    <flux:button size="xs" variant="outline" icon="arrow-uturn-right" :href="route('mailbox.compose', ['mode' => 'forward', 'message' => $message['id']])" wire:navigate data-test="mailbox-forward">{{ __('Forward') }}</flux:button>
+                                </div>
 
                                 <div class="flex flex-wrap items-center gap-2 text-[13px] text-subtle">
                                     <span>{{ __('To: :to', ['to' => $message['to']]) }}</span>

@@ -31,6 +31,7 @@ use App\Livewire\Admin\Timetables\Index as AdminTimetablesIndex;
 use App\Livewire\Admin\Timetables\Show as AdminTimetablesShow;
 use App\Livewire\Admin\Verifications\Index as AdminVerificationsIndex;
 use App\Livewire\Correspondence\Inbox as CorrespondenceInbox;
+use App\Livewire\Mailbox\Compose as MailboxCompose;
 use App\Livewire\Mailbox\Index as MailboxIndex;
 use App\Livewire\Notifications\Index as NotificationsIndex;
 use App\Livewire\Reviewer\Applications\Index as ReviewerApplicationsIndex;
@@ -97,6 +98,7 @@ Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])
 
 Route::middleware(['auth', 'verified', 'can:use-mailbox'])->prefix('mailbox')->group(function () {
     Route::livewire('/', MailboxIndex::class)->name('mailbox.index');
+    Route::livewire('compose', MailboxCompose::class)->name('mailbox.compose');
 
     Route::get('messages/{message}/body', [MailboxMessageBodyController::class, 'show'])
         ->where('message', '[A-Za-z0-9]{1,64}')
