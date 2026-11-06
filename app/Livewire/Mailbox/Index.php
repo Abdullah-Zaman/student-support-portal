@@ -7,6 +7,7 @@ use App\Models\Application;
 use App\Models\User;
 use App\Support\Gmail\GmailNotConnected;
 use App\Support\Gmail\MailboxClient;
+use App\Support\Mailbox\ActionThrottle;
 use App\Support\Mailbox\MailboxAudit;
 use App\Support\Mailbox\ThreadPresenter;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -550,6 +551,7 @@ class Index extends Component
     private function guard(): void
     {
         Gate::authorize('use-mailbox');
+        ActionThrottle::hit($this->user());
     }
 
     private function user(): User

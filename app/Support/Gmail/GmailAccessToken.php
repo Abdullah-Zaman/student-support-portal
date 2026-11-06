@@ -38,7 +38,7 @@ class GmailAccessToken
             throw GmailNotConnected::reconnectRequired();
         }
 
-        $response->throw();
+        GmailRequestException::throwIfFailed($response);
 
         $account->update([
             'access_token' => $response->json('access_token'),

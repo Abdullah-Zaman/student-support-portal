@@ -10,6 +10,7 @@ use App\Support\Gmail\GmailSendBlocked;
 use App\Support\Gmail\MailboxClient;
 use App\Support\Gmail\MailboxSendBlocked;
 use App\Support\Gmail\MailboxSendNeedsConfirmation;
+use App\Support\Mailbox\ActionThrottle;
 use App\Support\Mailbox\AttachmentGuard;
 use App\Support\Mailbox\InvalidOutgoingMail;
 use App\Support\Mailbox\MailboxAudit;
@@ -322,6 +323,7 @@ class Compose extends Component
             return;
         }
 
+        app(MailboxClient::class)->settleDraft($this->user(), $this->pendingDraftId, false);
         MailboxAudit::record($this->user(), 'undid send', ['draft_id' => $this->pendingDraftId]);
         $this->pendingDraftId = '';
         $this->confirmed = false;
@@ -433,6 +435,7 @@ class Compose extends Component
     private function guard(): void
     {
         Gate::authorize('use-mailbox');
+        ActionThrottle::hit($this->user());
     }
 
     /**

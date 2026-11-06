@@ -76,10 +76,60 @@ final class SimpleEmailBody
         }
 
         if (trim(strip_tags($visible)) === '') {
-            return ['visible' => trim($quoted), 'quoted' => ''];
+            $visible = $quoted;
+            $quoted = '';
         }
 
-        return ['visible' => trim($visible), 'quoted' => trim($quoted)];
+        $visible = self::verified(trim($visible));
+        $quoted = self::verified(trim($quoted));
+
+        return $visible === null || $quoted === null ? null : ['visible' => $visible, 'quoted' => $quoted];
+    }
+
+    /**
+     * The last line of defence before the markup is printed unescaped in the
+     * portal page: parse the result again and accept it only if every
+     * element is a plain text tag, every attribute is a link's href, target
+     * or rel, and every href is a portal link page address. Anything else
+     * sends the email to the sandboxed frame instead.
+     */
+    private static function verified(string $html): ?string
+    {
+        if ($html === '') {
+            return '';
+        }
+
+        $document = new DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="UTF-8"><html><body>'.$html.'</body></html>', LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $linkPrefixes = [route('mailbox.link'), route('mailbox.link', absolute: false)];
+
+        foreach ((new DOMXPath($document))->query('//body//node()') ?: [] as $node) {
+            if ($node instanceof DOMElement) {
+                if (! in_array(strtolower($node->tagName), self::TEXT_TAGS, true)) {
+                    return null;
+                }
+
+                foreach ($node->attributes as $attribute) {
+                    $name = strtolower($attribute->name);
+
+                    if (! in_array($name, ['href', 'target', 'rel'], true) || strtolower($node->tagName) !== 'a') {
+                        return null;
+                    }
+
+                    if ($name === 'href' && ! array_any($linkPrefixes, fn (string $prefix): bool => str_starts_with($attribute->value, $prefix.'?'))) {
+                        return null;
+                    }
+                }
+            } elseif ($node->nodeType !== XML_TEXT_NODE) {
+                return null;
+            }
+        }
+
+        return $html;
     }
 
     /**

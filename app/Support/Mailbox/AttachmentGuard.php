@@ -24,6 +24,17 @@ class AttachmentGuard
     ];
 
     /**
+     * Archives the portal does not hand out for download (they can be sent
+     * and are still listed, with a link to open them in Gmail).
+     */
+    private const DOWNLOAD_BLOCKED_ARCHIVES = ['rar', '7z', 'tar'];
+
+    /**
+     * Extensions that make an archive nested when found inside a zip.
+     */
+    private const NESTED_ARCHIVES = ['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'jar'];
+
+    /**
      * Real content types that are refused whatever the file is called.
      */
     private const BLOCKED_MIME_PREFIXES = [
@@ -71,15 +82,34 @@ class AttachmentGuard
             return __('This file is too big.');
         }
 
-        return $this->nameProblem($name);
+        return $this->downloadNameProblem($name);
+    }
+
+    /**
+     * The name check for downloads: the sending checks plus archive types
+     * the portal cannot look inside.
+     */
+    public function downloadNameProblem(string $name): ?string
+    {
+        $reason = $this->nameProblem($name);
+
+        if ($reason !== null) {
+            return $reason;
+        }
+
+        if (in_array(strtolower(pathinfo(explode(':', $name, 2)[0], PATHINFO_EXTENSION)), self::DOWNLOAD_BLOCKED_ARCHIVES, true)) {
+            return __('Archives like this cannot be downloaded here.');
+        }
+
+        return null;
     }
 
     /**
      * Why the attachment must be refused, or null when it is fine.
      */
-    public function problem(string $name, string $bytes): ?string
+    public function problem(string $name, string $bytes, bool $forDownload = false): ?string
     {
-        $reason = $this->nameProblem($name);
+        $reason = $forDownload ? $this->downloadNameProblem($name) : $this->nameProblem($name);
 
         if ($reason !== null) {
             return $reason;
@@ -108,7 +138,7 @@ class AttachmentGuard
         }
 
         if (str_starts_with($bytes, "PK\x03\x04") || $extension === 'zip') {
-            return $this->archiveProblem($bytes);
+            return $this->archiveProblem($bytes, $forDownload);
         }
 
         return null;
@@ -142,7 +172,7 @@ class AttachmentGuard
      * Lists a zip without extracting it: too many entries, a huge unpacked
      * size, a macro project or a blocked file inside all refuse the zip.
      */
-    private function archiveProblem(string $bytes): ?string
+    private function archiveProblem(string $bytes, bool $forDownload): ?string
     {
         $path = tempnam(sys_get_temp_dir(), 'mbx');
 
@@ -176,6 +206,12 @@ class AttachmentGuard
 
                 $entry = (string) $stat['name'];
                 $unpacked += (int) $stat['size'];
+
+                if ($forDownload && ($stat['encryption_method'] > 0 || in_array(strtolower(pathinfo($entry, PATHINFO_EXTENSION)), self::NESTED_ARCHIVES, true))) {
+                    $zip->close();
+
+                    return __('Encrypted or nested archives cannot be downloaded here.');
+                }
 
                 if (str_contains(strtolower($entry), 'vbaproject.bin') || $this->nameProblem(basename($entry)) !== null) {
                     $zip->close();

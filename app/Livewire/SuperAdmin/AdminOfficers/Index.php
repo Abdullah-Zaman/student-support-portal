@@ -2,6 +2,7 @@
 
 namespace App\Livewire\SuperAdmin\AdminOfficers;
 
+use App\Actions\Mailbox\EndStaffAccessOnEmailChange;
 use App\Concerns\PasswordValidationRules;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
@@ -128,7 +129,12 @@ class Index extends Component
             ]));
             $admin->assignRole(RoleName::AdminOfficer->value);
         } else {
+            $emailChanged = strtolower($admin->email) !== $attributes['email'];
             $admin->update($attributes);
+
+            if ($emailChanged) {
+                app(EndStaffAccessOnEmailChange::class)->handle(auth()->user(), $admin);
+            }
 
             if (! empty($validated['password'])) {
                 $admin->update(['password' => $validated['password']]);

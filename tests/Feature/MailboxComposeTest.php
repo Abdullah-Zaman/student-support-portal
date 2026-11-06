@@ -400,3 +400,14 @@ test('changing the recipients withdraws the confirmation', function () {
         ->set('bcc', 'other@example.test')
         ->assertSet('confirmed', false);
 });
+
+test('a queued send that fails rings the sender\'s bell and gives its place back', function () {
+    fakeComposeGmail();
+    $hod = composeHod();
+    $job = new SendMailboxDraft($hod->id, 'd1');
+
+    $job->failed(new RuntimeException('boom'));
+
+    expect($hod->notifications()->count())->toBe(1)
+        ->and($hod->notifications()->first()->data['message'])->toContain('could not be sent');
+});

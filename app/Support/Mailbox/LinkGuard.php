@@ -2,6 +2,9 @@
 
 namespace App\Support\Mailbox;
 
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
@@ -16,6 +19,29 @@ use Illuminate\Support\Str;
  */
 class LinkGuard
 {
+    /**
+     * The signed portal URL that stands in for an email link. The target
+     * travels encrypted, so a link's address (which can hold secret tokens)
+     * never appears in access logs.
+     */
+    public static function signedUrl(string $target): string
+    {
+        return URL::temporarySignedRoute('mailbox.link', now()->addHours(12), ['u' => Crypt::encryptString($target)]);
+    }
+
+    /**
+     * The link target from the ?u= value: encrypted by signedUrl(), or
+     * plain for a signed URL built by hand.
+     */
+    public static function target(string $value): string
+    {
+        try {
+            return Crypt::decryptString($value);
+        } catch (DecryptException) {
+            return $value;
+        }
+    }
+
     /**
      * @return array{scheme: string, host: string, display_host: string, punycode_host: string, is_idn: bool, is_ip: bool, url: string}|null
      */

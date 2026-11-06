@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Gmail\GmailNotConnected;
 use App\Support\Gmail\MailboxClient;
 use App\Support\Mailbox\EmailHtmlSanitizer;
+use App\Support\Mailbox\LinkGuard;
 use App\Support\Mailbox\MessageBodyExtractor;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Client\ConnectionException;
@@ -13,7 +14,6 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\URL;
 
 /**
  * Serves one received email as a standalone, sanitized HTML document for
@@ -51,11 +51,7 @@ class MailboxMessageBodyController extends Controller
             return $this->document('<p class="note">'.e(__('Gmail could not be reached. Try again in a moment.')).'</p>', false);
         }
 
-        $sanitizer = new EmailHtmlSanitizer(fn (string $target): string => URL::temporarySignedRoute(
-            'mailbox.link',
-            now()->addHours(12),
-            ['u' => $target],
-        ));
+        $sanitizer = new EmailHtmlSanitizer(LinkGuard::signedUrl(...));
 
         $clean = $sanitizer->sanitize($extractor->html($payload), $loadImages);
 

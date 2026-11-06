@@ -5,7 +5,10 @@ use App\Livewire\SuperAdmin\Reviewers\Index;
 use App\Livewire\SuperAdmin\Settings\Edit;
 use App\Models\Department;
 use App\Models\Faculty;
+use App\Models\GoogleAccount;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -121,4 +124,23 @@ test('the account form blocks browser autofill', function () {
     Livewire::test(Index::class)
         ->assertSeeHtml('autocomplete="new-password"')
         ->assertSeeHtml('autocomplete="off"');
+});
+
+test('changing a reviewer\'s email ends their sessions and unlinks their Gmail', function () {
+    $hod = createHod();
+    $hod->forceFill(['mailbox_enabled' => true])->save();
+    GoogleAccount::factory()->create(['user_id' => $hod->id, 'google_email' => $hod->email]);
+    DB::table('sessions')->insert(['id' => 'abc', 'user_id' => $hod->id, 'payload' => '', 'last_activity' => now()->timestamp]);
+    Http::fake();
+
+    Livewire::actingAs(createSuperAdmin())
+        ->test(Index::class)
+        ->call('startEdit', $hod->id)
+        ->set('email', 'new.hod@superior.edu.pk')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(DB::table('sessions')->where('user_id', $hod->id)->count())->toBe(0)
+        ->and($hod->fresh()->googleAccount()->exists())->toBeFalse()
+        ->and($hod->fresh()->mailbox_enabled)->toBeFalse();
 });

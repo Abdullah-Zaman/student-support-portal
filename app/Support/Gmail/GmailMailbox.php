@@ -182,7 +182,7 @@ class GmailMailbox
             return $response;
         }
 
-        return $response->throw();
+        return GmailRequestException::throwIfFailed($response);
     }
 
     /**

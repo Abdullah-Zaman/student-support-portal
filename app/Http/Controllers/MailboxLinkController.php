@@ -18,7 +18,7 @@ class MailboxLinkController extends Controller
     {
         Gate::authorize('use-mailbox');
 
-        $link = $guard->inspect((string) $request->query('u', ''));
+        $link = $guard->inspect(LinkGuard::target((string) $request->query('u', '')));
 
         abort_if($link === null, 404);
 

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\SuperAdmin\Reviewers;
 
+use App\Actions\Mailbox\EndStaffAccessOnEmailChange;
 use App\Actions\Mailbox\SetMailboxAccess;
 use App\Concerns\PasswordValidationRules;
 use App\Enums\RoleName;
@@ -158,7 +159,12 @@ class Index extends Component
                 'email_verified_at' => now(),
             ]));
         } else {
+            $emailChanged = strtolower($reviewer->email) !== $attributes['email'];
             $reviewer->update($attributes);
+
+            if ($emailChanged) {
+                app(EndStaffAccessOnEmailChange::class)->handle(auth()->user(), $reviewer);
+            }
 
             if (! empty($validated['password'])) {
                 $reviewer->update(['password' => $validated['password']]);

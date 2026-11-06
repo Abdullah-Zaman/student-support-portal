@@ -39,7 +39,7 @@ class MailboxAttachmentController extends Controller
             $attachment = MessageAttachments::find($payload, $part);
 
             abort_if($attachment === null, 404);
-            abort_if($guard->nameProblem($attachment['name']) !== null, 403, __('This file type is blocked for safety.'));
+            abort_if($guard->downloadNameProblem($attachment['name']) !== null, 403, __('This file type is blocked for safety.'));
             abort_if($attachment['size'] > $guard->maxBytes(), 403, __('This file is too big.'));
 
             $data = $attachment['data'];
@@ -59,7 +59,7 @@ class MailboxAttachmentController extends Controller
         }
 
         $bytes = GmailMessageParser::decodeBase64Url($data);
-        $problem = $guard->problem($attachment['name'], $bytes);
+        $problem = $guard->problem($attachment['name'], $bytes, forDownload: true);
 
         if ($problem !== null) {
             MailboxAudit::record($user, 'blocked attachment', ['message_id' => $message, 'part' => $part]);

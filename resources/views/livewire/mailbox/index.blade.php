@@ -276,6 +276,7 @@
                                                 @else
                                                     <span class="max-w-56 truncate text-ink-soft">{{ $attachment['name'] }}</span>
                                                     <span class="text-red-700" data-test="mailbox-attachment-blocked">{{ $attachment['blocked'] }}</span>
+                                                    <a href="{{ $attachment['gmail_url'] }}" target="_blank" rel="noopener noreferrer" class="text-plum-link underline" data-test="mailbox-attachment-gmail">{{ __('Open in Gmail') }}</a>
                                                 @endif
                                             </li>
                                         @endforeach

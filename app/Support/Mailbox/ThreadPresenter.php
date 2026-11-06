@@ -49,7 +49,7 @@ class ThreadPresenter
         $remoteImages = false;
 
         if ($text === null) {
-            $clean = (new EmailHtmlSanitizer(fn (string $target): string => URL::temporarySignedRoute('mailbox.link', now()->addHours(12), ['u' => $target])))
+            $clean = (new EmailHtmlSanitizer(LinkGuard::signedUrl(...)))
                 ->sanitize($this->extractor->html($payload));
             $remoteImages = $clean->blockedImages > 0;
             $inline = $remoteImages ? null : SimpleEmailBody::from($clean->html);
@@ -106,7 +106,7 @@ class ThreadPresenter
 
     /**
      * @param  array<string, mixed>  $payload
-     * @return list<array{name: string, size: string, url: string|null, blocked: string|null}>
+     * @return list<array{name: string, size: string, url: string|null, blocked: string|null, gmail_url: string}>
      */
     private function attachments(string $messageId, array $payload): array
     {
@@ -118,6 +118,7 @@ class ThreadPresenter
                 'size' => MessageAttachments::sizeLabel($attachment['size']),
                 'url' => $blocked === null ? route('mailbox.attachment', ['message' => $messageId, 'part' => $attachment['partId']]) : null,
                 'blocked' => $blocked,
+                'gmail_url' => 'https://mail.google.com/mail/u/0/#all/'.$messageId,
             ];
         }, MessageAttachments::of($payload));
     }

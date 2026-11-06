@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\User;
+use App\Notifications\MailboxSendFailed;
 use App\Support\Gmail\MailboxClient;
 use App\Support\Mailbox\MailboxAudit;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -24,6 +25,18 @@ class SendMailboxDraft implements ShouldQueue
     public int $tries = 1;
 
     public function __construct(public int $userId, public string $draftId) {}
+
+    public function failed(Throwable $exception): void
+    {
+        $user = User::query()->find($this->userId);
+
+        if ($user === null) {
+            return;
+        }
+
+        app(MailboxClient::class)->settleDraft($user, $this->draftId, false);
+        $user->notify(new MailboxSendFailed);
+    }
 
     public function handle(MailboxClient $client): void
     {

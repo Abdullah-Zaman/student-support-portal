@@ -184,3 +184,14 @@ test('uploads are checked with the same rules', function (string $name, string $
 test('names hiding a blocked type behind a stream suffix, a leading dot or the extra extensions are refused', function (string $name) {
     expect(app(AttachmentGuard::class)->nameProblem($name))->not->toBeNull();
 })->with(['report.exe:stream', 'a.exe::$DATA', '.exe', 'tool.ps1xml', 'x.msc', 'run.py']);
+
+test('rar, 7z and tar, nested archives are refused for download but still sendable, and the listing offers Gmail', function () {
+    $guard = app(AttachmentGuard::class);
+
+    expect($guard->listingProblem('pack.rar', 100))->not->toBeNull()
+        ->and($guard->listingProblem('pack.7z', 100))->not->toBeNull()
+        ->and($guard->listingProblem('pack.tar', 100))->not->toBeNull()
+        ->and($guard->problem('files.zip', zipWith('inner.zip'), forDownload: true))->not->toBeNull()
+        ->and($guard->problem('files.zip', zipWith('inner.zip')))->toBeNull()
+        ->and($guard->problem('files.zip', zipWith('notes.txt'), forDownload: true))->toBeNull();
+});

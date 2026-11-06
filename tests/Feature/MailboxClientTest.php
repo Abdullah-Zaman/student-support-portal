@@ -7,6 +7,7 @@ use App\Support\Gmail\GmailNotConnected;
 use App\Support\Gmail\MailboxClient;
 use App\Support\Gmail\MailboxSendBlocked;
 use App\Support\Gmail\MailboxSendNeedsConfirmation;
+use App\Support\Mailbox\ActionThrottle;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Sleep;
 use Laravel\Socialite\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Mime\Email;
 
 beforeEach(function () {
@@ -283,4 +285,45 @@ test('the client refuses paths outside the mailbox resources', function () {
     expect(fn () => app(MailboxClient::class)->get($hod, '../settings/filters'))->toThrow(AuthorizationException::class)
         ->and(fn () => app(MailboxClient::class)->get($hod, "messages/abc\n"))->toThrow(AuthorizationException::class);
     Http::assertNothingSent();
+});
+
+test('the daily recipient budget stops further sends and is given back when a draft is undone', function () {
+    fakeGmailApi();
+    config(['mailbox.send.recipients_per_day' => 3]);
+    $hod = mailboxHod();
+    $client = app(MailboxClient::class);
+
+    $client->send($hod, mailTo(['a@example.test', 'b@example.test']));
+
+    expect(fn () => $client->send($hod, mailTo(['c@example.test', 'd@example.test'])))->toThrow(MailboxSendBlocked::class);
+
+    $client->send($hod, mailTo(['c@example.test']));
+    expect(RateLimiter::attempts('mailbox-recipients-day:'.$hod->id))->toBe(3);
+});
+
+test('queued drafts are capped, and settling one frees its place and recipients', function () {
+    Http::fake(['gmail.googleapis.com/upload/gmail/v1/users/me/drafts*' => Http::response(['id' => 'd1'])]);
+    fakeGmailApi();
+    config(['mailbox.send.max_pending' => 1]);
+    $hod = mailboxHod();
+    $client = app(MailboxClient::class);
+
+    $client->createDraftToSend($hod, mailTo(['a@example.test']));
+
+    expect(fn () => $client->createDraftToSend($hod, mailTo(['b@example.test'])))->toThrow(MailboxSendBlocked::class);
+
+    $client->settleDraft($hod, 'd1', false);
+
+    expect(RateLimiter::attempts('mailbox-recipients-day:'.$hod->id))->toBe(0);
+    $client->createDraftToSend($hod, mailTo(['b@example.test']));
+});
+
+test('the per-user action throttle is generous but finite', function () {
+    $hod = mailboxHod();
+    config(['mailbox.throttle.actions_per_minute' => 2]);
+
+    ActionThrottle::hit($hod);
+    ActionThrottle::hit($hod);
+
+    expect(fn () => ActionThrottle::hit($hod))->toThrow(HttpException::class);
 });

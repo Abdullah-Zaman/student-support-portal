@@ -18,7 +18,7 @@ return [
     */
 
     'temporary_file_upload' => [
-        'rules' => ['required', 'file', 'max:9216'],
+        'rules' => ['required', 'file', 'max:10240'],
     ],
 
 ];

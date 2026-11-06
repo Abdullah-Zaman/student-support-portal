@@ -66,7 +66,7 @@ class GmailSender
             $response = $this->postDraft($this->accessToken($account, forceRefresh: true), $email, $threadId);
         }
 
-        $response->throw();
+        GmailRequestException::throwIfFailed($response);
 
         return (string) $response->json('id');
     }
@@ -124,7 +124,7 @@ class GmailSender
             $response = $this->post($this->accessToken($account, forceRefresh: true), $email, $threadId);
         }
 
-        $response->throw();
+        GmailRequestException::throwIfFailed($response);
 
         $sentThreadId = $response->json('threadId');
 

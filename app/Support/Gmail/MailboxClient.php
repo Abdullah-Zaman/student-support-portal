@@ -59,7 +59,7 @@ class MailboxClient
             ->timeout($this->timeout())
             ->get(self::BASE_URL.$path, $query));
 
-        return $response->throw();
+        return GmailRequestException::throwIfFailed($response);
     }
 
     /**
@@ -159,7 +159,7 @@ class MailboxClient
             ->timeout($this->timeout())
             ->{$method}(self::BASE_URL.$path, $data));
 
-        return $response->throw();
+        return GmailRequestException::throwIfFailed($response);
     }
 
     /**
@@ -177,12 +177,22 @@ class MailboxClient
         $this->accountFor($user);
         $this->assertMaySend($user, $email, $confirmed);
 
-        $this->reserveSlot($user);
+        $recipients = $this->recipientCount($email);
+        $this->reserveRecipients($user, $recipients);
+
+        try {
+            $this->reserveSlot($user);
+        } catch (Throwable $exception) {
+            $this->releaseRecipients($user, $recipients);
+
+            throw $exception;
+        }
 
         try {
             $sent = $this->sender->send($user, $email, $threadId);
         } catch (Throwable $exception) {
             $this->releaseSlot($user);
+            $this->releaseRecipients($user, $recipients);
 
             throw $exception;
         }
@@ -209,7 +219,49 @@ class MailboxClient
         $this->accountFor($user);
         $this->assertMaySend($user, $email, $confirmed);
 
-        return $this->sender->createDraft($user, $email, $threadId);
+        $recipients = $this->recipientCount($email);
+        $this->reservePending($user);
+
+        try {
+            $this->reserveRecipients($user, $recipients);
+        } catch (Throwable $exception) {
+            $this->releasePending($user);
+
+            throw $exception;
+        }
+
+        try {
+            $draftId = $this->sender->createDraft($user, $email, $threadId);
+        } catch (Throwable $exception) {
+            $this->releasePending($user);
+            $this->releaseRecipients($user, $recipients);
+
+            throw $exception;
+        }
+
+        Cache::put('mailbox-draft-recipients:'.$draftId, $recipients, 86400);
+
+        return $draftId;
+    }
+
+    /**
+     * Closes the books on a queued draft: it was sent (its recipients stay
+     * counted) or it was undone, failed or vanished (its recipients and its
+     * pending place are given back). Safe to call more than once.
+     */
+    public function settleDraft(User $user, string $draftId, bool $sent): void
+    {
+        $recipients = Cache::pull('mailbox-draft-recipients:'.$draftId);
+
+        if ($recipients === null) {
+            return;
+        }
+
+        $this->releasePending($user);
+
+        if (! $sent) {
+            $this->releaseRecipients($user, (int) $recipients);
+        }
     }
 
     /**
@@ -233,12 +285,15 @@ class MailboxClient
             $this->releaseSlot($user);
 
             if ($exception instanceof RequestException && $exception->response->status() === 404) {
+                $this->settleDraft($user, $draftId, false);
+
                 return false;
             }
 
             throw $exception;
         }
 
+        $this->settleDraft($user, $draftId, true);
         $this->alertIfHeavy($user);
 
         return true;
@@ -250,7 +305,7 @@ class MailboxClient
      */
     private function assertMaySend(User $user, Email $email, bool $confirmed): void
     {
-        $recipients = count($email->getTo()) + count($email->getCc()) + count($email->getBcc());
+        $recipients = $this->recipientCount($email);
 
         if ($recipients < 1) {
             throw new MailboxSendBlocked(__('Add at least one recipient.'));
@@ -302,6 +357,62 @@ class MailboxClient
             MailboxAudit::record($user, 'send blocked', ['limit' => true]);
 
             throw new MailboxSendBlocked(__('You have reached the sending limit. Try again later.'));
+        }
+    }
+
+    private function recipientCount(Email $email): int
+    {
+        return count($email->getTo()) + count($email->getCc()) + count($email->getBcc());
+    }
+
+    /**
+     * @throws MailboxSendBlocked
+     */
+    private function reserveRecipients(User $user, int $count): void
+    {
+        $total = RateLimiter::increment('mailbox-recipients-day:'.$user->id, 86400, $count);
+
+        if ($total > (int) config('mailbox.send.recipients_per_day')) {
+            $this->releaseRecipients($user, $count);
+            MailboxAudit::record($user, 'send blocked', ['recipient_limit' => true]);
+
+            throw new MailboxSendBlocked(__('You have reached the daily limit of recipients. Try again tomorrow.'));
+        }
+    }
+
+    private function releaseRecipients(User $user, int $count): void
+    {
+        $key = 'mailbox-recipients-day:'.$user->id;
+
+        RateLimiter::decrement($key, 86400, $count);
+
+        if (RateLimiter::attempts($key) < 0) {
+            RateLimiter::resetAttempts($key);
+        }
+    }
+
+    /**
+     * @throws MailboxSendBlocked
+     */
+    private function reservePending(User $user): void
+    {
+        $pending = RateLimiter::increment('mailbox-pending:'.$user->id, 600);
+
+        if ($pending > (int) config('mailbox.send.max_pending')) {
+            $this->releasePending($user);
+
+            throw new MailboxSendBlocked(__('Too many emails are waiting to go out. Wait a moment and try again.'));
+        }
+    }
+
+    private function releasePending(User $user): void
+    {
+        $key = 'mailbox-pending:'.$user->id;
+
+        RateLimiter::decrement($key, 600);
+
+        if (RateLimiter::attempts($key) < 0) {
+            RateLimiter::resetAttempts($key);
         }
     }
 

@@ -25,6 +25,10 @@ return [
     | per_hour / per_day: most emails one user may send through the portal.
     | alert_per_hour: sending this many in an hour (or hitting a limit)
     | alerts the Super Admins, with counts only.
+    | recipients_per_day: most To+Cc+Bcc addresses one user may reach in a
+    | day (kept under Google Workspace's own daily recipient limit).
+    | max_pending: most emails one user may have waiting out the Undo
+    | window at once.
     |
     */
 
@@ -34,6 +38,8 @@ return [
         'per_hour' => 30,
         'per_day' => 150,
         'alert_per_hour' => 20,
+        'recipients_per_day' => 1500,
+        'max_pending' => 10,
     ],
 
     /*
@@ -82,6 +88,10 @@ return [
     | backoff plus random jitter (milliseconds).
     |
     */
+
+    'throttle' => [
+        'actions_per_minute' => 600,
+    ],
 
     'http' => [
         'timeout' => 10,

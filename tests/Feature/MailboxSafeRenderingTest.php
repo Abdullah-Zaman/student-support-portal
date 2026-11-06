@@ -2,9 +2,11 @@
 
 use App\Models\GoogleAccount;
 use App\Models\User;
+use App\Support\Gmail\GmailRequestException;
 use App\Support\Mailbox\EmailHtmlSanitizer;
 use App\Support\Mailbox\LinkGuard;
 use App\Support\Mailbox\SenderCheck;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
@@ -290,4 +292,18 @@ test('email markup carrying scripts or handlers never reaches the body document 
 
     expect(substr_count($response->getContent(), '<script'))->toBe(1)
         ->and($response->getContent())->not->toContain('alert(')->not->toContain('onclick')->not->toContain('onerror');
+});
+
+test('the link address travels encrypted and never in the clear', function () {
+    $signed = LinkGuard::signedUrl('https://example.com/reset?token=SECRET123');
+
+    expect($signed)->not->toContain('SECRET123')->not->toContain('example.com');
+
+    $this->actingAs(renderingHod())->get($signed)->assertOk()->assertSee('example.com');
+});
+
+test('a failed Google call carries only its status code, never the response text', function () {
+    $exception = new GmailRequestException(new Illuminate\Http\Client\Response(new Response(403, [], 'PRIVATE-MAIL-TEXT')));
+
+    expect($exception->getMessage())->not->toContain('PRIVATE-MAIL-TEXT')->toContain('403');
 });
