@@ -12,6 +12,7 @@ use App\Support\Gmail\MailboxSendBlocked;
 use App\Support\Gmail\MailboxSendNeedsConfirmation;
 use App\Support\Mailbox\AttachmentGuard;
 use App\Support\Mailbox\InvalidOutgoingMail;
+use App\Support\Mailbox\MailboxAudit;
 use App\Support\Mailbox\MessageAttachments;
 use App\Support\Mailbox\MessageBodyExtractor;
 use App\Support\Mailbox\OriginalMessage;
@@ -244,7 +245,7 @@ class Compose extends Component
                 attachments: $attachments,
             );
 
-            $draftId = app(MailboxClient::class)->createDraftToSend($user, $email, $this->confirmed, $original?->threadId ?? ($this->threadId !== '' ? $this->threadId : null));
+            $draftId = app(MailboxClient::class)->createDraftToSend($user, $email, $this->confirmed, $this->threadId !== '' ? $this->threadId : null);
         } catch (AuthorizationException $exception) {
             throw $exception;
         } catch (MailboxSendNeedsConfirmation $exception) {
@@ -264,6 +265,7 @@ class Compose extends Component
         }
 
         $this->pendingDraftId = $draftId;
+        MailboxAudit::record($user, 'queued email', ['draft_id' => $draftId, 'recipients' => count($to) + count($cc) + count($bcc)]);
         SendMailboxDraft::dispatch($user->id, $draftId)->delay(now()->addSeconds((int) config('mailbox.compose.undo_seconds')));
         $this->removeDraft();
 
@@ -302,6 +304,7 @@ class Compose extends Component
             return;
         }
 
+        MailboxAudit::record($this->user(), 'undid send', ['draft_id' => $this->pendingDraftId]);
         $this->pendingDraftId = '';
         $this->confirmed = false;
     }

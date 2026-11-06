@@ -81,6 +81,7 @@ class ThreadPresenter
             'text_quoted' => $parts['quoted'],
             'has_remote_images' => $remoteImages,
             'attachments' => $this->attachments($id, $payload),
+            'application_numbers' => $this->applicationNumbers(($headers['subject'] ?? '').' '.$parts['visible']),
             'body_url' => route('mailbox.body', ['message' => $id]),
             'body_url_with_images' => route('mailbox.body', ['message' => $id, 'images' => 1]),
             'reply_url' => route('mailbox.compose', ['mode' => 'reply', 'message' => $id]),
@@ -90,14 +91,27 @@ class ThreadPresenter
     }
 
     /**
+     * Application numbers (such as SE-2026-000001) written in the subject
+     * or visible text. They are only candidates: the thread view keeps the
+     * ones the user may really see and builds the links itself.
+     *
+     * @return list<string>
+     */
+    private function applicationNumbers(string $text): array
+    {
+        preg_match_all('/\b[A-Z]{2,10}-\d{4}-\d{6}\b/', $text, $matches);
+
+        return array_slice(array_values(array_unique($matches[0])), 0, 3);
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      * @return list<array{name: string, size: string, url: string|null, blocked: string|null}>
      */
     private function attachments(string $messageId, array $payload): array
     {
         return array_map(function (array $attachment) use ($messageId): array {
-            $blocked = $this->attachmentGuard->nameProblem($attachment['name'])
-                ?? ($attachment['size'] > $this->attachmentGuard->maxBytes() ? __('This file is too big.') : null);
+            $blocked = $this->attachmentGuard->listingProblem($attachment['name'], $attachment['size']);
 
             return [
                 'name' => $attachment['name'],

@@ -60,6 +60,19 @@ class AttachmentGuard
     }
 
     /**
+     * Why a listed attachment must not be offered for download, judged
+     * from its name and declared size alone.
+     */
+    public function listingProblem(string $name, int $size): ?string
+    {
+        if ($size > $this->maxBytes()) {
+            return __('This file is too big.');
+        }
+
+        return $this->nameProblem($name);
+    }
+
+    /**
      * Why the attachment must be refused, or null when it is fine.
      */
     public function problem(string $name, string $bytes): ?string

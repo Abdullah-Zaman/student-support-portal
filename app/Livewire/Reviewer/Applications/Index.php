@@ -35,6 +35,9 @@ class Index extends Component
     #[Url]
     public string $status = '';
 
+    #[Url(as: 'q')]
+    public string $search = '';
+
     /**
      * Required by FiltersByStudentProfile; reviewers have no department picker.
      */
@@ -47,14 +50,14 @@ class Index extends Component
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['status', ...$this->studentProfileFilterProperties()], true)) {
+        if (in_array($property, ['status', 'search', ...$this->studentProfileFilterProperties()], true)) {
             $this->resetPage();
         }
     }
 
     public function clearFilters(): void
     {
-        $this->reset(['status', ...$this->studentProfileFilterProperties()]);
+        $this->reset(['status', 'search', ...$this->studentProfileFilterProperties()]);
         $this->resetPage();
     }
 
@@ -66,7 +69,7 @@ class Index extends Component
     #[Computed]
     public function hasActiveFilters(): bool
     {
-        return $this->status !== '' || $this->hasStudentProfileFilters();
+        return $this->status !== '' || trim($this->search) !== '' || $this->hasStudentProfileFilters();
     }
 
     /**
@@ -89,6 +92,7 @@ class Index extends Component
             ->joinSub($this->forwardedMessages($role), 'latest_forwards', 'latest_forwards.application_id', '=', 'applications.id')
             ->select('applications.*', 'latest_forwards.forwarded_at')
             ->when($this->status !== '', fn (Builder $query) => $query->where('status', $this->status))
+            ->when(trim($this->search) !== '', fn (Builder $query) => $query->where('applications.application_no', 'like', '%'.addcslashes(mb_substr(trim($this->search), 0, 40), '\\%_').'%'))
             ->when($this->hasStudentProfileFilters(), fn (Builder $query) => $query->whereHas('student', fn (Builder $query) => $this->applyStudentProfileFilters($query)))
             ->orderByDesc('forwarded_at')
             ->paginate(15);

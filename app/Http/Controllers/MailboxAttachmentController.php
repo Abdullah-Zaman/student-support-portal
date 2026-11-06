@@ -7,6 +7,7 @@ use App\Support\Gmail\GmailMessageParser;
 use App\Support\Gmail\GmailNotConnected;
 use App\Support\Gmail\MailboxClient;
 use App\Support\Mailbox\AttachmentGuard;
+use App\Support\Mailbox\MailboxAudit;
 use App\Support\Mailbox\MessageAttachments;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Client\ConnectionException;
@@ -60,7 +61,12 @@ class MailboxAttachmentController extends Controller
         $bytes = GmailMessageParser::decodeBase64Url($data);
         $problem = $guard->problem($attachment['name'], $bytes);
 
-        abort_if($problem !== null, 403, (string) $problem);
+        if ($problem !== null) {
+            MailboxAudit::record($user, 'blocked attachment', ['message_id' => $message, 'part' => $part]);
+            abort(403, $problem);
+        }
+
+        MailboxAudit::record($user, 'downloaded attachment', ['message_id' => $message, 'part' => $part]);
 
         return response($bytes, 200, [
             'Content-Type' => 'application/octet-stream',

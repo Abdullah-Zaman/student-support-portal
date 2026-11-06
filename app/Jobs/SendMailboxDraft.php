@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\User;
 use App\Support\Gmail\MailboxClient;
+use App\Support\Mailbox\MailboxAudit;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -31,6 +32,8 @@ class SendMailboxDraft implements ShouldQueue
             return;
         }
 
-        $client->sendDraft($user, $this->draftId);
+        if ($client->sendDraft($user, $this->draftId)) {
+            MailboxAudit::record($user, 'sent email', ['draft_id' => $this->draftId]);
+        }
     }
 }

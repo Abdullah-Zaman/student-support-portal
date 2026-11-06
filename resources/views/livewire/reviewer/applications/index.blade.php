@@ -3,6 +3,10 @@
 
     <div class="flex flex-wrap items-end gap-4 rounded-[14px] border border-border bg-white px-6 py-5">
         <div class="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+            <flux:input wire:model.live.debounce.400ms="search" maxlength="40" :label="__('Application number')" :placeholder="__('Type an application number')" data-test="reviewer-search" />
+        </div>
+
+        <div class="flex min-w-0 flex-1 basis-40 flex-col gap-1">
             <flux:select wire:model.live="status" :label="__('Status')">
                 <flux:select.option value="">{{ __('All statuses') }}</flux:select.option>
                 @foreach ($this->statuses as $value => $label)

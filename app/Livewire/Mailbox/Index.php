@@ -2,9 +2,12 @@
 
 namespace App\Livewire\Mailbox;
 
+use App\Enums\RoleName;
+use App\Models\Application;
 use App\Models\User;
 use App\Support\Gmail\GmailNotConnected;
 use App\Support\Gmail\MailboxClient;
+use App\Support\Mailbox\MailboxAudit;
 use App\Support\Mailbox\ThreadPresenter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -153,6 +156,7 @@ class Index extends Component
 
         $this->openThreadId = $threadId;
         unset($this->thread);
+        MailboxAudit::record($this->user(), 'opened conversation', ['thread_id' => $threadId]);
 
         $thread = $this->thread;
 
@@ -182,6 +186,8 @@ class Index extends Component
         } catch (Throwable) {
             return false;
         }
+
+        MailboxAudit::record($this->user(), $starred ? 'starred message' : 'unstarred message', ['message_id' => $messageId]);
 
         return true;
     }
@@ -235,7 +241,10 @@ class Index extends Component
             return;
         }
 
-        $this->applyThreadAction($threadId, self::ACTIONS[$action]['undo']);
+        if ($this->applyThreadAction($threadId, self::ACTIONS[$action]['undo'])) {
+            MailboxAudit::record($this->user(), 'undid '.$action, ['thread_id' => $threadId]);
+        }
+
         unset($this->threads, $this->thread);
     }
 
@@ -261,6 +270,12 @@ class Index extends Component
         if (! $this->applyThreadAction($threadId, $action)) {
             return;
         }
+
+        MailboxAudit::record($this->user(), match ($action) {
+            'archive' => 'archived conversation',
+            'trash' => 'trashed conversation',
+            default => 'restored conversation',
+        }, ['thread_id' => $threadId]);
 
         $this->undoAction = $action;
         $this->undoThreadId = $threadId;
@@ -478,6 +493,8 @@ class Index extends Component
             }
         }
 
+        $messages = $this->withApplicationTags($messages);
+
         $first = $raw === [] ? [] : $presenter->headers((array) ($raw[0]['payload'] ?? []));
 
         return [
@@ -492,6 +509,35 @@ class Index extends Component
         $this->guard();
 
         return view('livewire.mailbox.index');
+    }
+
+    /**
+     * Keeps only the application numbers this user may see and turns each
+     * into a link to "Forwarded to me" built from the number alone; no
+     * address from an email is ever used.
+     *
+     * @param  list<array<string, mixed>>  $messages
+     * @return list<array<string, mixed>>
+     */
+    private function withApplicationTags(array $messages): array
+    {
+        $candidates = array_values(array_unique(array_merge([], ...array_map(fn (array $message): array => $message['application_numbers'], $messages))));
+        $role = array_find([RoleName::Hod, RoleName::Dean], fn (RoleName $role): bool => $this->user()->hasRole($role->value));
+
+        $visible = $candidates === [] || $role === null ? [] : Application::query()
+            ->withinReviewerScope($this->user())
+            ->whereIn('application_no', $candidates)
+            ->pluck('application_no')
+            ->all();
+
+        return array_map(function (array $message) use ($visible, $role): array {
+            $message['application_tags'] = $role === null ? [] : array_map(
+                fn (string $number): array => ['number' => $number, 'url' => route($role->value.'.applications.index', ['q' => $number])],
+                array_values(array_intersect($message['application_numbers'], $visible)),
+            );
+
+            return $message;
+        }, $messages);
     }
 
     private function guard(): void

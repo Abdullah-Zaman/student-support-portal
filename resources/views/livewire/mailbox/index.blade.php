@@ -258,6 +258,13 @@
                                     ></iframe>
                                 @endif
 
+                                @foreach ($message['application_tags'] as $tag)
+                                    <a href="{{ $tag['url'] }}" wire:navigate class="inline-flex items-center gap-1.5 self-start rounded-full bg-page px-3 py-1 text-[13px] font-semibold text-plum-link" data-test="mailbox-application-tag">
+                                        <flux:icon.document-text class="size-4" />
+                                        {{ __('Application :number', ['number' => $tag['number']]) }} &middot; {{ __('Open in Forwarded to me') }}
+                                    </a>
+                                @endforeach
+
                                 @if ($message['attachments'] !== [])
                                     <ul class="m-0 flex list-none flex-wrap gap-2 p-0" data-test="mailbox-attachments">
                                         @foreach ($message['attachments'] as $attachment)
