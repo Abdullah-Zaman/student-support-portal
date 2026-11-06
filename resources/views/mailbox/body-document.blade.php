@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    {{-- Tells the development browser-log injector to leave this untrusted-content frame alone. --}}
+    <meta name="browser-logger-active" content="skip">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
@@ -17,5 +19,24 @@
         .note { color: #5F5660; }
     </style>
 </head>
-<body>{!! $body !!}</body>
+<body>{!! $body !!}
+@if ($nonce)
+<script nonce="{{ $nonce }}">
+    (function () {
+        var last = 0;
+        function report() {
+            var height = Math.ceil(document.body.getBoundingClientRect().height);
+            if (height !== last) {
+                last = height;
+                parent.postMessage({ type: 'mailbox-height', height: height }, '*');
+            }
+        }
+        window.addEventListener('load', report);
+        window.addEventListener('resize', report);
+        if (window.ResizeObserver) { new ResizeObserver(report).observe(document.body); }
+        report();
+    })();
+</script>
+@endif
+</body>
 </html>

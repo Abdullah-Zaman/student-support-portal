@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\URL;
 
 beforeEach(function () {
     createRoles();
+    Livewire\Livewire::flushState();
 });
 
 function renderingHod(): User
@@ -193,7 +194,7 @@ test('the sender check flags a display name that fakes another address or domain
         ->and($check->nameDoesNotMatchAddress('boss@superior.edu.pk', 'boss@superior.edu.pk'))->toBeFalse();
 });
 
-test('the body endpoint serves sanitized html with a script-free csp and nothing is stored', function () {
+test('the body endpoint serves sanitized html whose only script is the nonce-protected height reporter, and nothing is stored', function () {
     Log::spy();
     Http::fake(['gmail.googleapis.com/*' => Http::response(gmailHtmlMessage('<p>Hello</p><script>alert(1)</script><img src="https://t.test/p.gif">'))]);
 
@@ -203,8 +204,13 @@ test('the body endpoint serves sanitized html with a script-free csp and nothing
 
     $policy = $response->headers->get('Content-Security-Policy');
 
+    preg_match("/script-src 'nonce-([A-Za-z0-9+\/=]+)'(;|$)/", $policy, $nonce);
+
     expect($policy)->toContain("default-src 'none'")->toContain('img-src data:')->toContain("frame-ancestors 'self'")
-        ->not->toContain('script-src')->not->toContain('unsafe-eval')
+        ->not->toContain('unsafe-eval')->not->toMatch("/script-src[^;]*'unsafe-inline'/")
+        ->and($nonce)->not->toBeEmpty()
+        ->and(substr_count($response->getContent(), '<script'))->toBe(1)
+        ->and($response->getContent())->toContain('<script nonce="'.$nonce[1].'">')->toContain('mailbox-height')
         ->and($response->headers->get('Cache-Control'))->toContain('no-store');
 
     Log::shouldNotHaveReceived('info');
@@ -217,7 +223,7 @@ test('load images relaxes only the image policy', function () {
     $response = $this->actingAs(renderingHod())->get(route('mailbox.body', ['message' => 'abc123', 'images' => 1]));
 
     expect($response->getContent())->toContain('https://t.test/p.gif')
-        ->and($response->headers->get('Content-Security-Policy'))->toContain('img-src https: http: data:')->not->toContain('script-src');
+        ->and($response->headers->get('Content-Security-Policy'))->toContain('img-src https: http: data:')->toContain("script-src 'nonce-");
 });
 
 test('plain text emails are escaped', function () {
@@ -256,4 +262,32 @@ test('a message id that is not a gmail id is rejected before any request', funct
     Http::preventStrayRequests();
 
     $this->actingAs(renderingHod())->get('/mailbox/messages/..%2F..%2Fsettings/body')->assertNotFound();
+});
+
+test('every body response gets its own fresh script nonce and a note page runs no script at all', function () {
+    Http::fake(['gmail.googleapis.com/*' => Http::response(gmailHtmlMessage('<p>Hello</p>'))]);
+    $hod = renderingHod();
+
+    $first = $this->actingAs($hod)->get(route('mailbox.body', 'abc123'))->headers->get('Content-Security-Policy');
+    $second = $this->actingAs($hod)->get(route('mailbox.body', 'abc123'))->headers->get('Content-Security-Policy');
+
+    expect($first)->not->toBe($second);
+});
+
+test('the unavailable note page runs no script at all', function () {
+    Http::fake(['gmail.googleapis.com/*' => Http::response([], 500)]);
+
+    $note = $this->actingAs(renderingHod())->get(route('mailbox.body', 'zzz999'));
+
+    expect($note->headers->get('Content-Security-Policy'))->toContain("script-src 'none'")
+        ->and(strpos($note->getContent(), '<script'))->toBeFalse();
+});
+
+test('email markup carrying scripts or handlers never reaches the body document as script', function () {
+    Http::fake(['gmail.googleapis.com/*' => Http::response(gmailHtmlMessage('<p onclick="x()">Hi</p><script nonce="guess">alert(1)</script><img src=x onerror="alert(2)">'))]);
+
+    $response = $this->actingAs(renderingHod())->get(route('mailbox.body', 'abc123'));
+
+    expect(substr_count($response->getContent(), '<script'))->toBe(1)
+        ->and($response->getContent())->not->toContain('alert(')->not->toContain('onclick')->not->toContain('onerror');
 });

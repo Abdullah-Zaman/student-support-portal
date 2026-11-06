@@ -6,6 +6,7 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Symfony\Component\Mime\Address;
 use Throwable;
@@ -44,6 +45,15 @@ class ThreadPresenter
 
         $text = $this->extractor->plainTextOnly($payload);
         $parts = $text !== null ? QuotedTextSplitter::split(Str::limit($text, self::MAX_INLINE_TEXT, '')) : ['visible' => '', 'quoted' => ''];
+        $inline = null;
+        $remoteImages = false;
+
+        if ($text === null) {
+            $clean = (new EmailHtmlSanitizer(fn (string $target): string => URL::temporarySignedRoute('mailbox.link', now()->addHours(12), ['u' => $target])))
+                ->sanitize($this->extractor->html($payload));
+            $remoteImages = $clean->blockedImages > 0;
+            $inline = $remoteImages ? null : SimpleEmailBody::from($clean->html);
+        }
 
         return [
             'id' => $id,
@@ -63,10 +73,13 @@ class ThreadPresenter
             'unread' => in_array('UNREAD', (array) ($message['labelIds'] ?? []), true),
             'mismatch' => (new SenderCheck)->nameDoesNotMatchAddress($name, $address),
             'snippet' => Str::limit(html_entity_decode((string) ($message['snippet'] ?? '')), 140, '…'),
-            'kind' => $text !== null ? 'text' : 'html',
+            'kind' => $text !== null ? 'text' : ($inline !== null ? 'inline' : 'html'),
+            'starred' => in_array('STARRED', (array) ($message['labelIds'] ?? []), true),
+            'html_visible' => $inline['visible'] ?? '',
+            'html_quoted' => $inline['quoted'] ?? '',
             'text_visible' => $parts['visible'],
             'text_quoted' => $parts['quoted'],
-            'has_remote_images' => $text === null && (new EmailHtmlSanitizer)->sanitize($this->extractor->html($payload))->blockedImages > 0,
+            'has_remote_images' => $remoteImages,
             'body_url' => route('mailbox.body', ['message' => $id]),
             'body_url_with_images' => route('mailbox.body', ['message' => $id, 'images' => 1]),
             'reply_url' => route('mailbox.compose', ['mode' => 'reply', 'message' => $id]),

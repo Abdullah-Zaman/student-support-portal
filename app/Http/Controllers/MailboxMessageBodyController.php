@@ -19,7 +19,9 @@ use Illuminate\Support\Facades\URL;
  * Serves one received email as a standalone, sanitized HTML document for
  * the sandboxed iframe on the mailbox page. The message is fetched live
  * from the signed-in user's own Gmail and never stored. The document has
- * its own CSP: no scripts, no network except images, and only when the
+ * its own CSP: the only script that can run is the portal's own height
+ * reporter (it carries a per-response nonce; email scripts are stripped
+ * and could not run anyway), no network except images, and only when the
  * user chose "Load images".
  */
 class MailboxMessageBodyController extends Controller
@@ -57,15 +59,17 @@ class MailboxMessageBodyController extends Controller
 
         $clean = $sanitizer->sanitize($extractor->html($payload), $loadImages);
 
-        return $this->document($clean->html, $loadImages);
+        return $this->document($clean->html, $loadImages, reportHeight: true);
     }
 
-    private function document(string $body, bool $loadImages): Response
+    private function document(string $body, bool $loadImages, bool $reportHeight = false): Response
     {
-        $html = view('mailbox.body-document', ['body' => $body])->render();
+        $nonce = $reportHeight ? base64_encode(random_bytes(16)) : null;
+        $html = view('mailbox.body-document', ['body' => $body, 'nonce' => $nonce])->render();
 
         $policy = implode('; ', [
             "default-src 'none'",
+            $nonce !== null ? "script-src 'nonce-{$nonce}'" : "script-src 'none'",
             "style-src 'unsafe-inline'",
             $loadImages ? 'img-src https: http: data:' : 'img-src data:',
             "frame-ancestors 'self'",

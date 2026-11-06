@@ -4,6 +4,7 @@ use App\Livewire\Mailbox\Index;
 use App\Models\GoogleAccount;
 use App\Models\User;
 use App\Support\Mailbox\QuotedTextSplitter;
+use App\Support\Mailbox\SimpleEmailBody;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -69,9 +70,6 @@ test('opening a thread marks it read, shows a sandboxed frame and the mismatch b
 
     Livewire::actingAs(pageHod())->test(Index::class)
         ->call('openThread', 't1')
-        ->assertSee('sandbox="allow-popups allow-popups-to-escape-sandbox"', false)
-        ->assertDontSee('allow-scripts', false)
-        ->assertDontSee('allow-same-origin', false)
         ->assertSeeHtml('data-test="mailbox-mismatch-banner"')
         ->assertDontSeeHtml('data-test="mailbox-load-images"');
 
@@ -249,7 +247,8 @@ test('an HTML email stays in the sandboxed frame and shows Load images only when
 
     $component = Livewire::actingAs(pageHod())->test(Index::class)->call('openThread', 't1')
         ->assertSeeHtml('data-test="mailbox-body-frame"')
-        ->assertSee('sandbox="allow-popups allow-popups-to-escape-sandbox"', false)
+        ->assertSee('sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"', false)
+        ->assertDontSee('allow-same-origin', false)
         ->assertDontSeeHtml('data-test="mailbox-text-body"');
 
     $hasImages
@@ -257,7 +256,7 @@ test('an HTML email stays in the sandboxed frame and shows Load images only when
         : $component->assertDontSeeHtml('data-test="mailbox-load-images"');
 })->with([
     'with a remote image' => ['<p>Hi</p><img src="https://tracker.example.test/p.png">', true],
-    'without images' => ['<p>Hi there</p>', false],
+    'a table layout without images' => ['<table><tr><td>Hi there</td></tr></table>', false],
 ]);
 
 test('a sender who is a portal user gets their initials as a round avatar', function () {
@@ -278,4 +277,62 @@ test('quoted text is split off at the first quote marker', function () {
 -----Original Message-----
 Old'))->toBe(['visible' => 'Fine', 'quoted' => '-----Original Message-----
 Old']);
+});
+
+test('a simple HTML email shows inline at natural height with its quoted history behind a toggle, and its links go through the link page', function () {
+    $html = '<div dir="ltr">yes i am good <a href="https://example.test/x">link</a><br></div><br>'
+        .'<div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">On Fri, Nov 6, 2026 at 4:51 PM Dr Ali wrote:<br></div>'
+        .'<blockquote class="gmail_quote" style="margin:0px 0px 0px 0.8ex"><div dir="ltr">OLD-HTML-QUOTE</div></blockquote></div>';
+    fakeFullThread([['mimeType' => 'text/plain', 'body' => ['data' => b64('yes')]], ['mimeType' => 'text/html', 'body' => ['data' => b64($html)]]]);
+
+    $component = Livewire::actingAs(pageHod())->test(Index::class)->call('openThread', 't1')
+        ->assertSeeHtml('data-test="mailbox-inline-body"')
+        ->assertDontSeeHtml('data-test="mailbox-body-frame"')
+        ->assertDontSeeHtml('data-test="mailbox-load-images"')
+        ->assertSeeHtml('data-test="mailbox-quoted-toggle"')
+        ->assertSee('yes i am good')
+        ->assertSee('OLD-HTML-QUOTE');
+
+    $content = $component->html();
+    [$visible] = explode('data-test="mailbox-quoted-text"', explode('data-test="mailbox-inline-body"', $content)[1]);
+
+    expect($visible)->not->toContain('OLD-HTML-QUOTE')->toContain('mailbox/link')->not->toContain('https://example.test/x')
+        ->and($visible)->not->toContain('style=')->not->toContain('class="gmail');
+});
+
+test('rich HTML never goes inline', function (string $html) {
+    expect(SimpleEmailBody::from($html))->toBeNull();
+})->with([
+    'table' => ['<table><tr><td>x</td></tr></table>'],
+    'style block' => ['<style>p{color:red}</style><p>x</p>'],
+    'image' => ['<p>x</p><img src="data:image/png;base64,AAAA">'],
+    'font' => ['<font color="red">x</font>'],
+]);
+
+test('simple email bodies lose every attribute except link targets', function () {
+    $result = SimpleEmailBody::from('<div class="x" style="color:red" onclick="y()" id="z"><a href="/mailbox/link?u=1" target="_blank" rel="noopener" data-x="1">hi</a></div>');
+
+    expect($result['visible'])->toBe('<div><a href="/mailbox/link?u=1" target="_blank" rel="noopener">hi</a></div>');
+});
+
+test('a message that is only a quote is not hidden entirely', function () {
+    $result = SimpleEmailBody::from('<blockquote>all quoted</blockquote>');
+
+    expect($result['visible'])->toContain('all quoted')->and($result['quoted'])->toBe('');
+});
+
+test('starring a message is synced to Gmail, checked and policy protected', function () {
+    fakeFullThread([['mimeType' => 'text/plain', 'body' => ['data' => b64('hi')]]]);
+    Http::fake(['gmail.googleapis.com/gmail/v1/users/me/messages/m1/modify' => Http::response([])]);
+    $hod = pageHod();
+
+    Livewire::actingAs($hod)->test(Index::class)
+        ->call('setStar', 'm1', true)->assertReturned(true)
+        ->call('setStar', '../x', true)->assertReturned(false);
+
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), 'messages/m1/modify') && $request['addLabelIds'] === ['STARRED']);
+
+    $component = Livewire::actingAs($hod)->test(Index::class);
+    $hod->forceFill(['mailbox_enabled' => false])->save();
+    $component->call('setStar', 'm1', true)->assertForbidden();
 });

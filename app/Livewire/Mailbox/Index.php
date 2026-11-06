@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -142,6 +143,30 @@ class Index extends Component
             $this->markThreadRead($threadId);
             unset($this->thread, $this->threads);
         }
+    }
+
+    /**
+     * Stars or unstars one message in Gmail. Returns whether Gmail accepted
+     * it so the browser can undo its instant change otherwise.
+     */
+    #[Renderless]
+    public function setStar(string $messageId, bool $starred): bool
+    {
+        $this->guard();
+
+        if (preg_match('/^[A-Za-z0-9]{1,64}$/', $messageId) !== 1) {
+            return false;
+        }
+
+        try {
+            app(MailboxClient::class)->post($this->user(), 'messages/'.$messageId.'/modify', $starred ? ['addLabelIds' => ['STARRED']] : ['removeLabelIds' => ['STARRED']]);
+        } catch (AuthorizationException $exception) {
+            throw $exception;
+        } catch (Throwable) {
+            return false;
+        }
+
+        return true;
     }
 
     public function closeThread(): void

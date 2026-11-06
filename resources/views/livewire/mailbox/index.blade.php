@@ -58,49 +58,87 @@
                         <div
                             wire:key="message-{{ $message['id'] }}"
                             class="border-t border-border-soft first:border-t-0"
-                            x-data="{ open: {{ $loop->last ? 'true' : 'false' }}, quoted: false, details: false, images: false, full: false }"
+                            x-data="{
+                                open: {{ $loop->last ? 'true' : 'false' }},
+                                quoted: false,
+                                details: false,
+                                images: false,
+                                full: false,
+                                starred: @js($message['starred']),
+                                height: 120,
+                                onFrame(event) {
+                                    const frame = this.$refs.frame;
+                                    const data = event.data;
+                                    if (! frame || event.source !== frame.contentWindow || ! data || data.type !== 'mailbox-height' || ! Number.isFinite(data.height)) {
+                                        return;
+                                    }
+                                    this.height = Math.min(Math.max(Math.ceil(data.height), 40), 20000);
+                                },
+                                async toggleStar() {
+                                    this.starred = ! this.starred;
+                                    const accepted = await $wire.setStar(@js($message['id']), this.starred);
+                                    if (accepted !== true) {
+                                        this.starred = ! this.starred;
+                                    }
+                                },
+                            }"
+                            x-on:message.window="onFrame($event)"
                             x-on:keydown.escape.window="full = false"
                             x-effect="document.body.classList.toggle('overflow-hidden', full)"
                             data-test="mailbox-message"
                         >
-                            <div class="flex items-start gap-3 px-5 py-3.5">
+                            <div class="flex items-start gap-3 px-4 py-3 sm:px-5">
                                 <x-mailbox-avatar :url="$message['avatar_url']" :initials="$message['initials']" :name="$message['avatar_name']" />
 
-                                <button type="button" class="flex min-w-0 flex-1 flex-col gap-0.5 text-start" x-on:click="open = ! open" x-bind:aria-expanded="open" data-test="mailbox-message-toggle">
-                                    <span class="flex flex-wrap items-baseline gap-x-2">
-                                        <span class="font-semibold text-ink">{{ $message['from_name'] !== '' ? $message['from_name'] : $message['from_address'] }}</span>
-                                        <span class="text-[13px] text-subtle" x-show="open" x-cloak>&lt;{{ $message['from_address'] }}&gt;</span>
-                                    </span>
-                                    <span class="truncate text-[13px] text-subtle" x-show="! open" data-test="mailbox-message-snippet">{{ $message['snippet'] }}</span>
-                                </button>
+                                <div class="flex min-w-0 flex-1 flex-col">
+                                    <button type="button" class="flex min-w-0 flex-col text-start" x-on:click="open = ! open" x-bind:aria-expanded="open" data-test="mailbox-message-toggle">
+                                        <span class="truncate font-semibold text-ink">{{ $message['from_name'] !== '' ? $message['from_name'] : $message['from_address'] }}</span>
+                                        <span class="truncate text-[13px] text-subtle" x-show="! open" data-test="mailbox-message-snippet">{{ $message['snippet'] }}</span>
+                                    </button>
 
-                                <div class="flex shrink-0 items-center gap-1">
-                                    <span class="me-1 text-[13px] text-subtle" x-show="! open">{{ $message['date_short'] }}</span>
-                                    <span class="me-1 hidden text-[13px] text-subtle sm:inline" x-show="open" x-cloak data-test="mailbox-message-date">{{ $message['date_full'] }}</span>
+                                    @if ($message['to_summary'] !== '')
+                                        <button type="button" class="self-start text-[13px] text-subtle hover:text-ink" x-show="open" x-cloak x-on:click="details = ! details" x-bind:aria-expanded="details" data-test="mailbox-recipients-toggle">
+                                            {{ $message['to_summary'] }} <span aria-hidden="true" x-text="details ? '▴' : '▾'"></span>
+                                        </button>
+                                    @endif
+                                </div>
+
+                                <div class="flex shrink-0 items-center gap-0.5">
+                                    <span class="me-1 whitespace-nowrap text-[13px] text-subtle" x-show="! open">{{ $message['date_short'] }}</span>
+                                    <span class="me-1 whitespace-nowrap text-[13px] text-subtle" x-show="open" x-cloak data-test="mailbox-message-date">
+                                        <span class="sm:hidden">{{ $message['date_short'] }}</span>
+                                        <span class="max-sm:hidden">{{ $message['date_full'] }}</span>
+                                    </span>
+
                                     <span class="flex items-center" x-show="open" x-cloak>
-                                        <flux:button size="xs" variant="ghost" icon="arrow-uturn-left" :href="$message['reply_url']" wire:navigate :aria-label="__('Reply')" :tooltip="__('Reply')" data-test="mailbox-reply" />
-                                        <flux:button size="xs" variant="ghost" icon="chevron-double-left" :href="$message['reply_all_url']" wire:navigate :aria-label="__('Reply all')" :tooltip="__('Reply all')" data-test="mailbox-reply-all" />
-                                        <flux:button size="xs" variant="ghost" icon="arrow-uturn-right" :href="$message['forward_url']" wire:navigate :aria-label="__('Forward')" :tooltip="__('Forward')" data-test="mailbox-forward" />
+                                        <flux:button size="sm" variant="ghost" x-on:click="toggleStar()" x-bind:aria-pressed="starred" :aria-label="__('Star')" data-test="mailbox-star">
+                                            <flux:icon.star variant="outline" class="size-5" x-show="! starred" />
+                                            <flux:icon.star variant="solid" class="size-5 text-amber-400" x-show="starred" x-cloak />
+                                        </flux:button>
+                                        <flux:button size="sm" variant="ghost" icon="arrow-uturn-left" :href="$message['reply_url']" wire:navigate :aria-label="__('Reply')" data-test="mailbox-reply" />
+
+                                        <flux:dropdown align="end">
+                                            <flux:button size="sm" variant="ghost" icon="ellipsis-vertical" :aria-label="__('More')" data-test="mailbox-more" />
+
+                                            <flux:menu>
+                                                <flux:menu.item icon="arrow-uturn-left" :href="$message['reply_url']" wire:navigate>{{ __('Reply') }}</flux:menu.item>
+                                                <flux:menu.item icon="chevron-double-left" :href="$message['reply_all_url']" wire:navigate data-test="mailbox-reply-all">{{ __('Reply all') }}</flux:menu.item>
+                                                <flux:menu.item icon="arrow-uturn-right" :href="$message['forward_url']" wire:navigate data-test="mailbox-forward">{{ __('Forward') }}</flux:menu.item>
+                                            </flux:menu>
+                                        </flux:dropdown>
                                     </span>
                                 </div>
                             </div>
 
-                            <div class="flex flex-col gap-3 pb-5 ps-[68px] pe-5" x-show="open" x-cloak>
-                                @if ($message['to_summary'] !== '')
-                                    <div class="flex flex-col gap-1 text-[13px] text-subtle">
-                                        <button type="button" class="self-start text-start hover:text-ink" x-on:click="details = ! details" x-bind:aria-expanded="details" data-test="mailbox-recipients-toggle">
-                                            {{ $message['to_summary'] }} <span aria-hidden="true" x-text="details ? '▴' : '▾'"></span>
-                                        </button>
-                                        <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-lg bg-page p-3" x-show="details" x-cloak data-test="mailbox-recipients">
-                                            @foreach ($message['recipients'] as $row)
-                                                <dt class="font-semibold">{{ $row['label'] }}</dt>
-                                                <dd class="m-0 break-words">{{ $row['value'] }}</dd>
-                                            @endforeach
-                                            <dt class="font-semibold">{{ __('Date') }}</dt>
-                                            <dd class="m-0">{{ $message['date_full'] }}</dd>
-                                        </dl>
-                                    </div>
-                                @endif
+                            <div class="flex flex-col gap-3 px-4 pb-5 sm:pe-5 sm:ps-[68px]" x-show="open" x-cloak>
+                                <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-lg bg-page p-3 text-[13px] text-subtle" x-show="details" x-cloak data-test="mailbox-recipients">
+                                    @foreach ($message['recipients'] as $row)
+                                        <dt class="font-semibold">{{ $row['label'] }}</dt>
+                                        <dd class="m-0 break-words">{{ $row['value'] }}</dd>
+                                    @endforeach
+                                    <dt class="font-semibold">{{ __('Date') }}</dt>
+                                    <dd class="m-0">{{ $message['date_full'] }}</dd>
+                                </dl>
 
                                 @if ($message['mismatch'])
                                     <div role="alert" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" data-test="mailbox-mismatch-banner">
@@ -109,12 +147,21 @@
                                 @endif
 
                                 @if ($message['kind'] === 'text')
-                                    <div class="whitespace-pre-wrap break-words text-[15px] text-ink-soft" data-test="mailbox-text-body">{{ $message['text_visible'] }}</div>
+                                    <div class="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink-soft" data-test="mailbox-text-body">{{ $message['text_visible'] }}</div>
 
                                     @if ($message['text_quoted'] !== '')
                                         <div>
-                                            <button type="button" class="rounded-md border border-border-soft px-2 text-sm leading-5 text-subtle hover:bg-page" x-on:click="quoted = ! quoted" x-bind:aria-expanded="quoted" aria-label="{{ __('Show trimmed content') }}" data-test="mailbox-quoted-toggle">&hellip;</button>
+                                            <button type="button" class="rounded-md bg-page px-2 text-sm leading-5 text-subtle hover:bg-border-soft" x-on:click="quoted = ! quoted" x-bind:aria-expanded="quoted" aria-label="{{ __('Show trimmed content') }}" data-test="mailbox-quoted-toggle">&hellip;</button>
                                             <div class="mt-2 whitespace-pre-wrap break-words border-s-2 border-border-soft ps-3 text-[14px] text-subtle" x-show="quoted" x-cloak data-test="mailbox-quoted-text">{{ $message['text_quoted'] }}</div>
+                                        </div>
+                                    @endif
+                                @elseif ($message['kind'] === 'inline')
+                                    <div class="break-words text-[15px] leading-relaxed text-ink-soft [&_a]:text-plum-link [&_a]:underline [&_blockquote]:border-s-2 [&_blockquote]:border-border-soft [&_blockquote]:ps-3 [&_h1]:text-xl [&_h2]:text-lg [&_ol]:list-decimal [&_ol]:ps-6 [&_p]:my-2 [&_pre]:whitespace-pre-wrap [&_ul]:list-disc [&_ul]:ps-6" data-test="mailbox-inline-body">{!! $message['html_visible'] !!}</div>
+
+                                    @if ($message['html_quoted'] !== '')
+                                        <div>
+                                            <button type="button" class="rounded-md bg-page px-2 text-sm leading-5 text-subtle hover:bg-border-soft" x-on:click="quoted = ! quoted" x-bind:aria-expanded="quoted" aria-label="{{ __('Show trimmed content') }}" data-test="mailbox-quoted-toggle">&hellip;</button>
+                                            <div class="mt-2 break-words border-s-2 border-border-soft ps-3 text-[14px] text-subtle [&_a]:text-plum-link [&_a]:underline [&_blockquote]:ps-3 [&_p]:my-2 [&_ul]:list-disc [&_ul]:ps-6" x-show="quoted" x-cloak data-test="mailbox-quoted-text">{!! $message['html_quoted'] !!}</div>
                                         </div>
                                     @endif
                                 @else
@@ -129,12 +176,14 @@
                                     <button type="button" x-show="full" x-cloak x-on:click="full = false" class="fixed end-4 top-4 z-[60] rounded-lg bg-plum px-4 py-2 text-sm font-semibold text-white shadow-lg" data-test="mailbox-full-screen-close">{{ __('Close full screen') }}</button>
 
                                     <iframe
-                                        sandbox="allow-popups allow-popups-to-escape-sandbox"
+                                        x-ref="frame"
+                                        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
                                         referrerpolicy="no-referrer"
                                         loading="lazy"
                                         title="{{ __('Email content') }}"
-                                        class="w-full border border-border-soft bg-white"
-                                        x-bind:class="full ? 'fixed inset-0 z-50 h-dvh pt-16' : 'h-[max(24rem,calc(100dvh-16rem))] rounded-lg'"
+                                        class="w-full bg-white"
+                                        x-bind:class="full ? 'fixed inset-0 z-50 h-dvh pt-16' : 'rounded-lg'"
+                                        x-bind:style="full ? '' : 'height: ' + height + 'px'"
                                         x-bind:src="images ? @js($message['body_url_with_images']) : @js($message['body_url'])"
                                         data-test="mailbox-body-frame"
                                     ></iframe>
@@ -146,9 +195,9 @@
 
                 @php($lastMessage = end($thread['messages']))
                 <div class="flex flex-wrap gap-2" data-test="mailbox-thread-actions">
-                    <flux:button icon="arrow-uturn-left" :href="$lastMessage['reply_url']" wire:navigate data-test="mailbox-thread-reply">{{ __('Reply') }}</flux:button>
-                    <flux:button icon="chevron-double-left" :href="$lastMessage['reply_all_url']" wire:navigate data-test="mailbox-thread-reply-all">{{ __('Reply all') }}</flux:button>
-                    <flux:button icon="arrow-uturn-right" :href="$lastMessage['forward_url']" wire:navigate data-test="mailbox-thread-forward">{{ __('Forward') }}</flux:button>
+                    <flux:button class="rounded-full! px-5" icon="arrow-uturn-left" :href="$lastMessage['reply_url']" wire:navigate data-test="mailbox-thread-reply">{{ __('Reply') }}</flux:button>
+                    <flux:button class="rounded-full! px-5" icon="chevron-double-left" :href="$lastMessage['reply_all_url']" wire:navigate data-test="mailbox-thread-reply-all">{{ __('Reply all') }}</flux:button>
+                    <flux:button class="rounded-full! px-5" icon="arrow-uturn-right" :href="$lastMessage['forward_url']" wire:navigate data-test="mailbox-thread-forward">{{ __('Forward') }}</flux:button>
                 </div>
             @else
                 <x-empty-state icon="envelope" :title="__('This email is not available')" :description="__('It may have been moved or deleted in Gmail.')" data-test="mailbox-state-missing" />
