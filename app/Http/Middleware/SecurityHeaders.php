@@ -28,7 +28,7 @@ class SecurityHeaders
         $response->headers->set('Content-Security-Policy', $isMailbox ? $this->mailboxPolicy($nonce) : $this->portalPolicy($nonce));
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'no-referrer');
-        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
 
         if (app()->isProduction() || $request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
