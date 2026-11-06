@@ -54,7 +54,9 @@ class SecurityHeaders
     /**
      * In the local environment only, allow the Vite dev server on localhost
      * (browsers do not match IPv6 literals such as [::1] in a CSP) and its
-     * websocket for hot reload.
+     * websocket for hot reload. Styles need it too: the dev server serves
+     * the stylesheet as a link. It never depends on public/hot, so the
+     * allowance holds even while that file is briefly missing.
      */
     protected function withDevServer(string $directive, bool $websocket = false): string
     {
@@ -81,7 +83,7 @@ class SecurityHeaders
         return implode('; ', [
             "default-src 'self'",
             $this->withDevServer("script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'"),
-            "style-src 'self' 'unsafe-inline'",
+            $this->withDevServer("style-src 'self' 'unsafe-inline'"),
             "img-src 'self' data: blob:",
             $this->withDevServer("font-src 'self'"),
             $this->withDevServer("connect-src 'self'", websocket: true),
@@ -108,7 +110,7 @@ class SecurityHeaders
         return implode('; ', [
             "default-src 'none'",
             $this->withDevServer("script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'"),
-            "style-src 'self' 'unsafe-inline'",
+            $this->withDevServer("style-src 'self' 'unsafe-inline'"),
             "img-src 'self' data:",
             $this->withDevServer("font-src 'self'"),
             $this->withDevServer("connect-src 'self'", websocket: true),

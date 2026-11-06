@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\GoogleAccount;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Vite;
 use Livewire\Livewire;
 
 it('sends the security headers with a nonce on portal pages', function () {
@@ -107,3 +109,38 @@ it('allows the Vite dev server on localhost only in the local environment', func
         ->not->toContain('[::1]')
         ->and($production)->not->toContain('localhost')->not->toContain('ws://');
 });
+
+it('allows the Vite dev origins for scripts, styles and sockets locally even when public/hot is missing', function (string $path) {
+    $this->app['env'] = 'local';
+    $hotBefore = file_exists(public_path('hot')) ? file_get_contents(public_path('hot')) : null;
+
+    $policy = $this->actingAs(createHodWithMailbox())->get(value($path))->headers->get('Content-Security-Policy');
+
+    foreach (['script-src', 'style-src', 'connect-src'] as $directive) {
+        expect($policy)->toMatch('/'.$directive.' [^;]*http:\/\/localhost:5173 http:\/\/localhost:5174/');
+    }
+
+    expect($policy)->toContain('ws://localhost:5173')
+        ->and(file_exists(public_path('hot')) ? file_get_contents(public_path('hot')) : null)->toBe($hotBefore)
+        ->and(Vite::hotFile())->not->toBe(public_path('hot'));
+})->with(['portal page' => [fn () => route('profile.edit')], 'mailbox page' => [fn () => route('mailbox.compose')]]);
+
+it('never allows the Vite dev origins in production', function () {
+    $this->app['env'] = 'production';
+
+    $policy = $this->actingAs(createHodWithMailbox())->get('/mailbox/compose')->headers->get('Content-Security-Policy');
+    $portal = $this->get(route('login'))->headers->get('Content-Security-Policy');
+
+    expect($policy)->not->toContain('localhost')->not->toContain('ws://')
+        ->and($portal)->not->toContain('localhost')->not->toContain('ws://')->not->toMatch('/style-src[^;]*5173/');
+});
+
+function createHodWithMailbox(): User
+{
+    createRoles();
+    $hod = createHod();
+    $hod->forceFill(['mailbox_enabled' => true])->save();
+    GoogleAccount::factory()->create(['user_id' => $hod->id, 'scopes' => 'openid email profile '.GoogleAccount::GMAIL_MODIFY_SCOPE]);
+
+    return $hod->refresh();
+}

@@ -3,6 +3,7 @@
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Vite;
 use Laravel\Fortify\Features;
 
 abstract class TestCase extends BaseTestCase
@@ -10,6 +11,8 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Vite::useHotFile(sys_get_temp_dir().DIRECTORY_SEPARATOR.'portal-tests-no-vite-hot');
 
         config(['mail.student_mailer' => 'array']);
     }
