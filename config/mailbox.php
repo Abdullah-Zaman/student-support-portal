@@ -67,6 +67,10 @@ return [
     |
     */
 
+    'http' => [
+        'timeout' => 10,
+    ],
+
     'retry' => [
         'max_attempts' => 4,
         'base_ms' => 500,

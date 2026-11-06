@@ -9,6 +9,7 @@ use App\Support\Mailbox\SenderCheck;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -179,20 +180,33 @@ class Index extends Component
         try {
             $client = app(MailboxClient::class);
             $list = $client->get($this->user(), 'threads', $query)->json();
-            $rows = [];
+            $requests = [];
 
             foreach ((array) ($list['threads'] ?? []) as $item) {
                 $id = (string) ($item['id'] ?? '');
 
-                if (preg_match('/^[A-Za-z0-9]{1,64}$/', $id) !== 1) {
-                    continue;
+                if (preg_match('/^[A-Za-z0-9]{1,64}$/', $id) === 1) {
+                    $requests[$id] = ['path' => 'threads/'.$id, 'query' => [
+                        'format' => 'metadata',
+                        'metadataHeaders' => ['From', 'Subject', 'Date'],
+                        'fields' => 'id,messages(id,labelIds,snippet,internalDate,payload/headers)',
+                    ]];
                 }
+            }
 
-                $rows[] = $this->summarize($id, (array) $client->get($this->user(), 'threads/'.$id, [
-                    'format' => 'metadata',
-                    'metadataHeaders' => ['From', 'Subject', 'Date'],
-                    'fields' => 'id,messages(id,labelIds,snippet,internalDate,payload/headers)',
-                ])->json());
+            $rows = [];
+            $failure = null;
+
+            foreach ($client->getMany($this->user(), $requests) as $id => $response) {
+                if ($response instanceof Response && $response->successful()) {
+                    $rows[] = $this->summarize((string) $id, (array) $response->json());
+                } else {
+                    $failure ??= $response instanceof Response ? $response->toException() : $response;
+                }
+            }
+
+            if ($rows === [] && $failure !== null) {
+                throw $failure;
             }
 
             return ['state' => $rows === [] ? 'empty' : 'ok', 'rows' => $rows, 'next' => (string) ($list['nextPageToken'] ?? '')];

@@ -25,7 +25,7 @@ class GmailAccessToken
             return (string) $account->access_token;
         }
 
-        $response = Http::asForm()->post(self::TOKEN_URL, [
+        $response = Http::asForm()->timeout(10)->post(self::TOKEN_URL, [
             'client_id' => config('services.google.client_id'),
             'client_secret' => config('services.google.client_secret'),
             'refresh_token' => $account->refresh_token,

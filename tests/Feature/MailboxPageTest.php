@@ -142,3 +142,50 @@ test('mail content is never kept in the snapshot, database or cache', function (
         ->and(json_encode(DB::table('jobs')->get()))->not->toContain('SECRET-SUBJECT')
         ->and(json_encode(Cache::getStore()))->not->toContain('SECRET-SUBJECT');
 });
+
+test('the list takes two rounds of Gmail calls and one token lookup, however many threads', function () {
+    $hod = pageHod();
+    $hod->googleAccount->update(['access_token' => 'stale', 'token_expires_at' => now()->subHour()]);
+    $ids = array_map(fn (int $n): string => 'th'.$n, range(1, 20));
+
+    Http::fake([
+        'oauth2.googleapis.com/token' => Http::response(['access_token' => 'fresh', 'expires_in' => 3600]),
+        'gmail.googleapis.com/gmail/v1/users/me/threads?*' => Http::response(['threads' => array_map(fn (string $id): array => ['id' => $id], $ids)]),
+        'gmail.googleapis.com/gmail/v1/users/me/threads/*' => Http::response(['id' => 'x', 'messages' => [[
+            'id' => 'm', 'labelIds' => ['INBOX'], 'snippet' => 's', 'internalDate' => (string) (now()->getTimestamp() * 1000),
+            'payload' => ['headers' => [['name' => 'Subject', 'value' => 'Hello']]],
+        ]]]),
+    ]);
+
+    DB::enableQueryLog();
+
+    Livewire::actingAs($hod)->test(Index::class)->assertSee('Hello');
+
+    $accountLookups = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'from `google_accounts` where `google_accounts`.`user_id`'))->count();
+
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'oauth2.googleapis.com/token')))->toHaveCount(1)
+        ->and(Http::recorded(fn ($request) => str_contains($request->url(), '/threads?')))->toHaveCount(1)
+        ->and(Http::recorded(fn ($request) => str_contains($request->url(), '/threads/th')))->toHaveCount(20)
+        ->and($accountLookups)->toBeLessThanOrEqual(2);
+});
+
+test('threads that fail to load are skipped while the rest are shown', function () {
+    $ok = ['id' => 'x', 'messages' => [['id' => 'm', 'labelIds' => ['INBOX'], 'snippet' => 's', 'internalDate' => '1700000000000', 'payload' => ['headers' => [['name' => 'Subject', 'value' => 'Loaded one']]]]]];
+
+    Http::fake([
+        'gmail.googleapis.com/gmail/v1/users/me/threads?*' => Http::response(['threads' => [['id' => 'a'], ['id' => 'b']]]),
+        'gmail.googleapis.com/gmail/v1/users/me/threads/a*' => Http::response($ok),
+        'gmail.googleapis.com/gmail/v1/users/me/threads/b*' => Http::response([], 500),
+    ]);
+
+    Livewire::actingAs(pageHod())->test(Index::class)->assertSee('Loaded one')->assertDontSeeHtml('data-test="mailbox-state-outage"');
+});
+
+test('when every thread fails to load the outage state shows, not an error page', function () {
+    Http::fake([
+        'gmail.googleapis.com/gmail/v1/users/me/threads?*' => Http::response(['threads' => [['id' => 'a']]]),
+        'gmail.googleapis.com/gmail/v1/users/me/threads/a*' => Http::response([], 500),
+    ]);
+
+    Livewire::actingAs(pageHod())->test(Index::class)->assertSeeHtml('data-test="mailbox-state-outage"');
+});

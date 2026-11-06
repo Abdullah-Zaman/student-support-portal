@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\UnusualMailboxSending;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
@@ -29,6 +30,11 @@ class MailboxClient
 {
     public const BASE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/';
 
+    /**
+     * @var array<int, GoogleAccount> accounts already looked up in this request
+     */
+    private array $accounts = [];
+
     public function __construct(private GmailAccessToken $tokens, private GmailSender $sender) {}
 
     /**
@@ -47,9 +53,45 @@ class MailboxClient
 
         $response = $this->withBackoff(fn (bool $forceRefresh) => Http::withToken($this->tokens->for($account, $forceRefresh))
             ->acceptJson()
+            ->timeout($this->timeout())
             ->get(self::BASE_URL.$path, $query));
 
         return $response->throw();
+    }
+
+    /**
+     * Several GETs at once with one account lookup and one token, each
+     * with the request timeout. A call that fails or times out comes back
+     * as its exception instead of a response, so the caller can keep what
+     * did load.
+     *
+     * @param  array<string, array{path: string, query?: array<string, mixed>}>  $requests
+     * @return array<string, Response|ConnectionException|\Throwable>
+     *
+     * @throws AuthorizationException when the user may not use the mailbox
+     * @throws GmailNotConnected when the mailbox must be (re)connected
+     */
+    public function getMany(User $user, array $requests): array
+    {
+        $account = $this->accountFor($user);
+
+        if ($requests === []) {
+            return [];
+        }
+
+        $token = $this->tokens->for($account);
+        $timeout = $this->timeout();
+
+        return Http::pool(function (Pool $pool) use ($requests, $token, $timeout): array {
+            $calls = [];
+
+            foreach ($requests as $key => $request) {
+                $calls[] = $pool->as($key)->withToken($token)->acceptJson()->timeout($timeout)
+                    ->get(self::BASE_URL.$request['path'], $request['query'] ?? []);
+            }
+
+            return $calls;
+        });
     }
 
     /**
@@ -106,6 +148,7 @@ class MailboxClient
 
         $response = $this->withBackoff(fn (bool $forceRefresh) => Http::withToken($this->tokens->for($account, $forceRefresh))
             ->acceptJson()
+            ->timeout($this->timeout())
             ->{$method}(self::BASE_URL.$path, $data));
 
         return $response->throw();
@@ -173,7 +216,7 @@ class MailboxClient
             throw new AuthorizationException('The mailbox is not enabled for this account.');
         }
 
-        $account = $user->googleAccount()->first();
+        $account = $this->accounts[$user->id] ??= $user->googleAccount()->first();
 
         if ($account === null) {
             throw GmailNotConnected::notConnected();
@@ -219,6 +262,11 @@ class MailboxClient
         }
 
         return $response;
+    }
+
+    private function timeout(): int
+    {
+        return max(1, (int) config('mailbox.http.timeout'));
     }
 
     private function isRateLimited(Response $response): bool
