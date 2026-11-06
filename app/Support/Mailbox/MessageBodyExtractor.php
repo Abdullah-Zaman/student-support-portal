@@ -29,6 +29,21 @@ class MessageBodyExtractor
     }
 
     /**
+     * The plain text of an email that has no HTML part, or null when it
+     * has HTML (or no text at all) and must be shown in the sandboxed frame.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function plainTextOnly(array $payload): ?string
+    {
+        if ($this->find($payload, 'text/html') !== null) {
+            return null;
+        }
+
+        return $this->find($payload, 'text/plain');
+    }
+
+    /**
      * @param  array<string, mixed>  $part
      */
     private function find(array $part, string $mime): ?string

@@ -5,7 +5,7 @@ namespace App\Livewire\Mailbox;
 use App\Models\User;
 use App\Support\Gmail\GmailNotConnected;
 use App\Support\Gmail\MailboxClient;
-use App\Support\Mailbox\SenderCheck;
+use App\Support\Mailbox\ThreadPresenter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Client\RequestException;
@@ -232,41 +232,38 @@ class Index extends Component
 
         try {
             $data = (array) app(MailboxClient::class)->get($this->user(), 'threads/'.$this->openThreadId, [
-                'format' => 'metadata',
-                'metadataHeaders' => ['From', 'To', 'Subject', 'Date'],
-                'fields' => 'id,messages(id,labelIds,internalDate,payload/headers)',
+                'format' => 'full',
+                'fields' => 'id,messages(id,labelIds,snippet,internalDate,payload)',
             ])->json();
         } catch (Throwable $exception) {
             return ['state' => $this->stateFor($exception), 'subject' => '', 'messages' => []];
         }
 
-        $check = new SenderCheck;
-        $messages = [];
+        $presenter = app(ThreadPresenter::class);
+        $raw = array_values(array_filter((array) ($data['messages'] ?? []), 'is_array'));
+        $addresses = [];
 
-        foreach ((array) ($data['messages'] ?? []) as $message) {
-            $id = (string) ($message['id'] ?? '');
+        foreach ($raw as $message) {
+            [, $address] = $presenter->sender($presenter->headers((array) ($message['payload'] ?? []))['from'] ?? '');
 
-            if (preg_match('/^[A-Za-z0-9]{1,64}$/', $id) !== 1) {
-                continue;
+            if ($address !== '') {
+                $addresses[] = strtolower($address);
             }
-
-            $headers = $this->headers($message);
-            [$name, $address] = $this->sender($headers['from'] ?? '');
-
-            $messages[] = [
-                'id' => $id,
-                'from_name' => $name,
-                'from_address' => $address,
-                'to' => $headers['to'] ?? '',
-                'date' => $this->date($message),
-                'unread' => in_array('UNREAD', (array) ($message['labelIds'] ?? []), true),
-                'mismatch' => $check->nameDoesNotMatchAddress($name, $address),
-                'body_url' => route('mailbox.body', ['message' => $id]),
-                'body_url_with_images' => route('mailbox.body', ['message' => $id, 'images' => 1]),
-            ];
         }
 
-        $first = $messages === [] ? [] : $this->headers((array) ($data['messages'][0] ?? []));
+        $portalUsers = User::query()->whereIn('email', array_unique($addresses))->get()->keyBy(fn (User $user): string => strtolower($user->email));
+        $own = (string) $this->user()->googleAccount()->value('google_email');
+        $messages = [];
+
+        foreach ($raw as $message) {
+            $presented = $presenter->present($message, $own, $portalUsers);
+
+            if ($presented !== null) {
+                $messages[] = $presented;
+            }
+        }
+
+        $first = $raw === [] ? [] : $presenter->headers((array) ($raw[0]['payload'] ?? []));
 
         return [
             'state' => $messages === [] ? 'empty' : 'ok',

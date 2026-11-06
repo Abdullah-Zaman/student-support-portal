@@ -3,6 +3,7 @@
 use App\Livewire\Mailbox\Index;
 use App\Models\GoogleAccount;
 use App\Models\User;
+use App\Support\Mailbox\QuotedTextSplitter;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -72,7 +73,7 @@ test('opening a thread marks it read, shows a sandboxed frame and the mismatch b
         ->assertDontSee('allow-scripts', false)
         ->assertDontSee('allow-same-origin', false)
         ->assertSeeHtml('data-test="mailbox-mismatch-banner"')
-        ->assertSeeHtml('data-test="mailbox-load-images"');
+        ->assertDontSeeHtml('data-test="mailbox-load-images"');
 
     Http::assertSent(fn ($request) => str_ends_with($request->url(), 'threads/t1/modify') && $request['removeLabelIds'] === ['UNREAD']);
 });
@@ -188,4 +189,93 @@ test('when every thread fails to load the outage state shows, not an error page'
     ]);
 
     Livewire::actingAs(pageHod())->test(Index::class)->assertSeeHtml('data-test="mailbox-state-outage"');
+});
+
+function b64(string $text): string
+{
+    return rtrim(strtr(base64_encode($text), '+/', '-_'), '=');
+}
+
+function fakeFullThread(array $parts, array $headers = [], string $labels = 'INBOX'): void
+{
+    Http::fake([
+        'gmail.googleapis.com/gmail/v1/users/me/threads?*' => Http::response(['threads' => []]),
+        'gmail.googleapis.com/gmail/v1/users/me/threads/t1/modify' => Http::response([]),
+        'gmail.googleapis.com/gmail/v1/users/me/threads/t1*' => Http::response(['id' => 't1', 'messages' => [[
+            'id' => 'm1', 'labelIds' => [$labels], 'snippet' => 'first line &amp; more', 'internalDate' => (string) ((now()->getTimestamp() - 3600) * 1000),
+            'payload' => [
+                'mimeType' => 'multipart/alternative',
+                'headers' => array_merge([
+                    ['name' => 'From', 'value' => 'Dr Ali <ali@example.test>'],
+                    ['name' => 'To', 'value' => 'Hod <hod@superior.edu.pk>, Sara Khan <sara@example.test>'],
+                    ['name' => 'Cc', 'value' => 'omar@example.test'],
+                    ['name' => 'Subject', 'value' => 'Budget'],
+                ], $headers),
+                'parts' => $parts,
+            ],
+        ]]]),
+    ]);
+}
+
+test('a plain-text email shows inline as escaped text with the quoted history behind a toggle', function () {
+    $text = 'Hello <script>alert(1)</script>
+See you.
+
+On Mon, 3 Nov 2026 at 9:00 AM, Sara <sara@example.test> wrote:
+> OLD-QUOTED-LINE';
+    fakeFullThread([['mimeType' => 'text/plain', 'body' => ['data' => b64($text)]]]);
+
+    $hod = pageHod();
+    $hod->googleAccount->update(['google_email' => 'hod@superior.edu.pk']);
+
+    $component = Livewire::actingAs($hod)->test(Index::class)->call('openThread', 't1')
+        ->assertSeeHtml('data-test="mailbox-text-body"')
+        ->assertDontSeeHtml('data-test="mailbox-body-frame"')
+        ->assertDontSeeHtml('<script>alert(1)</script>')
+        ->assertSee('Hello &lt;script&gt;alert(1)&lt;/script&gt;', false)
+        ->assertSeeHtml('data-test="mailbox-quoted-toggle"')
+        ->assertSee('OLD-QUOTED-LINE')
+        ->assertSee('first line & more')
+        ->assertSee('to me, Sara Khan')
+        ->assertSee('(1 hour ago)')
+        ->assertSeeHtml('data-test="mailbox-thread-reply-all"');
+
+    expect($component->html())->toContain('mode=reply&amp;message=m1')->toContain('mode=forward&amp;message=m1')
+        ->and(json_encode($component->snapshot))->not->toContain('OLD-QUOTED-LINE')->not->toContain('Sara Khan');
+});
+
+test('an HTML email stays in the sandboxed frame and shows Load images only when it has remote images', function (string $html, bool $hasImages) {
+    fakeFullThread([['mimeType' => 'text/plain', 'body' => ['data' => b64('plain')]], ['mimeType' => 'text/html', 'body' => ['data' => b64($html)]]]);
+
+    $component = Livewire::actingAs(pageHod())->test(Index::class)->call('openThread', 't1')
+        ->assertSeeHtml('data-test="mailbox-body-frame"')
+        ->assertSee('sandbox="allow-popups allow-popups-to-escape-sandbox"', false)
+        ->assertDontSeeHtml('data-test="mailbox-text-body"');
+
+    $hasImages
+        ? $component->assertSeeHtml('data-test="mailbox-load-images"')
+        : $component->assertDontSeeHtml('data-test="mailbox-load-images"');
+})->with([
+    'with a remote image' => ['<p>Hi</p><img src="https://tracker.example.test/p.png">', true],
+    'without images' => ['<p>Hi there</p>', false],
+]);
+
+test('a sender who is a portal user gets their initials as a round avatar', function () {
+    fakeFullThread([['mimeType' => 'text/plain', 'body' => ['data' => b64('hi')]]]);
+    User::factory()->create(['email' => 'ali@example.test', 'name' => 'Ali Raza']);
+
+    Livewire::actingAs(pageHod())->test(Index::class)->call('openThread', 't1')
+        ->assertSee('AR')
+        ->assertSeeHtml('rounded-full');
+});
+
+test('quoted text is split off at the first quote marker', function () {
+    expect(QuotedTextSplitter::split('Thanks
+
+> old'))->toBe(['visible' => 'Thanks', 'quoted' => '> old'])
+        ->and(QuotedTextSplitter::split('No quote here'))->toBe(['visible' => 'No quote here', 'quoted' => ''])
+        ->and(QuotedTextSplitter::split('Fine
+-----Original Message-----
+Old'))->toBe(['visible' => 'Fine', 'quoted' => '-----Original Message-----
+Old']);
 });
