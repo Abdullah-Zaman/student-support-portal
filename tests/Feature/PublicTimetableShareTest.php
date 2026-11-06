@@ -50,7 +50,7 @@ test('inactive, replaced and unknown tokens return the same 404', function () {
     $this->link->update(['is_active' => false]);
     $bodies->push($this->get(route('public.timetable', $newToken))->assertNotFound()->getContent());
 
-    $withoutFontPreloads = fn (string $html): string => preg_replace('/<link rel="preload"[^>]*>|\s+/', '', $html);
+    $withoutFontPreloads = fn (string $html): string => preg_replace('/<link rel="preload"[^>]*>|\s+|nonce="[^"]*"/', '', $html);
 
     expect($bodies->map($withoutFontPreloads)->unique())->toHaveCount(1);
 });
