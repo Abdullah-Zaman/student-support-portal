@@ -21,6 +21,11 @@ class GmailNotConnected extends RuntimeException
         return new self(__('Reconnect Gmail to receive replies.'));
     }
 
+    public static function missingMailboxScope(): self
+    {
+        return new self(__('Connect your mailbox: allow the portal to manage your Gmail.'));
+    }
+
     public static function reconnectRequired(): self
     {
         return new self(__('Gmail access was revoked or has expired. Reconnect your Gmail in Settings, then retry.'));

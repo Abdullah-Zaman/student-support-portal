@@ -82,6 +82,9 @@ Route::get('auth/google/login', [GoogleAuthController::class, 'login'])
 Route::get('auth/google/connect', [GoogleAuthController::class, 'connect'])
     ->middleware(['auth', 'verified', 'throttle:10,1'])
     ->name('google.connect');
+Route::get('auth/google/mailbox', [GoogleAuthController::class, 'connectMailbox'])
+    ->middleware(['auth', 'verified', 'throttle:10,1'])
+    ->name('google.connect-mailbox');
 Route::get('auth/google/sender', [GoogleAuthController::class, 'connectSender'])
     ->middleware(['auth', 'verified', 'throttle:10,1'])
     ->name('google.connect-sender');

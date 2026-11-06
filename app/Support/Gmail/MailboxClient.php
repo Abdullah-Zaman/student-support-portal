@@ -1,0 +1,198 @@
+<?php
+
+namespace App\Support\Gmail;
+
+use App\Enums\RoleName;
+use App\Enums\UserStatus;
+use App\Models\GoogleAccount;
+use App\Models\User;
+use App\Notifications\UnusualMailboxSending;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Sleep;
+use Symfony\Component\Mime\Email;
+
+/**
+ * The portal's Gmail client for the in-portal mailbox. It only ever acts
+ * on the signed-in user's own Gmail with their own token, refuses anyone
+ * who may not use the mailbox, retries rate-limited reads with backoff
+ * and jitter, and enforces the per-user sending limits. Nothing it reads
+ * is stored, cached or logged by this class.
+ */
+class MailboxClient
+{
+    public const BASE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/';
+
+    public function __construct(private GmailAccessToken $tokens, private GmailSender $sender) {}
+
+    /**
+     * A GET on the user's own mailbox.
+     *
+     * @param  array<string, mixed>  $query
+     *
+     * @throws AuthorizationException when the user may not use the mailbox
+     * @throws GmailNotConnected when the mailbox must be (re)connected
+     * @throws RequestException when Gmail rejects the request
+     * @throws ConnectionException when Google cannot be reached
+     */
+    public function get(User $user, string $path, array $query = []): Response
+    {
+        $account = $this->accountFor($user);
+
+        $response = $this->withBackoff(fn (bool $forceRefresh) => Http::withToken($this->tokens->for($account, $forceRefresh))
+            ->acceptJson()
+            ->get(self::BASE_URL.$path, $query));
+
+        return $response->throw();
+    }
+
+    /**
+     * Send an email from the user's own Gmail, within the limits.
+     *
+     * @throws AuthorizationException when the user may not use the mailbox
+     * @throws MailboxSendBlocked when a recipient cap or sending limit stops it
+     * @throws MailboxSendNeedsConfirmation when many recipients and not confirmed
+     * @throws GmailNotConnected when the mailbox must be (re)connected
+     * @throws RequestException when Gmail rejects the message
+     * @throws ConnectionException when Google cannot be reached
+     */
+    public function send(User $user, Email $email, bool $confirmed = false, ?string $threadId = null): GmailSentMessage
+    {
+        $this->accountFor($user);
+
+        $recipients = count($email->getTo()) + count($email->getCc()) + count($email->getBcc());
+
+        if ($recipients < 1) {
+            throw new MailboxSendBlocked(__('Add at least one recipient.'));
+        }
+
+        if ($recipients > (int) config('mailbox.send.max_recipients')) {
+            throw new MailboxSendBlocked(__('An email can go to at most :max recipients.', ['max' => config('mailbox.send.max_recipients')]));
+        }
+
+        if ($recipients > (int) config('mailbox.send.confirm_above') && ! $confirmed) {
+            throw new MailboxSendNeedsConfirmation($recipients);
+        }
+
+        $hourKey = 'mailbox-send-hour:'.$user->id;
+        $dayKey = 'mailbox-send-day:'.$user->id;
+
+        if (RateLimiter::tooManyAttempts($hourKey, (int) config('mailbox.send.per_hour'))
+            || RateLimiter::tooManyAttempts($dayKey, (int) config('mailbox.send.per_day'))) {
+            $this->alertSuperAdmins($user, RateLimiter::attempts($hourKey), limitReached: true);
+
+            throw new MailboxSendBlocked(__('You have reached the sending limit. Try again later.'));
+        }
+
+        $sent = $this->sender->send($user, $email, $threadId);
+
+        RateLimiter::hit($hourKey, 3600);
+        RateLimiter::hit($dayKey, 86400);
+
+        $lastHour = RateLimiter::attempts($hourKey);
+
+        if ($lastHour >= (int) config('mailbox.send.alert_per_hour')) {
+            $this->alertSuperAdmins($user, $lastHour, limitReached: false);
+        }
+
+        return $sent;
+    }
+
+    /**
+     * @throws AuthorizationException
+     * @throws GmailNotConnected
+     */
+    private function accountFor(User $user): GoogleAccount
+    {
+        if (! $user->canUseMailbox()) {
+            throw new AuthorizationException('The mailbox is not enabled for this account.');
+        }
+
+        $account = $user->googleAccount()->first();
+
+        if ($account === null) {
+            throw GmailNotConnected::notConnected();
+        }
+
+        if ($account->needs_reconnect) {
+            throw GmailNotConnected::reconnectRequired();
+        }
+
+        if (! $account->hasModifyScope()) {
+            throw GmailNotConnected::missingMailboxScope();
+        }
+
+        return $account;
+    }
+
+    /**
+     * Retries on 429 and rate-limit 403 answers with exponential backoff
+     * and jitter, and once on 401 with a freshly refreshed token.
+     *
+     * @param  callable(bool): Response  $request
+     */
+    private function withBackoff(callable $request): Response
+    {
+        $attempts = max(1, (int) config('mailbox.retry.max_attempts'));
+        $refreshed = false;
+        $response = $request(false);
+
+        for ($attempt = 1; $attempt < $attempts; $attempt++) {
+            if ($response->status() === 401 && ! $refreshed) {
+                $refreshed = true;
+                $response = $request(true);
+
+                continue;
+            }
+
+            if (! $this->isRateLimited($response)) {
+                break;
+            }
+
+            Sleep::for($this->backoffMilliseconds($attempt))->milliseconds();
+            $response = $request(false);
+        }
+
+        return $response;
+    }
+
+    private function isRateLimited(Response $response): bool
+    {
+        if ($response->status() === 429) {
+            return true;
+        }
+
+        return $response->status() === 403 && str_contains((string) $response->body(), 'ateLimitExceeded');
+    }
+
+    /**
+     * Exponential backoff with jitter, capped.
+     */
+    private function backoffMilliseconds(int $attempt): int
+    {
+        $ceiling = max(1, min((int) config('mailbox.retry.max_ms'), (int) config('mailbox.retry.base_ms') * (1 << ($attempt - 1))));
+
+        return random_int(intdiv($ceiling, 2), $ceiling);
+    }
+
+    /**
+     * Alerts every active Super Admin at most once an hour per user.
+     */
+    private function alertSuperAdmins(User $user, int $sentLastHour, bool $limitReached): void
+    {
+        if (! Cache::add('mailbox-send-alert:'.$user->id, true, 3600)) {
+            return;
+        }
+
+        Notification::send(
+            User::query()->role(RoleName::SuperAdmin->value)->where('status', UserStatus::Active)->get(),
+            new UnusualMailboxSending($user->id, $sentLastHour, $limitReached),
+        );
+    }
+}

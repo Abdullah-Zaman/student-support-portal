@@ -23,11 +23,15 @@ class ConnectGmailAccount
     /**
      * @throws ValidationException when the account cannot be connected
      */
-    public function handle(User $user, GoogleUser $googleUser): GoogleAccount
+    public function handle(User $user, GoogleUser $googleUser, bool $mailbox = false): GoogleAccount
     {
         $googleEmail = strtolower(trim((string) $googleUser->getEmail()));
 
-        if ($googleEmail !== strtolower($user->email) && ! self::allowsEmailMismatch()) {
+        if ($googleEmail !== strtolower($user->email) && ($mailbox || ! self::allowsEmailMismatch())) {
+            if ($mailbox) {
+                $this->revokeRejected($googleUser);
+            }
+
             $this->fail(__('Connect the Google account for your portal email (:email).', ['email' => $user->email]));
         }
 
@@ -43,16 +47,17 @@ class ConnectGmailAccount
         $approvedScopes = $googleUser->approvedScopes;
 
         if (in_array(GoogleAccount::GMAIL_MODIFY_SCOPE, $approvedScopes, true) && ! $user->canUseMailbox()) {
-            $rejectedToken = $googleUser->refreshToken ?: $googleUser->token;
-
-            if ($rejectedToken) {
-                $this->gmail->revokeToken($rejectedToken);
-            }
+            $this->revokeRejected($googleUser);
 
             $this->fail(__('The mailbox is not enabled for your account.'));
         }
 
-        if (! in_array(GoogleAccount::GMAIL_SEND_SCOPE, $approvedScopes, true)) {
+        if ($mailbox && ! in_array(GoogleAccount::GMAIL_MODIFY_SCOPE, $approvedScopes, true)) {
+            $this->revokeRejected($googleUser);
+            $this->fail(__('Google did not grant mailbox access. Connect again and allow the portal to manage your Gmail.'));
+        }
+
+        if (! $mailbox && ! in_array(GoogleAccount::GMAIL_SEND_SCOPE, $approvedScopes, true)) {
             $this->fail(__('Google did not grant permission to send email. Connect again and allow "Send email on your behalf".'));
         }
 
@@ -89,6 +94,15 @@ class ConnectGmailAccount
     public static function allowsEmailMismatch(): bool
     {
         return (bool) config('google.allow_email_mismatch') && ! app()->isProduction();
+    }
+
+    private function revokeRejected(GoogleUser $googleUser): void
+    {
+        $token = $googleUser->refreshToken ?: $googleUser->token;
+
+        if ($token) {
+            $this->gmail->revokeToken($token);
+        }
     }
 
     private function fail(string $message): never

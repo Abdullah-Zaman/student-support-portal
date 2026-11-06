@@ -43,6 +43,12 @@
                 <flux:button size="sm" icon="paper-airplane" wire:click="sendTestEmail" wire:loading.attr="disabled" data-test="send-test-email">{{ __('Send test email') }}</flux:button>
             @endif
 
+            @can('use-mailbox')
+                @if (! $this->account->hasModifyScope())
+                    <flux:button size="sm" icon="inbox" :href="route('google.connect-mailbox')" data-test="connect-mailbox">{{ __('Connect mailbox') }}</flux:button>
+                @endif
+            @endcan
+
             <x-confirm-modal
                 name="confirm-disconnect-gmail"
                 :heading="__('Disconnect Gmail?')"
@@ -58,5 +64,8 @@
     @else
         <p class="m-0 text-sm text-ink-soft">{{ __('Not connected. Connect the Google account of :email to forward applications.', ['email' => auth()->user()->email]) }}</p>
         <flux:button variant="primary" size="sm" icon="link" class="self-start" :href="route('google.connect')" data-test="connect-gmail">{{ __('Connect Gmail') }}</flux:button>
+        @can('use-mailbox')
+            <flux:button size="sm" icon="inbox" class="self-start" :href="route('google.connect-mailbox')" data-test="connect-mailbox">{{ __('Connect mailbox') }}</flux:button>
+        @endcan
     @endif
 </section>

@@ -26,7 +26,8 @@ use Throwable;
  * Google OAuth through one callback URL: "login" is the single sign-in
  * for every role (openid, email and profile only) and "connect" links a
  * staff member's Gmail (gmail.send and gmail.readonly, offline access,
- * with incremental authorization). Never gmail.modify or mail.google.com.
+ * with incremental authorization) and "mailbox" adds gmail.modify for the
+ * users the Super Admin enabled the mailbox for. Never mail.google.com.
  */
 class GoogleAuthController extends Controller
 {
@@ -42,6 +43,29 @@ class GoogleAuthController extends Controller
 
         return $this->google()
             ->scopes([GoogleAccount::GMAIL_SEND_SCOPE, GoogleAccount::GMAIL_READONLY_SCOPE])
+            ->with([
+                'access_type' => 'offline',
+                'prompt' => 'consent',
+                'include_granted_scopes' => 'true',
+                'login_hint' => $request->user()->email,
+            ])
+            ->redirect();
+    }
+
+    /**
+     * Connect the in-portal mailbox: gmail.modify only (added to what the
+     * user already granted), with PKCE and the OAuth state check. Only for
+     * users the Super Admin switched the mailbox on for.
+     */
+    public function connectMailbox(Request $request): SymfonyRedirectResponse
+    {
+        Gate::authorize('use-mailbox');
+
+        $request->session()->put(self::INTENT_SESSION_KEY, 'mailbox');
+
+        return $this->google()
+            ->enablePKCE()
+            ->scopes([GoogleAccount::GMAIL_MODIFY_SCOPE])
             ->with([
                 'access_type' => 'offline',
                 'prompt' => 'consent',
@@ -88,6 +112,10 @@ class GoogleAuthController extends Controller
             return $this->finishConnect($request);
         }
 
+        if ($intent === 'mailbox' && $request->user() !== null) {
+            return $this->finishMailbox($request);
+        }
+
         if ($intent === 'sender' && $request->user() !== null) {
             return $this->finishSender($request);
         }
@@ -118,6 +146,25 @@ class GoogleAuthController extends Controller
         return redirect()->route('profile.edit')->with('gmail_status', $request->user()->googleAccount()->first()?->hasReadScope()
             ? __('Gmail connected. Forwards will be emailed from this account, and replies will be imported into the portal.')
             : __('Gmail connected. Forwards will be emailed from this account. Replies are not imported because read access was not allowed: reconnect and allow it to receive replies.'));
+    }
+
+    private function finishMailbox(Request $request): RedirectResponse
+    {
+        Gate::authorize('use-mailbox');
+
+        $googleUser = $this->googleUser($request);
+
+        if (! $googleUser instanceof GoogleUser) {
+            return redirect()->route('profile.edit')->with('gmail_error', __('The mailbox was not connected. Google sign-in was cancelled or did not finish.'));
+        }
+
+        try {
+            app(ConnectGmailAccount::class)->handle($request->user(), $googleUser, mailbox: true);
+        } catch (ValidationException $exception) {
+            return redirect()->route('profile.edit')->with('gmail_error', $exception->validator->errors()->first());
+        }
+
+        return redirect()->route('profile.edit')->with('gmail_status', __('Mailbox connected.'));
     }
 
     private function finishSender(Request $request): RedirectResponse
