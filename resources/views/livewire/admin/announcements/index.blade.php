@@ -39,7 +39,7 @@
                             @endphp
                             <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
                                 <td class="px-[22px] py-3.5">
-                                    <span class="font-semibold text-ink">{{ $announcement->title }}</span>
+                                    <button type="button" wire:click="showDetails({{ $announcement->id }})" class="cursor-pointer border-0 bg-transparent p-0 text-start font-semibold text-ink hover:underline">{{ $announcement->title }}</button>
                                     @if ($announcement->trashed())
                                         <flux:badge color="red" size="sm" class="ms-2">{{ __('Deleted by :name, :date', ['name' => $announcement->deleter?->name, 'date' => $announcement->deleted_at->format('j M Y')]) }}</flux:badge>
                                     @elseif ($announcement->edited_at)
@@ -156,6 +156,31 @@
                 <flux:button variant="primary" wire:click="save">{{ __('Save') }}</flux:button>
             </div>
         </div>
+    </flux:modal>
+
+    <flux:modal name="announcement-details" class="md:w-[36rem]">
+        @if ($this->detail)
+            <div class="flex flex-col gap-4">
+                <div class="flex flex-col gap-1">
+                    <flux:heading size="lg">{{ $this->detail->title }}</flux:heading>
+                    <span class="text-[13px] text-subtle">
+                        {{ $this->detail->creator?->name }} · {{ $this->detail->creator?->staffRole()?->label() }} · {{ $this->detail->created_at->format('j M Y') }}
+                    </span>
+                </div>
+
+                @if ($this->detail->image_path)
+                    <img src="{{ route('announcements.image.show', $this->detail) }}" alt="" class="w-full rounded-[10px] border border-border-soft">
+                @endif
+
+                <p class="m-0 text-[15px] leading-relaxed whitespace-pre-line text-ink-soft">{{ $this->detail->body }}</p>
+
+                @if ($this->detail->attachment_path && ! $this->detail->trashed())
+                    <flux:button :href="route('announcements.attachment.show', $this->detail)" variant="ghost" size="sm" icon="paper-clip" class="self-start">
+                        {{ $this->detail->attachment_original_name ?? __('Download attachment') }}
+                    </flux:button>
+                @endif
+            </div>
+        @endif
     </flux:modal>
 
     <flux:modal name="announcement-acknowledgements" class="md:w-[36rem]">

@@ -308,3 +308,25 @@ test('the admin and super admin dashboards show the latest three announcements, 
     $this->actingAs(createSuperAdmin())->get(route('super-admin.dashboard'))
         ->assertSee('Latest announcements')->assertSee('Delta')->assertDontSee('Hidden draft');
 });
+
+test('an announcement opens in a read-only detail view from a dashboard link', function () {
+    $department = Department::factory()->create();
+    $hod = createHod($department);
+    $announcement = Announcement::factory()->create(['department_id' => $department->id, 'created_by' => $hod->id, 'title' => 'Detail title', 'body' => 'Full message body text']);
+
+    Livewire::withQueryParams(['open' => $announcement->id])
+        ->actingAs(createAdminOfficer($department))
+        ->test(Index::class)
+        ->assertSet('detail_id', $announcement->id)
+        ->assertSee('Full message body text')
+        ->assertSee($hod->name);
+
+    $this->actingAs(createAdminOfficer($department))->get(route('admin.dashboard'))
+        ->assertSee('Full message body text')
+        ->assertSee('?open='.$announcement->id, false);
+
+    Livewire::withQueryParams(['open' => $announcement->id])
+        ->actingAs(createHod())
+        ->test(Index::class)
+        ->assertForbidden();
+});

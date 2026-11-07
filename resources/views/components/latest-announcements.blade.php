@@ -6,13 +6,14 @@
     </x-slot:actions>
 
     @forelse ($announcements as $announcement)
-        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border-soft px-[22px] py-3.5 first:border-t-0">
-            <span class="flex min-w-0 flex-col gap-0.5">
+        <a href="{{ $href }}?open={{ $announcement->id }}" wire:navigate class="flex flex-wrap items-start justify-between gap-3 border-t border-border-soft px-[22px] py-3.5 no-underline first:border-t-0 hover:bg-[#FAF8F9]">
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span class="truncate font-semibold text-ink">{{ $announcement->title }}</span>
+                <span class="line-clamp-2 text-sm text-ink-soft">{{ $announcement->body }}</span>
                 <span class="text-[13px] text-subtle">{{ $announcement->creator?->name }} · {{ $announcement->creator?->staffRole()?->label() }}</span>
             </span>
             <span class="text-[13px] whitespace-nowrap text-subtle">{{ $announcement->created_at->format('j M Y') }}</span>
-        </div>
+        </a>
     @empty
         <x-empty-note>{{ __('No announcements yet.') }}</x-empty-note>
     @endforelse

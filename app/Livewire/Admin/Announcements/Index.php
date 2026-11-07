@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -47,11 +48,49 @@ class Index extends Component
 
     public ?int $viewing_id = null;
 
+    #[Url(as: 'open')]
+    public ?int $detail_id = null;
+
     public string $department_id = '';
 
     public function mount(): void
     {
         $this->authorize('viewAny', Announcement::class);
+
+        if ($this->detail_id !== null) {
+            $this->js("\$flux.modal('announcement-details').show()");
+        }
+    }
+
+    /**
+     * The read-only announcement opened from the list or a dashboard
+     * card. The Super Admin can also open a deleted one.
+     */
+    #[Computed]
+    public function detail(): ?Announcement
+    {
+        if ($this->detail_id === null) {
+            return null;
+        }
+
+        $announcement = Announcement::withoutGlobalScope(AdminDepartmentScope::class)
+            ->when($this->isSuperAdmin(), fn ($query) => $query->withTrashed())
+            ->with(['creator.roles', 'department'])
+            ->find($this->detail_id);
+
+        if ($announcement !== null) {
+            $this->authorize('view', $announcement);
+        }
+
+        return $announcement;
+    }
+
+    public function showDetails(int $id): void
+    {
+        $this->detail_id = $id;
+        unset($this->detail);
+
+        $this->modal('announcement-details')->show();
     }
 
     #[Computed]
