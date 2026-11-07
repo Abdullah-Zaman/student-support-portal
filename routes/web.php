@@ -256,17 +256,14 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
 foreach ([RoleName::Hod, RoleName::Dean] as $reviewerRole) {
     Route::middleware(['auth', 'verified', 'role:'.$reviewerRole->value])
         ->prefix($reviewerRole->value)->name($reviewerRole->value.'.')
-        ->group(function () use ($reviewerRole) {
+        ->group(function () {
             Route::livewire('dashboard', ReviewerDashboard::class)->name('dashboard');
             Route::livewire('applications', ReviewerApplicationsIndex::class)->name('applications.index');
             Route::livewire('applications/{application}', ReviewerApplicationsShow::class)->name('applications.show');
             Route::livewire('closed', StaffClosedIndex::class)->name('closed');
             Route::livewire('inbox', CorrespondenceInbox::class)->name('inbox');
             Route::livewire('notifications', NotificationsIndex::class)->name('notifications.index');
-
-            if ($reviewerRole === RoleName::Hod) {
-                Route::livewire('announcements', AdminAnnouncementsIndex::class)->name('announcements.index');
-            }
+            Route::livewire('announcements', AdminAnnouncementsIndex::class)->name('announcements.index');
         });
 }
 

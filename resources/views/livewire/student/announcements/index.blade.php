@@ -1,5 +1,5 @@
 <div class="flex flex-col gap-6 py-8">
-    <x-page-header :title="__('Announcements')" :subtitle="__('Updates from the SE Admin Office.')" />
+    <x-page-header :title="__('Announcements')" :subtitle="__('Updates from your department.')" />
 
     @if ($this->announcements->isEmpty())
         <x-empty-state icon="megaphone" :title="__('No announcements right now')" :description="__('Check back later for updates from the Admin Office.')" />
@@ -9,7 +9,10 @@
                 <x-card>
                     <div class="flex flex-col gap-3">
                         <div class="flex flex-wrap items-start justify-between gap-2">
-                            <h2 class="m-0 text-[17px] font-bold text-ink">{{ $announcement->title }}</h2>
+                            <div class="flex flex-col gap-0.5">
+                                <h2 class="m-0 text-[17px] font-bold text-ink">{{ $announcement->title }}</h2>
+                                <span class="text-[13px] text-subtle">{{ $announcement->senderLabel() }}</span>
+                            </div>
                             <div class="flex items-center gap-2">
                                 @if ($announcement->isRecentlyPublished())
                                     <flux:badge color="amber">{{ __('New') }}</flux:badge>

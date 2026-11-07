@@ -75,6 +75,17 @@ class Announcement extends Model
     }
 
     /**
+     * The only sender students ever see: the department, never the
+     * staff member who posted the announcement.
+     */
+    public function senderLabel(): string
+    {
+        $name = (string) $this->department?->name;
+
+        return str_ends_with(strtolower($name), 'department') ? $name : __(':name Department', ['name' => $name]);
+    }
+
+    /**
      * @return HasMany<AnnouncementAcknowledgement, $this>
      */
     public function acknowledgements(): HasMany

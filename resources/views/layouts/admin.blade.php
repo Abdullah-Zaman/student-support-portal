@@ -271,6 +271,19 @@
 
                 @endunless
 
+                @if ($isReviewer)
+                    <flux:sidebar.item
+                        icon="megaphone"
+                        :href="route($routePrefix.'announcements.index')"
+                        :current="request()->routeIs($routePrefix.'announcements.*')"
+                        wire:navigate
+                        :class="$navItemClass"
+                        data-test="sidebar-announcements"
+                    >
+                        {{ __('Announcements') }}
+                    </flux:sidebar.item>
+                @endif
+
                 <flux:sidebar.item
                     icon="bell"
                     :href="Route::has($routePrefix.'notifications.index') ? route($routePrefix.'notifications.index') : '#'"

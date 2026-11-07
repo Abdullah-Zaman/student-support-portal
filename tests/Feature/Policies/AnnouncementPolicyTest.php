@@ -63,12 +63,15 @@ test('an admin officer cannot update an announcement in another department', fun
     expect($admin->can('update', $announcement))->toBeFalse();
 });
 
-test('announcements can never be deleted, by anyone', function () {
+test('only the author or a super admin can delete an announcement', function () {
     $department = Department::factory()->create();
     $admin = createAdminOfficer($department);
-    $superAdmin = createSuperAdmin();
-    $announcement = Announcement::factory()->create(['department_id' => $department->id]);
+    $colleague = createHod($department);
+    $announcement = Announcement::factory()->create(['department_id' => $department->id, 'created_by' => $admin->id]);
 
-    expect($admin->can('delete', $announcement))->toBeFalse();
-    expect($superAdmin->can('delete', $announcement))->toBeFalse();
+    expect($admin->can('delete', $announcement))->toBeTrue();
+    expect($colleague->can('delete', $announcement))->toBeFalse();
+    expect($colleague->can('view', $announcement))->toBeTrue();
+    expect(createStudentUser($department)->can('delete', $announcement))->toBeFalse();
+    expect(createSuperAdmin()->can('delete', $announcement))->toBeTrue();
 });

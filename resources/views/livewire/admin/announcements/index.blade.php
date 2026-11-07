@@ -1,5 +1,5 @@
 <div class="flex flex-col gap-6 py-7">
-    <x-page-header :title="__('Announcements')" :subtitle="$this->isSuperAdmin ? __('Visible to students of each announcement\'s department.') : __('Visible to every student in your department.')">
+    <x-page-header :title="__('Announcements')" :subtitle="__('Shared list for staff. Students see the department as the sender. You can edit or delete only your own.')">
         <x-slot:actions>
             <flux:button variant="primary" icon="plus" wire:click="startCreate">{{ __('New announcement') }}</flux:button>
         </x-slot:actions>
@@ -10,13 +10,15 @@
     @else
         <x-panel :title="__('Announcements')">
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[760px] border-collapse text-sm">
+                <table class="w-full min-w-[960px] border-collapse text-sm">
                     <thead>
                         <tr class="text-left text-xs tracking-[0.06em] text-subtle uppercase">
                             <th class="px-[22px] py-3 font-semibold">{{ __('Title') }}</th>
-                            @if ($this->isSuperAdmin)
+                            @if ($this->canChooseDepartment)
                                 <th class="px-3 py-3 font-semibold">{{ __('Department') }}</th>
                             @endif
+                            <th class="px-3 py-3 font-semibold">{{ __('Posted by') }}</th>
+                            <th class="px-3 py-3 font-semibold">{{ __('Date') }}</th>
                             <th class="px-3 py-3 font-semibold">{{ __('Status') }}</th>
                             <th class="px-3 py-3 font-semibold">{{ __('Publishes') }}</th>
                             <th class="px-3 py-3 font-semibold">{{ __('Expires') }}</th>
@@ -40,28 +42,48 @@
                                         <flux:badge color="amber" size="sm" class="ms-2">{{ __('Mandatory') }}</flux:badge>
                                     @endif
                                 </td>
-                                @if ($this->isSuperAdmin)
+                                @if ($this->canChooseDepartment)
                                     <td class="px-3 py-3.5 text-ink-soft">{{ $announcement->department->name }}</td>
                                 @endif
+                                <td class="px-3 py-3.5 text-ink-soft">
+                                    {{ $announcement->creator?->name }}
+                                    <span class="block text-xs text-subtle">{{ $announcement->creator?->staffRole()?->label() }}</span>
+                                </td>
+                                <td class="px-3 py-3.5 whitespace-nowrap text-ink-soft">{{ $announcement->created_at->format('j M Y') }}</td>
                                 <td class="px-3 py-3.5"><flux:badge :color="$statusColor">{{ __($announcement->statusLabel()) }}</flux:badge></td>
                                 <td class="px-3 py-3.5 whitespace-nowrap text-ink-soft">{{ $announcement->publish_at?->format('j M Y, g:i A') ?? __('Immediately') }}</td>
                                 <td class="px-3 py-3.5 whitespace-nowrap text-ink-soft">{{ $announcement->expires_at?->format('j M Y, g:i A') ?? __('Never') }}</td>
                                 <td class="px-[22px] py-3.5 text-right">
                                     <div class="flex justify-end gap-2">
-                                        <flux:button variant="ghost" size="sm" wire:click="startEdit({{ $announcement->id }})">{{ __('Edit') }}</flux:button>
+                                        @can('update', $announcement)
+                                            <flux:button variant="ghost" size="sm" wire:click="startEdit({{ $announcement->id }})">{{ __('Edit') }}</flux:button>
+                                        @endcan
                                         @if ($announcement->requires_acknowledgement)
                                             <flux:button variant="ghost" size="sm" wire:click="showAcknowledgements({{ $announcement->id }})">
                                                 {{ __('Acknowledged: :count', ['count' => $announcement->acknowledgements_count]) }}
                                             </flux:button>
                                         @endif
-                                        <flux:button
-                                            variant="ghost"
-                                            size="sm"
-                                            wire:click="toggleActive({{ $announcement->id }})"
-                                            wire:confirm="{{ $announcement->is_active ? __('Deactivate this announcement now? Students will no longer be blocked by it.') : __('Activate this announcement?') }}"
-                                        >
-                                            {{ $announcement->is_active ? __('Deactivate') : __('Activate') }}
-                                        </flux:button>
+                                        @can('update', $announcement)
+                                            <flux:button
+                                                variant="ghost"
+                                                size="sm"
+                                                wire:click="toggleActive({{ $announcement->id }})"
+                                                wire:confirm="{{ $announcement->is_active ? __('Deactivate this announcement now? Students will no longer be blocked by it.') : __('Activate this announcement?') }}"
+                                            >
+                                                {{ $announcement->is_active ? __('Deactivate') : __('Activate') }}
+                                            </flux:button>
+                                        @endcan
+                                        @can('delete', $announcement)
+                                            <flux:button
+                                                variant="ghost"
+                                                size="sm"
+                                                class="text-red-700!"
+                                                wire:click="delete({{ $announcement->id }})"
+                                                wire:confirm="{{ __('Delete this announcement permanently?') }}"
+                                            >
+                                                {{ __('Delete') }}
+                                            </flux:button>
+                                        @endcan
                                     </div>
                                 </td>
                             </tr>
@@ -83,7 +105,7 @@
         >
             <flux:heading size="lg">{{ $editing_id ? __('Edit announcement') : __('New announcement') }}</flux:heading>
 
-            @if ($this->isSuperAdmin)
+            @if ($this->canChooseDepartment)
                 <flux:select wire:model="department_id" :label="__('Department')">
                     <flux:select.option value="">{{ __('Select a department') }}</flux:select.option>
                     @foreach ($this->departments as $department)

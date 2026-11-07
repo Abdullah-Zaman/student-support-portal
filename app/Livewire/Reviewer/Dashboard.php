@@ -3,7 +3,9 @@
 namespace App\Livewire\Reviewer;
 
 use App\Enums\RoleName;
+use App\Models\Announcement;
 use App\Models\Application;
+use App\Models\Department;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -51,6 +53,29 @@ class Dashboard extends Component
             ->withMax(['forwards as forwarded_at' => fn (Builder $query) => $query->where('to_party', $this->role())], 'created_at')
             ->orderByDesc('forwarded_at')
             ->take(5)
+            ->get();
+    }
+
+    /**
+     * The last three announcements of the shared staff list: the HOD's
+     * department, or every department of the Dean's faculty.
+     *
+     * @return Collection<int, Announcement>
+     */
+    #[Computed]
+    public function latestAnnouncements(): Collection
+    {
+        $user = Auth::user();
+
+        return Announcement::query()
+            ->with(['department', 'creator.roles'])
+            ->when(
+                $user->hasRole(RoleName::Dean->value),
+                fn (Builder $query) => $query->whereIn('department_id', Department::query()->where('faculty_id', $user->faculty_id)->select('id')),
+                fn (Builder $query) => $query->where('department_id', $user->department_id),
+            )
+            ->latest()
+            ->take(3)
             ->get();
     }
 

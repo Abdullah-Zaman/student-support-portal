@@ -14,6 +14,7 @@ class AnnouncementPolicy
             RoleName::Student->value,
             RoleName::AdminOfficer->value,
             RoleName::Hod->value,
+            RoleName::Dean->value,
             RoleName::SuperAdmin->value,
         ]);
     }
@@ -28,6 +29,10 @@ class AnnouncementPolicy
             return $user->department_id === $announcement->department_id;
         }
 
+        if ($user->hasRole(RoleName::Dean->value)) {
+            return $this->isInDeanFaculty($user, $announcement);
+        }
+
         // Students only ever see published, active, in-window announcements
         // for their own department — drafts stay admin-only.
         return $user->department_id === $announcement->department_id
@@ -36,17 +41,27 @@ class AnnouncementPolicy
 
     public function create(User $user): bool
     {
-        return $user->hasAnyRole([RoleName::AdminOfficer->value, RoleName::Hod->value, RoleName::SuperAdmin->value]);
+        return $user->hasAnyRole([
+            RoleName::AdminOfficer->value,
+            RoleName::Hod->value,
+            RoleName::Dean->value,
+            RoleName::SuperAdmin->value,
+        ]);
     }
 
+    /**
+     * Staff edit only what they posted themselves; everyone else in the
+     * shared list is view only. The Super Admin can still moderate all.
+     */
     public function update(User $user, Announcement $announcement): bool
     {
         if ($user->hasRole(RoleName::SuperAdmin->value)) {
             return true;
         }
 
-        return $user->hasAnyRole([RoleName::AdminOfficer->value, RoleName::Hod->value])
-            && $user->department_id === $announcement->department_id;
+        return $this->create($user)
+            && $announcement->created_by === $user->id
+            && $this->view($user, $announcement);
     }
 
     /**
@@ -60,11 +75,14 @@ class AnnouncementPolicy
             && $announcement->isCurrentlyVisible();
     }
 
-    /**
-     * No delete — deactivate via is_active instead.
-     */
     public function delete(User $user, Announcement $announcement): bool
     {
-        return false;
+        return $this->update($user, $announcement);
+    }
+
+    private function isInDeanFaculty(User $user, Announcement $announcement): bool
+    {
+        return $user->faculty_id !== null
+            && $announcement->department()->withoutGlobalScopes()->where('faculty_id', $user->faculty_id)->exists();
     }
 }

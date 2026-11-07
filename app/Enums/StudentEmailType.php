@@ -18,6 +18,7 @@ enum StudentEmailType: string
     case Rejected = 'rejected';
     case Reopened = 'reopened';
     case IdCardReviewed = 'id_card_reviewed';
+    case Announcement = 'announcement';
 
     public function label(): string
     {
@@ -31,6 +32,7 @@ enum StudentEmailType: string
             self::Rejected => __('Application rejected'),
             self::Reopened => __('Application reopened'),
             self::IdCardReviewed => __('ID card check result'),
+            self::Announcement => __('New announcement'),
         };
     }
 }

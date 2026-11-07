@@ -28,6 +28,7 @@ class Index extends Component
     public function announcements(): LengthAwarePaginator
     {
         return Announcement::query()
+            ->with('department')
             ->where('department_id', Auth::user()->department_id)
             ->visibleToStudents()
             ->orderByRaw('COALESCE(publish_at, created_at) desc')

@@ -8,11 +8,15 @@ use App\Models\Announcement;
 use App\Models\AnnouncementAcknowledgement;
 use App\Models\Department;
 use App\Models\Scopes\AdminDepartmentScope;
+use App\Models\User;
+use App\Notifications\AnnouncementPublished;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -59,13 +63,32 @@ class Index extends Component
         return Auth::user()->hasRole(RoleName::SuperAdmin->value);
     }
 
+    #[Computed]
+    public function isDean(): bool
+    {
+        return Auth::user()->hasRole(RoleName::Dean->value);
+    }
+
+    /**
+     * Super Admin and Dean pick the department; everyone else posts to
+     * their own.
+     */
+    #[Computed]
+    public function canChooseDepartment(): bool
+    {
+        return $this->isSuperAdmin() || $this->isDean();
+    }
+
     /**
      * @return Collection<int, Department>
      */
     #[Computed]
     public function departments(): Collection
     {
-        return Department::query()->orderBy('name')->get();
+        return Department::query()
+            ->when($this->isDean(), fn ($query) => $query->where('faculty_id', Auth::user()->faculty_id))
+            ->orderBy('name')
+            ->get();
     }
 
     /**
@@ -75,9 +98,10 @@ class Index extends Component
     public function announcements(): LengthAwarePaginator
     {
         return Announcement::query()
-            ->with('department')
+            ->with(['department', 'creator.roles'])
             ->withCount('acknowledgements')
-            ->unless($this->isSuperAdmin(), fn ($query) => $query->where('department_id', Auth::user()->department_id))
+            ->when($this->isDean(), fn ($query) => $query->whereIn('department_id', $this->departments()->modelKeys()))
+            ->unless($this->canChooseDepartment(), fn ($query) => $query->where('department_id', Auth::user()->department_id))
             ->latest()
             ->paginate(15);
     }
@@ -159,9 +183,11 @@ class Index extends Component
             'is_active' => ['boolean'],
             'requires_acknowledgement' => ['boolean'],
             'survey_url' => $this->surveyUrlRules(),
-            'department_id' => $this->isSuperAdmin()
-                ? ['required', Rule::exists(Department::class, 'id')]
-                : ['nullable'],
+            'department_id' => match (true) {
+                $this->isSuperAdmin() => ['required', Rule::exists(Department::class, 'id')],
+                $this->isDean() => ['required', Rule::in($this->departments()->modelKeys())],
+                default => ['nullable'],
+            },
         ], $this->announcementMessages());
 
         $attributes = [
@@ -174,9 +200,11 @@ class Index extends Component
             'survey_url' => $validated['survey_url'] ?: null,
         ];
 
-        if ($this->isSuperAdmin()) {
+        if ($this->canChooseDepartment()) {
             $attributes['department_id'] = $validated['department_id'];
         }
+
+        $wasCreated = $announcement === null;
 
         if ($announcement === null) {
             $announcement = Announcement::create(array_merge($attributes, [
@@ -198,9 +226,13 @@ class Index extends Component
             ]);
         }
 
+        if ($wasCreated) {
+            $this->notifyStudents($announcement);
+        }
+
         unset($this->announcements);
         $this->modal('announcement-form')->close();
-        Flux::toast(variant: 'success', text: $this->editing_id ? __('Announcement updated.') : __('Announcement created.'));
+        Flux::toast(variant: 'success', text: ! $wasCreated ? __('Announcement updated.') : __('Announcement created.'));
     }
 
     public function toggleActive(int $id): void
@@ -212,6 +244,45 @@ class Index extends Component
 
         unset($this->announcements);
         Flux::toast(variant: 'success', text: $announcement->is_active ? __('Announcement activated.') : __('Announcement deactivated.'));
+    }
+
+    public function delete(int $id): void
+    {
+        $announcement = $this->findAnnouncement($id);
+        $this->authorize('delete', $announcement);
+
+        foreach ([$announcement->image_path, $announcement->attachment_path] as $path) {
+            if ($path !== null) {
+                Storage::disk('local')->delete($path);
+            }
+        }
+
+        $announcement->delete();
+
+        unset($this->announcements);
+        Flux::toast(variant: 'success', text: __('Announcement deleted.'));
+    }
+
+    /**
+     * Bell notification for every active student of the department (the
+     * email part follows the Student emails switch). A scheduled
+     * announcement notifies when it goes live; an inactive one notifies
+     * nobody.
+     */
+    private function notifyStudents(Announcement $announcement): void
+    {
+        if (! $announcement->is_active) {
+            return;
+        }
+
+        $announcement->loadMissing('department');
+        $notification = new AnnouncementPublished($announcement);
+
+        if ($announcement->publish_at?->isFuture()) {
+            $notification->delay($announcement->publish_at);
+        }
+
+        Notification::send(User::activeStudentsInDepartment($announcement->department_id), $notification);
     }
 
     /**
