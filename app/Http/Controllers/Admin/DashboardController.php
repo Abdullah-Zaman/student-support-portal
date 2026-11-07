@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\ApplicationPriority;
 use App\Enums\ApplicationStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Announcement;
 use App\Models\Application;
 use App\Models\ApplicationEvent;
 use Illuminate\Contracts\View\View;
@@ -67,7 +68,15 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
+        $latestAnnouncements = Announcement::query()
+            ->with('creator.roles')
+            ->where('department_id', $request->user()->department_id)
+            ->latest()
+            ->take(3)
+            ->get();
+
         return view('admin.dashboard', [
+            'latestAnnouncements' => $latestAnnouncements,
             'stats' => $stats,
             'openTotal' => $openTotal,
             'openApplications' => $openApplications,

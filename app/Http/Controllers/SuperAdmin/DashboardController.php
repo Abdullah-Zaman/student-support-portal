@@ -29,16 +29,17 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
-        $recentAnnouncements = Announcement::query()
-            ->with('department')
-            ->latest('created_at')
-            ->take(5)
+        $latestAnnouncements = Announcement::query()
+            ->with('creator.roles')
+            ->where('is_active', true)
+            ->latest()
+            ->take(3)
             ->get();
 
         return view('super-admin.dashboard', [
+            'latestAnnouncements' => $latestAnnouncements,
             'stats' => $stats,
             'recentActivity' => $recentActivity,
-            'recentAnnouncements' => $recentAnnouncements,
         ]);
     }
 }

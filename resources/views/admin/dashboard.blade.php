@@ -8,6 +8,8 @@
             ['href' => route('admin.applications.index', ['status' => 'in_progress']), 'label' => __('In progress'), 'value' => $stats['in_progress']],
         ]" />
 
+        <x-latest-announcements :announcements="$latestAnnouncements" :href="route('admin.announcements.index')" />
+
         <div class="flex flex-wrap items-start gap-6">
             <x-panel :title="__('Open applications')" class="min-w-0 flex-[999_1_640px]">
                 <x-slot:actions>
