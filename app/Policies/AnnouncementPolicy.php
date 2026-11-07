@@ -45,20 +45,15 @@ class AnnouncementPolicy
             RoleName::AdminOfficer->value,
             RoleName::Hod->value,
             RoleName::Dean->value,
-            RoleName::SuperAdmin->value,
         ]);
     }
 
     /**
-     * Staff edit only what they posted themselves; everyone else in the
-     * shared list is view only. The Super Admin can still moderate all.
+     * Only the author edits or deletes an announcement; everyone else in
+     * the shared list, the Super Admin included, is view only.
      */
     public function update(User $user, Announcement $announcement): bool
     {
-        if ($user->hasRole(RoleName::SuperAdmin->value)) {
-            return true;
-        }
-
         return $this->create($user)
             && $announcement->created_by === $user->id
             && $this->view($user, $announcement);

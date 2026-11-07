@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Models\Concerns\ScopedToAdminDepartment;
+use App\Models\Scopes\AdminDepartmentScope;
 use Database\Factories\AnnouncementFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -24,11 +26,13 @@ use Spatie\Activitylog\Support\LogOptions;
 class Announcement extends Model
 {
     /** @use HasFactory<AnnouncementFactory> */
-    use HasFactory, LogsActivity, ScopedToAdminDepartment;
+    use HasFactory, LogsActivity, ScopedToAdminDepartment, SoftDeletes;
 
     protected $fillable = [
         'department_id',
         'created_by',
+        'edited_at',
+        'deleted_by',
         'title',
         'body',
         'image_path',
@@ -46,6 +50,7 @@ class Announcement extends Model
         return [
             'publish_at' => 'datetime',
             'expires_at' => 'datetime',
+            'edited_at' => 'datetime',
             'is_active' => 'boolean',
             'requires_acknowledgement' => 'boolean',
         ];
@@ -86,6 +91,14 @@ class Announcement extends Model
     }
 
     /**
+     * @return BelongsTo<User, $this>
+     */
+    public function deleter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deleted_by');
+    }
+
+    /**
      * @return HasMany<AnnouncementAcknowledgement, $this>
      */
     public function acknowledgements(): HasMany
@@ -99,7 +112,7 @@ class Announcement extends Model
      */
     public static function nextPendingFor(User $student): ?self
     {
-        return static::withoutGlobalScopes()
+        return static::withoutGlobalScope(AdminDepartmentScope::class)
             ->visibleToStudents()
             ->where('department_id', $student->department_id)
             ->where('requires_acknowledgement', true)

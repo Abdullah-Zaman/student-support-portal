@@ -16,7 +16,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -98,7 +97,8 @@ class Index extends Component
     public function announcements(): LengthAwarePaginator
     {
         return Announcement::query()
-            ->with(['department', 'creator.roles'])
+            ->when($this->isSuperAdmin(), fn ($query) => $query->withTrashed())
+            ->with(['department', 'creator.roles', 'deleter'])
             ->withCount('acknowledgements')
             ->when($this->isDean(), fn ($query) => $query->whereIn('department_id', $this->departments()->modelKeys()))
             ->unless($this->canChooseDepartment(), fn ($query) => $query->where('department_id', Auth::user()->department_id))
@@ -212,7 +212,7 @@ class Index extends Component
                 'created_by' => Auth::id(),
             ]));
         } else {
-            $announcement->update($attributes);
+            $announcement->update($attributes + ['edited_at' => now()]);
         }
 
         if ($this->image) {
@@ -251,12 +251,7 @@ class Index extends Component
         $announcement = $this->findAnnouncement($id);
         $this->authorize('delete', $announcement);
 
-        foreach ([$announcement->image_path, $announcement->attachment_path] as $path) {
-            if ($path !== null) {
-                Storage::disk('local')->delete($path);
-            }
-        }
-
+        $announcement->update(['deleted_by' => Auth::id()]);
         $announcement->delete();
 
         unset($this->announcements);

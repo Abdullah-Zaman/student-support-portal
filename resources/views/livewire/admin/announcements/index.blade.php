@@ -1,7 +1,9 @@
 <div class="flex flex-col gap-6 py-7">
     <x-page-header :title="__('Announcements')" :subtitle="__('Shared list for staff. Students see the department as the sender. You can edit or delete only your own.')">
         <x-slot:actions>
-            <flux:button variant="primary" icon="plus" wire:click="startCreate">{{ __('New announcement') }}</flux:button>
+            @can('create', \App\Models\Announcement::class)
+                <flux:button variant="primary" icon="plus" wire:click="startCreate">{{ __('New announcement') }}</flux:button>
+            @endcan
         </x-slot:actions>
     </x-page-header>
 
@@ -38,6 +40,11 @@
                             <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
                                 <td class="px-[22px] py-3.5">
                                     <span class="font-semibold text-ink">{{ $announcement->title }}</span>
+                                    @if ($announcement->trashed())
+                                        <flux:badge color="red" size="sm" class="ms-2">{{ __('Deleted by :name, :date', ['name' => $announcement->deleter?->name, 'date' => $announcement->deleted_at->format('j M Y')]) }}</flux:badge>
+                                    @elseif ($announcement->edited_at)
+                                        <flux:badge color="zinc" size="sm" class="ms-2">{{ __('Edited') }}</flux:badge>
+                                    @endif
                                     @if ($announcement->requires_acknowledgement)
                                         <flux:badge color="amber" size="sm" class="ms-2">{{ __('Mandatory') }}</flux:badge>
                                     @endif

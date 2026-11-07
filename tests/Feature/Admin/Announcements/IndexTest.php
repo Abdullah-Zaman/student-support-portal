@@ -6,6 +6,7 @@ use App\Livewire\Reviewer\Dashboard as ReviewerDashboard;
 use App\Models\Announcement;
 use App\Models\Department;
 use App\Models\Faculty;
+use App\Models\Scopes\AdminDepartmentScope;
 use App\Notifications\AnnouncementPublished;
 use App\Support\StudentEmailSettings;
 use Illuminate\Http\UploadedFile;
@@ -62,34 +63,29 @@ test('creating and editing an announcement with files stores them and keeps the 
     Storage::disk('local')->assertExists($announcement->attachment_path);
 });
 
-test('a super admin must choose a department when creating an announcement', function () {
-    $superAdmin = createSuperAdmin();
+test('a super admin is view only and sees deleted and edited labels', function () {
+    $department = Department::factory()->create();
+    $author = createHod($department);
+    $edited = Announcement::factory()->create(['department_id' => $department->id, 'created_by' => $author->id, 'title' => 'Edited one', 'edited_at' => now()]);
+    $gone = Announcement::factory()->create(['department_id' => $department->id, 'created_by' => $author->id, 'title' => 'Removed one']);
 
-    Livewire::actingAs($superAdmin)
-        ->test(Index::class)
-        ->call('startCreate')
-        ->set('title', 'Missing department')
-        ->set('body', 'Body text.')
-        ->call('save')
-        ->assertHasErrors(['department_id' => 'required']);
+    Livewire::actingAs($author)->test(Index::class)->call('delete', $gone->id)->assertHasNoErrors();
+
+    Livewire::actingAs($author)->test(Index::class)->assertSee('Edited one')->assertDontSee('Removed one');
+    Livewire::actingAs(createSuperAdmin())->test(Index::class)
+        ->assertSee('Edited one')->assertSee('Edited')->assertSee('Removed one')
+        ->assertSee('Deleted by '.$author->name)
+        ->call('startCreate')->assertForbidden();
 });
 
-test('a super admin can create an announcement for any chosen department', function () {
+test('a deleted announcement is hidden from students', function () {
     $department = Department::factory()->create();
-    $superAdmin = createSuperAdmin();
+    $student = createStudentUser($department);
+    $announcement = Announcement::factory()->create(['department_id' => $department->id, 'requires_acknowledgement' => true]);
+    $announcement->delete();
 
-    Livewire::actingAs($superAdmin)
-        ->test(Index::class)
-        ->call('startCreate')
-        ->set('department_id', (string) $department->id)
-        ->set('title', 'Cross-department announcement')
-        ->set('body', 'Body text.')
-        ->call('save')
-        ->assertHasNoErrors();
-
-    $announcement = Announcement::query()->where('title', 'Cross-department announcement')->firstOrFail();
-    expect($announcement->department_id)->toBe($department->id);
-    expect($announcement->created_by)->toBe($superAdmin->id);
+    expect(Announcement::nextPendingFor($student))->toBeNull();
+    expect(Announcement::query()->visibleToStudents()->count())->toBe(0);
 });
 
 test('an admin officer cannot edit an announcement from another department', function () {
@@ -235,8 +231,9 @@ test('a staff member can delete their own announcement but not a colleague one',
     Livewire::actingAs($hod)->test(Index::class)->call('startEdit', $theirs->id)->assertForbidden();
     Livewire::actingAs($hod)->test(Index::class)->call('delete', $mine->id)->assertHasNoErrors();
 
-    expect(Announcement::withoutGlobalScopes()->find($mine->id))->toBeNull();
-    expect(Announcement::withoutGlobalScopes()->find($theirs->id))->not->toBeNull();
+    expect(Announcement::withoutGlobalScope(AdminDepartmentScope::class)->find($mine->id))->toBeNull();
+    expect(Announcement::withTrashed()->withoutGlobalScope(AdminDepartmentScope::class)->find($mine->id)->deleted_by)->toBe($hod->id);
+    expect(Announcement::withoutGlobalScope(AdminDepartmentScope::class)->find($theirs->id))->not->toBeNull();
 });
 
 test('a dean posts to a department of their own faculty only and sees the shared list', function () {
