@@ -4,18 +4,16 @@ namespace App\Livewire\Admin\Announcements;
 
 use App\Concerns\AnnouncementValidationRules;
 use App\Enums\RoleName;
+use App\Jobs\SendAnnouncementNotifications;
 use App\Models\Announcement;
 use App\Models\AnnouncementAcknowledgement;
 use App\Models\Department;
 use App\Models\Scopes\AdminDepartmentScope;
-use App\Models\User;
-use App\Notifications\AnnouncementPublished;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -270,14 +268,11 @@ class Index extends Component
             return;
         }
 
-        $announcement->loadMissing('department');
-        $notification = new AnnouncementPublished($announcement);
+        $job = SendAnnouncementNotifications::dispatch($announcement->id);
 
         if ($announcement->publish_at?->isFuture()) {
-            $notification->delay($announcement->publish_at);
+            $job->delay($announcement->publish_at);
         }
-
-        Notification::send(User::activeStudentsInDepartment($announcement->department_id), $notification);
     }
 
     /**

@@ -36,6 +36,8 @@ class StudentEmailSettings
 
     public static function allowsEmail(User $student, StudentEmailType $type): bool
     {
+        $student->loadMissing('student');
+
         if ($student->student?->emails_stopped_at !== null) {
             return false;
         }

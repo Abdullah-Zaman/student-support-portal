@@ -9,6 +9,7 @@ use App\Models\Faculty;
 use App\Models\Scopes\AdminDepartmentScope;
 use App\Notifications\AnnouncementPublished;
 use App\Support\StudentEmailSettings;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -181,6 +182,25 @@ test('the admin list shows the correct status label for each state', function ()
     expect(Announcement::factory()->make(['is_active' => true, 'publish_at' => now()->addDay()])->statusLabel())->toBe('Scheduled');
     expect(Announcement::factory()->make(['is_active' => true, 'publish_at' => now()->subDay(), 'expires_at' => now()->subHour()])->statusLabel())->toBe('Expired');
     expect(Announcement::factory()->make(['is_active' => true, 'publish_at' => now()->subDay(), 'expires_at' => null])->statusLabel())->toBe('Live');
+});
+
+test('posting an announcement to students with profiles does not lazy load', function () {
+    Notification::fake();
+    Model::preventLazyLoading();
+    $department = Department::factory()->create();
+    $students = collect(range(1, 3))->map(fn () => createStudentUser($department));
+
+    Livewire::actingAs(createHod($department))
+        ->test(Index::class)
+        ->call('startCreate')
+        ->set('title', 'Fee deadline')
+        ->set('body', 'Pay before Friday.')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    foreach ($students as $student) {
+        Notification::assertSentToTimes($student, AnnouncementPublished::class, 1);
+    }
 });
 
 test('creating an announcement sends students of the department a bell notification with the department as sender', function () {
