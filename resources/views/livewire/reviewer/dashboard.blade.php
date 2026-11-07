@@ -5,7 +5,13 @@
 @endphp
 
 <div class="flex flex-col gap-6 py-7">
-    <x-staff-greeting :support="$counts['awaiting'] > 0 ? trans_choice('{1} :count application is waiting for your remark.|[2,*] :count applications are waiting for your remark.', $counts['awaiting']) : null" class="-mb-3" />
+    @php($listUrl = route($this->routePrefix().'applications.index'))
+    <x-dashboard-banner :support="$counts['awaiting'] > 0 ? trans_choice('{1} :count application is waiting for your remark.|[2,*] :count applications are waiting for your remark.', $counts['awaiting']) : null" :tiles="[
+        ['href' => $listUrl, 'label' => __('Awaiting my remark'), 'value' => $counts['awaiting'], 'main' => true],
+        ['href' => $listUrl, 'label' => __('Forwarded to me'), 'value' => $counts['forwarded']],
+        ['href' => $listUrl, 'label' => __('Remarked'), 'value' => $counts['remarked']],
+        ['href' => $listUrl, 'label' => __('Forwarded onward'), 'value' => $counts['onward']],
+    ]" />
 
     <x-page-header
         :title="__('Forwarded applications')"
@@ -17,13 +23,6 @@
             </flux:button>
         </x-slot:actions>
     </x-page-header>
-
-    <section aria-label="{{ __('Summary') }}" class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-        <x-stat-tile :label="__('Forwarded to me')" icon="inbox-arrow-down" :value="$counts['forwarded']" />
-        <x-stat-tile :label="__('Awaiting my remark')" icon="clock" :value="$counts['awaiting']" :urgent="$counts['awaiting'] > 0" />
-        <x-stat-tile :label="__('Remarked')" icon="chat-bubble-left-ellipsis" :value="$counts['remarked']" />
-        <x-stat-tile :label="__('Forwarded onward')" icon="arrow-right-circle" :value="$counts['onward']" />
-    </section>
 
     <x-panel :title="__('Recently forwarded')">
         <x-slot:actions>

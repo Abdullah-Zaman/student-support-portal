@@ -30,12 +30,12 @@ test('every staff role renders the shared count badge and no red badge in the si
         ->assertSeeHtml('data-sidebar-count');
 });
 
-test('the admin dashboard subtitle shows a middle dot, not an escaped entity', function () {
+test('the admin dashboard banner shows a middle dot, not an escaped entity', function () {
     $admin = createAdminOfficer(Department::factory()->create(['name' => 'Software Engineering']));
 
     $this->actingAs($admin)->get(route('admin.dashboard'))
         ->assertOk()
-        ->assertSee('Software Engineering · '.now()->format('l, j F Y'), false)
+        ->assertSee('Admin Officer · Software Engineering', false)
         ->assertDontSee('&amp;middot;', false);
 });
 

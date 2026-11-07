@@ -1,16 +1,12 @@
 <x-layouts::admin :title="__('Admin Dashboard')">
     <div class="flex flex-col gap-6 py-7">
-        <x-staff-greeting :support="$needsAttentionTotal > 0 ? trans_choice('{1} :count application needs your attention.|[2,*] :count applications need your attention.', $needsAttentionTotal) : null" class="-mb-3" />
-
-        <x-page-header :title="__('Applications overview')" :subtitle="__(':department · :date', ['department' => auth()->user()->department?->name ?? __('No department assigned'), 'date' => now()->format('l, j F Y')])" />
-
-        <section aria-label="{{ __('Queue summary') }}" class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3.5">
-            <x-stat-tile :href="route('admin.applications.index', ['status' => 'submitted'])" :label="__('New')" icon="inbox-arrow-down" :value="$stats['new']" />
-            <x-stat-tile :href="route('admin.applications.index', ['status' => 'under_review'])" :label="__('Under review')" icon="magnifying-glass" :value="$stats['under_review']" />
-            <x-stat-tile :href="route('admin.applications.index', ['status' => 'info_required'])" :label="__('Waiting on student')" icon="clock" :value="$stats['waiting_on_student']" :note="__('Info or document')" />
-            <x-stat-tile :href="route('admin.applications.index', ['status' => 'in_progress'])" :label="__('In progress')" icon="arrow-path" :value="$stats['in_progress']" />
-            <x-stat-tile :href="route('admin.applications.index', ['priority' => 'urgent'])" :label="__('Urgent')" icon="exclamation-triangle" :value="$stats['urgent']" :note="__('Handle first')" urgent />
-        </section>
+        <x-dashboard-banner :support="$needsAttentionTotal > 0 ? trans_choice('{1} :count application needs your attention.|[2,*] :count applications need your attention.', $needsAttentionTotal) : null" :tiles="[
+            ['href' => route('admin.applications.index', ['status' => 'submitted']), 'label' => __('New'), 'value' => $stats['new'], 'main' => true],
+            ['href' => route('admin.applications.index', ['priority' => 'urgent']), 'label' => __('Urgent'), 'value' => $stats['urgent']],
+            ['href' => route('admin.applications.index', ['status' => 'under_review']), 'label' => __('Under review'), 'value' => $stats['under_review']],
+            ['href' => route('admin.applications.index', ['status' => 'info_required']), 'label' => __('Waiting on student'), 'value' => $stats['waiting_on_student']],
+            ['href' => route('admin.applications.index', ['status' => 'in_progress']), 'label' => __('In progress'), 'value' => $stats['in_progress']],
+        ]" />
 
         <div class="flex flex-wrap items-start gap-6">
             <x-panel :title="__('Open applications')" class="min-w-0 flex-[999_1_640px]">

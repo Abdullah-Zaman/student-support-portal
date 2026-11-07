@@ -36,6 +36,10 @@
         default => __('Write an email'),
     }" :subtitle="__('Sent from your own Gmail. Drafts are kept in Gmail Drafts.')" />
 
+    @if ($undoneNotice !== '')
+        <div role="status" class="rounded-lg bg-ink px-4 py-2.5 text-sm text-white" x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 6000)" data-test="compose-undone">{{ $undoneNotice }}</div>
+    @endif
+
     @if ($sendError !== '')
         <div role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-900" data-test="compose-error">{{ $sendError }}</div>
     @endif

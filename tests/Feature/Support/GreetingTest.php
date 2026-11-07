@@ -29,6 +29,8 @@ it('greets by first name or falls back to the role label', function (string $nam
     expect(Greeting::displayName($user))->toBe($expected);
 })->with([
     'real name' => ['Zeeshan Ahmed', 'admin_officer', 'Zeeshan'],
+    'doctor title' => ['Dr. Aqeel Ahmed Khan', 'hod', 'Dr. Khan'],
+    'professor title' => ['Prof Sara Malik', 'dean', 'Prof Malik'],
     'empty name' => ['', 'admin_officer', 'Admin Officer'],
     'role word in name' => ['SE Admin Officer', 'admin_officer', 'Admin Officer'],
     'dean' => ['Dean', 'dean', 'Dean'],

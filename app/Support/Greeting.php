@@ -14,6 +14,11 @@ class Greeting
     private const ROLE_WORDS = '/\b(admin|administrator|officer|head|department|hod|dean|super|registrar)\b/i';
 
     /**
+     * Honorifics that are kept in front of the last name.
+     */
+    private const TITLES = '/^(dr|prof|engr|mr|ms|mrs|miss)\.?$/i';
+
+    /**
      * Time-of-day greeting for the given moment (defaults to now in the app timezone).
      */
     public static function for(?CarbonInterface $moment = null): string
@@ -51,7 +56,13 @@ class Greeting
             return self::roleLabel($user);
         }
 
-        return explode(' ', $name)[0];
+        $parts = preg_split('/\s+/', $name) ?: [$name];
+
+        if (preg_match(self::TITLES, $parts[0]) === 1 && count($parts) > 1) {
+            return $parts[0].' '.$parts[count($parts) - 1];
+        }
+
+        return $parts[0];
     }
 
     private static function roleLabel(User $user): string

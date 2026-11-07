@@ -14,7 +14,7 @@
     >
         <x-avatar :user="$user" />
         <span class="flex min-w-0 flex-1 flex-col items-start gap-1 leading-tight">
-            <span class="w-full truncate text-sm font-semibold">{{ $user->name }}</span>
+            <span class="line-clamp-2 w-full text-sm font-semibold break-words">{{ $user->name }}</span>
             <span class="rounded-full bg-[#F3E8FF] px-2 py-0.5 text-xs font-semibold text-[#4A2C42]">{{ $roleLabel }}</span>
         </span>
         <flux:icon icon="chevron-up" variant="mini" class="size-4.5 shrink-0 text-white/80" />

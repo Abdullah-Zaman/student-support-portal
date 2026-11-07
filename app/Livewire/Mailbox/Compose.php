@@ -102,6 +102,8 @@ class Compose extends Component
 
     public int $confirmRecipients = 0;
 
+    public string $undoneNotice = '';
+
     public string $sendError = '';
 
     public string $draftNotice = '';
@@ -327,6 +329,7 @@ class Compose extends Component
         MailboxAudit::record($this->user(), 'undid send', ['draft_id' => $this->pendingDraftId]);
         $this->pendingDraftId = '';
         $this->confirmed = false;
+        $this->undoneNotice = __('Sending undone. Your email was not sent.');
     }
 
     /**
@@ -341,7 +344,8 @@ class Compose extends Component
         }
 
         $this->pendingDraftId = '';
-        session()->flash('mailbox-status', __('Email queued. It appears in Sent once delivered.'));
+        session()->flash('mailbox-status', __('Email sent'));
+        session()->flash('mailbox-status-url', route('mailbox.index', ['folder' => 'sent']));
         $this->redirectRoute('mailbox.index', ['folder' => 'sent'], navigate: true);
     }
 

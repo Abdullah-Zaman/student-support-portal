@@ -1,15 +1,11 @@
 <x-layouts::admin :title="__('Super Admin Dashboard')">
     <div class="flex flex-col gap-6 py-7">
-        <x-staff-greeting :support="$stats['applications'] > 0 ? trans_choice('{1} :count application across all departments.|[2,*] :count applications across all departments.', $stats['applications']) : null" class="-mb-3" />
-
-        <x-page-header :title="__('System overview')" :subtitle="__('All departments · :date', ['date' => now()->format('l, j F Y')])" />
-
-        <section aria-label="{{ __('Summary') }}" class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3.5">
-            <x-stat-tile :href="route('super-admin.students.index')" :label="__('Departments')" icon="building-office" :value="$stats['departments']" />
-            <x-stat-tile :href="route('super-admin.admins.index')" :label="__('Admin Officers')" icon="user-group" :value="$stats['admin_officers']" :note="__('Across all departments')" />
-            <x-stat-tile :href="route('super-admin.students.index')" :label="__('Students')" icon="users" :value="$stats['students']" :note="__('Registered accounts')" />
-            <x-stat-tile :href="route('super-admin.applications.index')" :label="__('All applications')" icon="clipboard-document-list" :value="$stats['applications']" :note="__('All time')" />
-        </section>
+        <x-dashboard-banner :support="$stats['applications'] > 0 ? trans_choice('{1} :count application across all departments.|[2,*] :count applications across all departments.', $stats['applications']) : null" :tiles="[
+            ['href' => route('super-admin.applications.index'), 'label' => __('All applications'), 'value' => $stats['applications'], 'main' => true],
+            ['href' => route('super-admin.students.index'), 'label' => __('Departments'), 'value' => $stats['departments']],
+            ['href' => route('super-admin.admins.index'), 'label' => __('Admin Officers'), 'value' => $stats['admin_officers']],
+            ['href' => route('super-admin.students.index'), 'label' => __('Students'), 'value' => $stats['students']],
+        ]" />
 
         <div class="flex flex-wrap items-start gap-6">
             <x-panel :title="__('Recent activity')" class="min-w-0 flex-[999_1_640px]">

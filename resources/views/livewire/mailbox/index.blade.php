@@ -53,7 +53,7 @@
     @endif
 
     @if (session('mailbox-status'))
-        <div role="status" class="rounded-lg bg-green-50 p-3 text-sm text-green-900" data-test="mailbox-status">{{ session('mailbox-status') }}</div>
+        <div role="status" class="rounded-lg bg-green-50 p-3 text-sm text-green-900" data-test="mailbox-status">{{ session('mailbox-status') }}@if (session('mailbox-status-url')) <a href="{{ session('mailbox-status-url') }}" wire:navigate class="ms-2 font-semibold underline" data-test="mailbox-status-view">{{ __('View') }}</a>@endif</div>
     @endif
 
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{{ __('Folders') }}">
