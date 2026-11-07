@@ -69,15 +69,24 @@
             @endif
 
             <div class="flex flex-col gap-2">
-                <flux:input type="file" wire:model="files" multiple :label="__('Attachments (optional)')" data-test="compose-files" />
-                <flux:description>{{ __('Up to :count files, :size MB each.', ['count' => config('mailbox.compose.max_files'), 'size' => (int) (config('mailbox.compose.max_file_kb') / 1024)]) }}</flux:description>
+                <input type="file" wire:model="files" multiple class="hidden" x-ref="composeFilePicker" tabindex="-1" aria-hidden="true" data-test="compose-files" />
 
-                @foreach ($files as $index => $file)
-                    <div class="flex items-center gap-2 text-sm" wire:key="compose-file-{{ $index }}">
-                        <span class="truncate text-ink-soft">{{ $file->getClientOriginalName() }}</span>
-                        <flux:button size="xs" variant="ghost" icon="x-mark" wire:click="removeFile({{ $index }})" :aria-label="__('Remove')" />
-                    </div>
-                @endforeach
+                <div class="flex flex-wrap items-center gap-3">
+                    <flux:button type="button" size="sm" icon="paper-clip" x-on:click="$refs.composeFilePicker.click()" data-test="compose-attach">{{ __('Attach files') }}</flux:button>
+                    <flux:description class="m-0">{{ __('Up to :count files, :size MB each.', ['count' => config('mailbox.compose.max_files'), 'size' => (int) (config('mailbox.compose.max_file_kb') / 1024)]) }}</flux:description>
+                </div>
+
+                @if ($files !== [])
+                    <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
+                        @foreach ($files as $index => $file)
+                            <li class="flex max-w-full items-center gap-2 rounded-full border border-border bg-white py-1 pl-3 pr-1 text-sm" wire:key="compose-file-{{ $index }}" data-test="compose-file-chip">
+                                <span class="truncate text-ink-soft">{{ $file->getClientOriginalName() }}</span>
+                                <span class="shrink-0 text-xs text-muted">{{ \Illuminate\Support\Number::fileSize($file->getSize()) }}</span>
+                                <flux:button type="button" size="xs" variant="ghost" icon="x-mark" wire:click="removeFile({{ $index }})" :aria-label="__('Remove :name', ['name' => $file->getClientOriginalName()])" />
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
 
                 @error('files') <p class="m-0 text-sm text-red-700">{{ $message }}</p> @enderror
                 @error('files.*') <p class="m-0 text-sm text-red-700">{{ $message }}</p> @enderror
