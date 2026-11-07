@@ -50,6 +50,12 @@ class Greeting
      */
     public static function displayName(User $user): string
     {
+        $greetAs = trim((string) $user->greet_as);
+
+        if ($greetAs !== '') {
+            return $greetAs;
+        }
+
         $name = trim((string) $user->name);
 
         if ($name === '' || preg_match(self::ROLE_WORDS, $name) === 1) {

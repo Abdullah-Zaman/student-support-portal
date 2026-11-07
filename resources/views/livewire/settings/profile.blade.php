@@ -13,6 +13,10 @@
         <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
             <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
 
+            @if (auth()->user()->staffRole())
+                <flux:input wire:model="greet_as" :label="__('Greet me as')" type="text" maxlength="40" :placeholder="__('e.g. Dr. Aqeel')" :description="__('Optional. Used in your dashboard greeting.')" />
+            @endif
+
             <div>
                 <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
 

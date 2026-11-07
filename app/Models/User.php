@@ -43,7 +43,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'department_id', 'faculty_id', 'status', 'email_verified_at', 'email_signature'])]
+#[Fillable(['name', 'greet_as', 'email', 'password', 'department_id', 'faculty_id', 'status', 'email_verified_at', 'email_signature'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {

@@ -44,3 +44,10 @@ it('builds the full greeting line for a staff member', function () {
 
     expect(Greeting::forUser($user, Carbon::parse('2026-11-02 18:00', 'Asia/Karachi')))->toBe('Good evening, Zeeshan');
 });
+
+it('uses the greet me as name when it is set', function () {
+    $user = User::factory()->create(['name' => 'Aqeel Ahmed Khan', 'greet_as' => 'Dr. Aqeel']);
+    $user->assignRole('hod');
+
+    expect(Greeting::displayName($user))->toBe('Dr. Aqeel');
+});

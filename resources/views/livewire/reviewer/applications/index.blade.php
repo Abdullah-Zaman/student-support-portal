@@ -7,6 +7,15 @@
         </div>
 
         <div class="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+            <flux:select wire:model.live="view" :label="__('Show')" data-test="reviewer-view">
+                <flux:select.option value="">{{ __('All') }}</flux:select.option>
+                <flux:select.option value="awaiting">{{ __('Awaiting my remark') }}</flux:select.option>
+                <flux:select.option value="remarked">{{ __('Remarked') }}</flux:select.option>
+                <flux:select.option value="onward">{{ __('Forwarded onward') }}</flux:select.option>
+            </flux:select>
+        </div>
+
+        <div class="flex min-w-0 flex-1 basis-40 flex-col gap-1">
             <flux:select wire:model.live="status" :label="__('Status')">
                 <flux:select.option value="">{{ __('All statuses') }}</flux:select.option>
                 @foreach ($this->statuses as $value => $label)

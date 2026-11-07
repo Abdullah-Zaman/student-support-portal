@@ -154,3 +154,27 @@ test('an HOD can download attachments only of applications forwarded to them', f
     $this->actingAs($hod)->get(route('applications.attachments.show', $allowed))->assertOk();
     $this->actingAs($hod)->get(route('applications.attachments.show', $denied))->assertForbidden();
 });
+
+test('the forwarded list can be narrowed to applications awaiting the reviewer\'s remark', function () {
+    $department = Department::factory()->create();
+    $hod = createHod($department);
+    $admin = createAdminOfficer($department);
+    $waiting = createApplicationInDepartment($department, createStudentUser($department));
+    $waiting->update(['subject' => 'Still waiting for me']);
+    recordForward($waiting, ForwardTarget::Hod, $admin);
+    $done = createApplicationInDepartment($department, createStudentUser($department));
+    $done->update(['subject' => 'Already remarked']);
+    recordForward($done, ForwardTarget::Hod, $admin);
+
+    Livewire::actingAs($hod)
+        ->test(Show::class, ['application' => $done])
+        ->set('remark_type', 'comment')
+        ->set('remark_body', 'Noted.')
+        ->call('addRemark');
+
+    Livewire::actingAs($hod)
+        ->withQueryParams(['view' => 'awaiting'])
+        ->test(Index::class)
+        ->assertSee('Still waiting for me')
+        ->assertDontSee('Already remarked');
+});

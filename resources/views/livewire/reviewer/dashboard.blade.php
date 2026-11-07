@@ -7,10 +7,10 @@
 <div class="flex flex-col gap-6 py-7">
     @php($listUrl = route($this->routePrefix().'applications.index'))
     <x-dashboard-banner :support="$counts['awaiting'] > 0 ? trans_choice('{1} :count application is waiting for your remark.|[2,*] :count applications are waiting for your remark.', $counts['awaiting']) : null" :tiles="[
-        ['href' => $listUrl, 'label' => __('Awaiting my remark'), 'value' => $counts['awaiting'], 'main' => true],
+        ['href' => $listUrl.'?view=awaiting', 'label' => __('Awaiting my remark'), 'value' => $counts['awaiting'], 'main' => true],
         ['href' => $listUrl, 'label' => __('Forwarded to me'), 'value' => $counts['forwarded']],
-        ['href' => $listUrl, 'label' => __('Remarked'), 'value' => $counts['remarked']],
-        ['href' => $listUrl, 'label' => __('Forwarded onward'), 'value' => $counts['onward']],
+        ['href' => $listUrl.'?view=remarked', 'label' => __('Remarked'), 'value' => $counts['remarked']],
+        ['href' => $listUrl.'?view=onward', 'label' => __('Forwarded onward'), 'value' => $counts['onward']],
     ]" />
 
     <x-page-header

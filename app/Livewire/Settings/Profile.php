@@ -20,6 +20,8 @@ class Profile extends Component
 
     public string $email = '';
 
+    public string $greet_as = '';
+
     public string $email_signature = '';
 
     /**
@@ -37,6 +39,7 @@ class Profile extends Component
 
         $this->name = Auth::user()->name;
         $this->email = Auth::user()->email;
+        $this->greet_as = (string) Auth::user()->greet_as;
         $this->email_signature = Auth::user()->emailSignature();
     }
 
@@ -51,10 +54,13 @@ class Profile extends Component
 
         $validated = $this->validate([
             ...$this->profileRules($user->id),
+            'greet_as' => ['nullable', 'string', 'max:40'],
             'email_signature' => ['nullable', 'string', 'max:500'],
         ]);
 
         $validated['email_signature'] = trim((string) $validated['email_signature']) !== '' ? $validated['email_signature'] : null;
+
+        $validated['greet_as'] = trim((string) $validated['greet_as']) !== '' ? trim($validated['greet_as']) : null;
 
         $user->fill($validated);
 
