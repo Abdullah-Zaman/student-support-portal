@@ -111,7 +111,7 @@ class Index extends Component
             ->whereNull('emails_stopped_at')
             ->whereHas('user', fn ($users) => $users->where('department_id', $this->departmentId()))
             ->where(fn ($query) => $query
-                ->where('registration_no', 'like', $like)
+                ->whereRegistrationNoMatches($term)
                 ->orWhereHas('user', fn ($users) => $users->where('name', 'like', $like)))
             ->orderBy('registration_no')
             ->limit(8)

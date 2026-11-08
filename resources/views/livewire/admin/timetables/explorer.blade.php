@@ -25,7 +25,10 @@
 
                 <div class="flex flex-wrap items-end gap-4">
                     <div class="flex min-w-0 flex-[2_1_16rem] flex-col gap-1">
-                        <flux:input wire:model.live.debounce.300ms="term" :label="__('Search')" :placeholder="__('Type to search')" icon="magnifying-glass" maxlength="100" data-test="timetable-search" />
+                        <flux:input wire:model.live.debounce.300ms="term" :label="__('Search')" :placeholder="$mode === 'student' ? __('Search by name or reg no, e.g. F22-171') : __('Type to search')" icon="magnifying-glass" maxlength="100" data-test="timetable-search" />
+                        @if ($mode === 'student')
+                            <p class="m-0 text-xs text-subtle">{{ __('Tip: F22-171 is enough. Capital or small letters both work.') }}</p>
+                        @endif
                     </div>
                     <div class="flex min-w-0 flex-1 basis-44 flex-col gap-1">
                         <flux:select wire:model.live="day" :label="__('Day (optional)')">
@@ -46,7 +49,18 @@
         @if ($results === null)
             <p class="m-0 text-sm text-subtle">{{ __('Enter a search term to see results.') }}</p>
         @elseif ($results['notFound'])
-            <x-empty-state icon="user" :title="__('Student not found')" :description="__('No student with this registration number was found in your department.')" data-test="student-not-found" />
+            <x-empty-state icon="user" :title="__('Student not found')" :description="__('No student matching this name or registration number was found in your department.')" data-test="student-not-found" />
+        @elseif ($results['candidates']->isNotEmpty())
+            <x-panel :title="__('Matching students')">
+                <ul class="m-0 list-none divide-y divide-border-soft p-0" data-test="student-candidates">
+                    @foreach ($results['candidates'] as $candidate)
+                        <li class="flex flex-wrap items-center justify-between gap-2 px-[22px] py-3 text-sm">
+                            <span class="font-semibold text-ink">{{ $candidate['name'] }} <span class="font-normal text-muted">· {{ $candidate['program'] ?? '—' }}</span></span>
+                            <button type="button" wire:click="$set('term', '{{ $candidate['registration_no'] }}')" class="cursor-pointer border-0 bg-transparent p-0 text-sm text-plum underline">{{ $candidate['registration_no'] }}</button>
+                        </li>
+                    @endforeach
+                </ul>
+            </x-panel>
         @else
             @if ($results['student'])
                 <x-card data-test="student-summary">

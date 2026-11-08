@@ -176,6 +176,28 @@ test('student search without a section shows a message', function () {
         ->assertSeeHtml('data-test="student-no-section"');
 });
 
+test('student search ignores case, spaces and dashes and lists every match', function (string $term) {
+    $first = createStudentUser($this->department);
+    $second = createStudentUser($this->department);
+    $first->student->update(['registration_no' => 'SU92-BSSEM-F22-171']);
+    $second->student->update(['registration_no' => 'SU92-BSAIM-F22-171']);
+
+    Livewire::actingAs(createAdminOfficer($this->department))->test(Explorer::class)
+        ->set('mode', 'student')->set('term', $term)
+        ->assertSeeHtml('data-test="student-candidates"')
+        ->assertSee($first->name)
+        ->assertSee($second->name);
+})->with(['F22 171', 'f22-171', 'F22171']);
+
+test('student search finds one student from a long unformatted number', function () {
+    $student = createStudentUser($this->department);
+    $student->student->update(['registration_no' => 'SU92-BSSEM-F22-171']);
+
+    Livewire::actingAs(createAdminOfficer($this->department))->test(Explorer::class)
+        ->set('mode', 'student')->set('term', 'su92bssemf22171')
+        ->assertSeeHtml('data-test="student-summary"');
+});
+
 test('student of another department is reported as not found', function () {
     seedTimetable($this->version);
     $outsider = createStudentUser();

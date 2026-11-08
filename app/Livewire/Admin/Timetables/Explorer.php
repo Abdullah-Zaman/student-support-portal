@@ -124,7 +124,7 @@ class Explorer extends Component
     /**
      * The matches for the current mode, capped at RESULT_LIMIT.
      *
-     * @return array{items: Collection<int, array<string, mixed>>, total: int, student: array{name: string, semester: string, registration_no: string, section: string|null}|null, notFound: bool}|null
+     * @return array{items: Collection<int, array<string, mixed>>, total: int, student: array{name: string, semester: string, registration_no: string, section: string|null}|null, notFound: bool, candidates: Collection<int, array{name: string, program: string|null, registration_no: string, section: string|null}>}|null
      */
     #[Computed]
     public function results(): ?array
@@ -140,16 +140,36 @@ class Explorer extends Component
         $student = null;
 
         if ($this->mode === 'student') {
-            $record = Student::query()
-                ->with('user:id,name,department_id')
+            $records = Student::query()
+                ->with(['user:id,name,department_id', 'program:id,code'])
                 ->whereHas('user', fn ($query) => $query->where('department_id', $departmentId))
-                ->whereRaw('lower(registration_no) = ?', [mb_strtolower(trim($this->term))])
-                ->first();
+                ->where(fn ($query) => $query
+                    ->whereRegistrationNoMatches($this->term)
+                    ->orWhereHas('user', fn ($users) => $users->where('name', 'like', '%'.addcslashes(trim($this->term), '%_\\').'%')))
+                ->orderBy('registration_no')
+                ->limit(self::RESULT_LIMIT + 1)
+                ->get();
 
-            if ($record === null) {
-                return ['items' => collect(), 'total' => 0, 'student' => null, 'notFound' => true];
+            if ($records->isEmpty()) {
+                return ['items' => collect(), 'total' => 0, 'student' => null, 'notFound' => true, 'candidates' => collect()];
             }
 
+            if ($records->count() > 1) {
+                return [
+                    'items' => collect(),
+                    'total' => 0,
+                    'student' => null,
+                    'notFound' => false,
+                    'candidates' => $records->take(self::RESULT_LIMIT)->map(fn (Student $candidate): array => [
+                        'name' => $candidate->user->name,
+                        'program' => $candidate->program?->code,
+                        'registration_no' => $candidate->registration_no,
+                        'section' => $candidate->section,
+                    ]),
+                ];
+            }
+
+            $record = $records->first();
             $student = [
                 'name' => $record->user->name,
                 'semester' => $record->semesterLabel(),
@@ -173,6 +193,7 @@ class Explorer extends Component
             'total' => $matches->count(),
             'student' => $student,
             'notFound' => false,
+            'candidates' => collect(),
         ];
     }
 

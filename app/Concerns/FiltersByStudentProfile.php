@@ -54,7 +54,7 @@ trait FiltersByStudentProfile
     protected function applyStudentProfileFilters(Builder $query): void
     {
         $query
-            ->when($this->roll_no !== '', fn (Builder $query) => $query->where('registration_no', 'like', '%'.trim($this->roll_no).'%'))
+            ->when($this->roll_no !== '', fn (Builder $query) => $query->whereRegistrationNoMatches($this->roll_no))
             ->when($this->batch !== '', fn (Builder $query) => $query->where('batch', $this->batch))
             ->when($this->program_id !== '', fn (Builder $query) => $query->where('program_id', $this->program_id));
     }
@@ -74,7 +74,7 @@ trait FiltersByStudentProfile
 
         $ids = Student::query()
             ->where(function (Builder $query) use ($term, $includeEmail) {
-                $query->where('registration_no', 'like', '%'.$term.'%')
+                $query->whereRegistrationNoMatches($term)
                     ->orWhereIn('user_id', User::query()
                         ->withoutGlobalScopes()
                         ->select('id')

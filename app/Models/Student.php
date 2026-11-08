@@ -147,6 +147,28 @@ class Student extends Model
     }
 
     /**
+     * Partial registration number match that ignores case, spaces, dashes
+     * and any other punctuation, so "F22 171" finds SU92-BSSEM-F22-171.
+     *
+     * @param  Builder<Student>  $query
+     * @return Builder<Student>
+     */
+    public function scopeWhereRegistrationNoMatches(Builder $query, string $term, string $boolean = 'and'): Builder
+    {
+        $needle = strtolower((string) preg_replace('/[^A-Za-z0-9]/', '', $term));
+
+        if ($needle === '') {
+            return $query->whereRaw('1 = 0', [], $boolean);
+        }
+
+        return $query->whereRaw(
+            "lower(replace(replace(students.registration_no, '-', ''), ' ', '')) like ?",
+            ['%'.addcslashes($needle, '%_\\').'%'],
+            $boolean,
+        );
+    }
+
+    /**
      * Students currently in the given (capped) semester. The semester
      * depends on the batch, so the match is built per batch.
      *

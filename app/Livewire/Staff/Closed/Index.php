@@ -206,7 +206,7 @@ class Index extends Component
                     ->where('application_no', 'like', $term)
                     ->orWhere('subject', 'like', $term)
                     ->orWhereHas('student.user', fn (Builder $query) => $query->where('name', 'like', $term))
-                    ->orWhereHas('student', fn (Builder $query) => $query->where('registration_no', 'like', $term)));
+                    ->orWhereHas('student', fn (Builder $query) => $query->whereRegistrationNoMatches($this->search)));
             })
             ->when(ApplicationStatus::tryFrom($this->status)?->isFinished(), fn (Builder $query) => $query->where('status', $this->status))
             ->when($this->category_id !== '', fn (Builder $query) => $query->where('category_id', $this->category_id))
