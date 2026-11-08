@@ -21,21 +21,24 @@
         @endif
     </x-page-header>
 
-    @if ($schedule->version === null)
-        <x-empty-state icon="calendar-days" :title="__('No timetable published yet')" :description="__('The Admin Office has not published this semester\'s timetable. You will get a notification when it is out.')" />
-    @elseif ($schedule->section === null)
-        <x-empty-state icon="user-group" :title="__('Pick your section')" :description="__('Choose your section in your profile to see your classes.')">
-            <x-slot:action>
-                <flux:button :href="route('student.profile')" variant="primary" wire:navigate>{{ __('Choose section') }}</flux:button>
-            </x-slot:action>
-        </x-empty-state>
-    @elseif ($schedule->sectionIsMissing())
-        <x-empty-state icon="exclamation-circle" :title="__('Section :section is not in the current timetable', ['section' => $schedule->section])" :description="__('The timetable has changed. Pick your section again in your profile.')">
-            <x-slot:action>
-                <flux:button :href="route('student.profile')" variant="primary" wire:navigate>{{ __('Choose section') }}</flux:button>
-            </x-slot:action>
-        </x-empty-state>
-    @else
+    @php
+        $note = match (true) {
+            $schedule->section === null => __('Select your section to see your classes'),
+            $schedule->version === null || $schedule->sectionIsMissing() => __("Your section's timetable is not published yet"),
+            default => null,
+        };
+    @endphp
+
+    @if ($note)
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-white px-4 py-3 text-sm text-ink-soft">
+            <span>{{ $note }}</span>
+            @if ($schedule->section === null)
+                <flux:button size="sm" :href="route('student.profile')" variant="primary" wire:navigate>{{ __('Choose section') }}</flux:button>
+            @endif
+        </div>
+    @endif
+
+    @if (true)
         <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="m-0 text-sm font-semibold text-ink">{{ $weekStart->format('j M') }} – {{ $weekStart->addDays(6)->format('j M Y') }}</p>
             <div class="flex gap-1.5">

@@ -106,3 +106,18 @@ test('creating an event announcement requires date, times and venue', function (
 
     expect(Announcement::where('title', 'Seminar')->firstOrFail()->event_venue)->toBe('Hall');
 });
+
+test('events show with a note when the student has no section or no timetable is published', function () {
+    $department = Department::factory()->create();
+    $noSection = createTimetableStudent($department, 'BSSE', 7);
+    $withSection = createTimetableStudent($department, 'BSSE', 7, 'BSSE-7B');
+    eventFor($department);
+
+    Livewire::actingAs($noSection)->test(Timetable::class)
+        ->assertSee('Tech Talk')
+        ->assertSee('Select your section to see your classes');
+
+    Livewire::actingAs($withSection)->test(Timetable::class)
+        ->assertSee('Tech Talk')
+        ->assertSee('timetable is not published yet');
+});

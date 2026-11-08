@@ -37,7 +37,7 @@ test('a student without a section is asked to pick one', function () {
     $this->actingAs($student)
         ->get(route('student.timetable'))
         ->assertOk()
-        ->assertSee('Pick your section');
+        ->assertSee('Select your section to see your classes');
 });
 
 test('a student is told when no timetable has been published', function () {
@@ -46,7 +46,7 @@ test('a student is told when no timetable has been published', function () {
     $this->actingAs($student)
         ->get(route('student.timetable'))
         ->assertOk()
-        ->assertSee('No timetable published yet');
+        ->assertSee('timetable is not published yet');
 });
 
 test('an admin officer cannot open the student timetable page', function () {
