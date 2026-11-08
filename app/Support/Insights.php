@@ -55,6 +55,36 @@ class Insights
     }
 
     /**
+     * Seconds as "3.2 days", "5 hours" or "40 min"; a dash when there is
+     * nothing to average.
+     */
+    public static function formatDuration(?int $seconds): string
+    {
+        if ($seconds === null) {
+            return '-';
+        }
+
+        return match (true) {
+            $seconds >= 86400 => rtrim(rtrim(number_format($seconds / 86400, 1), '0'), '.').' '.__('days'),
+            $seconds >= 3600 => (int) round($seconds / 3600).' '.__('hours'),
+            default => max(1, (int) round($seconds / 60)).' '.__('min'),
+        };
+    }
+
+    /**
+     * Whole-number percentage change from the previous figure, or null
+     * when there is nothing to compare with.
+     */
+    public static function percentChange(int $current, ?int $previous): ?int
+    {
+        if ($previous === null || $previous === 0) {
+            return null;
+        }
+
+        return (int) round(($current - $previous) / $previous * 100);
+    }
+
+    /**
      * True when the user is an Admin Officer, HOD or Dean with a scope to
      * look at (a department, or a faculty for the Dean) whose role switch
      * is on.

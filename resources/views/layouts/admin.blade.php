@@ -58,6 +58,19 @@
                     <span class="flex items-center gap-2">{{ $isReviewer ? __('Forwarded to me') : __('Applications') }}<span class="ms-auto"><x-sidebar-count :count="$applicationsNavCount" /></span></span>
                 </flux:sidebar.item>
 
+                @can('view-insights')
+                    <flux:sidebar.item
+                        icon="chart-bar"
+                        :href="route($routePrefix.'insights')"
+                        :current="request()->routeIs($routePrefix.'insights')"
+                        wire:navigate
+                        :class="$navItemClass"
+                        data-test="sidebar-insights"
+                    >
+                        {{ __('Insights') }}
+                    </flux:sidebar.item>
+                @endcan
+
                 @unless ($isSuperAdmin)
                     <flux:sidebar.item
                         icon="archive-box"
