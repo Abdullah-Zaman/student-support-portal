@@ -4,6 +4,7 @@ use App\Enums\UserStatus;
 use App\Livewire\Admin\Students\Index;
 use App\Models\Department;
 use App\Models\Program;
+use App\Models\Student;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -190,4 +191,14 @@ test('a super admin sees totals across all departments', function () {
     $component = Livewire::actingAs(createSuperAdmin())->test(Index::class);
 
     expect($component->instance()->totals())->toMatchArray(['total' => 3, 'active' => 2, 'suspended' => 1]);
+});
+
+it('keeps the normalized registration number in sync on create and update', function () {
+    $student = Student::factory()->create(['registration_no' => 'SU92-BSSEM-F22-171']);
+
+    expect($student->fresh()->registration_no_normalized)->toBe('su92bssemf22171');
+
+    $student->update(['registration_no' => 'SU92-BSAIM-F23-005']);
+
+    expect($student->fresh()->registration_no_normalized)->toBe('su92bsaimf23005');
 });

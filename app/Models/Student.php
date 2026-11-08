@@ -78,6 +78,8 @@ class Student extends Model
     protected static function booted(): void
     {
         static::saving(function (Student $student): void {
+            $student->attributes['registration_no_normalized'] = static::normalizeRegistrationNo((string) ($student->attributes['registration_no'] ?? ''));
+
             if ($student->pendingSemester !== null) {
                 $student->attributes['semester_offset'] = $student->pendingSemester
                     - (StudentSemester::automatic((string) $student->batch) ?? 1);
@@ -155,17 +157,21 @@ class Student extends Model
      */
     public function scopeWhereRegistrationNoMatches(Builder $query, string $term, string $boolean = 'and'): Builder
     {
-        $needle = strtolower((string) preg_replace('/[^A-Za-z0-9]/', '', $term));
+        $needle = static::normalizeRegistrationNo($term);
 
         if ($needle === '') {
             return $query->whereRaw('1 = 0', [], $boolean);
         }
 
-        return $query->whereRaw(
-            "lower(replace(replace(students.registration_no, '-', ''), ' ', '')) like ?",
-            ['%'.addcslashes($needle, '%_\\').'%'],
-            $boolean,
-        );
+        return $query->where('students.registration_no_normalized', 'like', '%'.$needle.'%', $boolean);
+    }
+
+    /**
+     * Lowercase with every character except letters and digits removed.
+     */
+    public static function normalizeRegistrationNo(string $registrationNo): string
+    {
+        return strtolower((string) preg_replace('/[^A-Za-z0-9]/', '', $registrationNo));
     }
 
     /**

@@ -13,6 +13,7 @@ use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\Department;
 use App\Models\Program;
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -134,6 +135,7 @@ class PerfSeeder extends Seeder
                 ];
                 $profiles[$users[array_key_last($users)]['email']] = [
                     'registration_no' => $registrationNo,
+                    'registration_no_normalized' => Student::normalizeRegistrationNo($registrationNo),
                     'program_id' => $programs[$programCode],
                     'batch' => $batch,
                     'onboarding_exempt' => 1,
