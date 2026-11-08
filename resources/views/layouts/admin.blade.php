@@ -19,6 +19,7 @@
         : 0;
     $openSupportCount = $isSuperAdmin ? \App\Models\SupportRequest::query()->where('status', \App\Enums\SupportRequestStatus::Open)->count() : 0;
     $applicationsNavCount = match (true) {
+        $isReviewer && auth()->user() && app()->bound('reviewer.awaiting.'.auth()->id()) => app('reviewer.awaiting.'.auth()->id()),
         $isReviewer && auth()->user() => \App\Models\Application::query()->forwardedTo(auth()->user())->unfinished()
             ->whereDoesntHave('remarks', fn ($query) => $query->where('from_party', $staffRole->value))->count(),
         ! $isSuperAdmin && auth()->user() => \App\Models\Application::query()->where('status', \App\Enums\ApplicationStatus::Submitted)->count(),

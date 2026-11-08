@@ -522,8 +522,6 @@ class Application extends Model
     {
         $direction = $direction === 'asc' ? 'asc' : 'desc';
 
-        return $query->orderByRaw(
-            "CASE priority WHEN 'low' THEN 1 WHEN 'normal' THEN 2 WHEN 'high' THEN 3 WHEN 'urgent' THEN 4 END {$direction}",
-        );
+        return $query->orderBy($query->qualifyColumn('priority_rank'), $direction);
     }
 }

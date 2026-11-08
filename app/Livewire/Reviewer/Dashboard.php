@@ -49,6 +49,8 @@ class Dashboard extends Component
             ->selectRaw('COUNT(*) as forwarded, COALESCE(SUM(CASE WHEN has_remark = 0 THEN 1 ELSE 0 END), 0) as awaiting, COALESCE(SUM(CASE WHEN has_remark = 1 THEN 1 ELSE 0 END), 0) as remarked, COALESCE(SUM(CASE WHEN has_forward = 1 THEN 1 ELSE 0 END), 0) as onward')
             ->first();
 
+        app()->instance('reviewer.awaiting.'.Auth::id(), (int) $row->awaiting);
+
         return [
             'forwarded' => (int) $row->forwarded,
             'awaiting' => (int) $row->awaiting,
