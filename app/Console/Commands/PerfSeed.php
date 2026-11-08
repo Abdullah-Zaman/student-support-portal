@@ -3,12 +3,14 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Support\Insights;
 use Database\Seeders\PerfSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -174,16 +176,34 @@ class PerfSeed extends Command
             ['Dean forwarded-to-me list', $dean, route('dean.applications.index', absolute: false)],
             ['Inbox (Admin Officer)', $admin, route('admin.inbox', absolute: false)],
             ['Inbox (HOD)', $hod, route('hod.inbox', absolute: false)],
+            ['Insights, Admin Officer (cold)', $admin, route('admin.insights', absolute: false), true],
+            ['Insights, Admin Officer, all time (cold)', $admin, route('admin.insights', ['range' => 'all'], false), true],
+            ['Insights, HOD (cold)', $hod, route('hod.insights', absolute: false), true],
+            ['Insights, Dean faculty (cold)', $dean, route('dean.insights', absolute: false), true],
+            ['Insights, Dean all time (cold)', $dean, route('dean.insights', ['range' => 'all'], false), true],
+            ['Insights, Admin Officer (cached)', $admin, route('admin.insights', absolute: false)],
+            ['Admin dashboard with Insights card (cold)', $admin, route('admin.dashboard', absolute: false), true],
         ];
 
         $rows = [];
         $slowest = [];
 
-        foreach ($cases as [$label, $user, $path]) {
+        foreach (Insights::roles() as $role) {
+            Insights::setEnabledForRole($role, true);
+        }
+
+        foreach ($cases as $case) {
+            [$label, $user, $path] = $case;
+            $cold = $case[3] ?? false;
+
             $this->request($user, $path);
 
             $runs = [];
             for ($i = 0; $i < 3; $i++) {
+                if ($cold) {
+                    Cache::flush();
+                }
+
                 $runs[] = $this->measure($user, $path);
             }
 
