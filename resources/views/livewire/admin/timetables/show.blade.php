@@ -11,7 +11,7 @@
     <div>
         <flux:link :href="route($this->routePrefix().'timetable.index')" wire:navigate class="inline-flex items-center gap-1 text-sm font-semibold">
             <flux:icon icon="arrow-left" variant="micro" class="size-4" />
-            {{ __('All versions') }}
+            {{ $this->isReadOnly ? __('Timetable') : __('All versions') }}
         </flux:link>
     </div>
 
@@ -20,6 +20,9 @@
         :subtitle="$version->original_name.' · '.__('uploaded :date by :name', ['date' => $version->created_at->format('j M Y, g:i A'), 'name' => $version->uploader->name])"
     >
         <x-slot:actions>
+            @if ($this->isReadOnly)
+                <flux:badge color="green" icon="check-circle">{{ __('Published :date', ['date' => $version->published_at?->format('j M Y')]) }}</flux:badge>
+            @else
             <flux:button icon="arrow-down-tray" :href="route('timetable.download', $version->id)">{{ __('Download original') }}</flux:button>
 
             @if ($isPublished)
@@ -38,6 +41,7 @@
                     </x-slot:trigger>
                 </x-confirm-modal>
             @endif
+            @endif
         </x-slot:actions>
     </x-page-header>
 
@@ -46,7 +50,9 @@
         <x-stat-tile :label="__('Sections')" :value="count($this->sectionOptions)" />
         <x-stat-tile :label="__('Rooms')" :value="$counts['rooms']" />
         <x-stat-tile :label="__('Teachers')" :value="$counts['teachers']" />
-        <x-stat-tile :label="__('Unparsed cells')" :value="$counts['unparsed']" :urgent="$counts['unparsed'] > 0" :note="$counts['unparsed'] > 0 ? __('Fix these in the file and upload again') : __('Every cell was read')" />
+        @unless ($this->isReadOnly)
+            <x-stat-tile :label="__('Unparsed cells')" :value="$counts['unparsed']" :urgent="$counts['unparsed'] > 0" :note="$counts['unparsed'] > 0 ? __('Fix these in the file and upload again') : __('Every cell was read')" />
+        @endunless
     </section>
 
     <x-card>
@@ -60,7 +66,7 @@
         </div>
     </x-card>
 
-    @if ($unparsedCells !== [])
+    @if ($unparsedCells !== [] && ! $this->isReadOnly)
         <x-panel :title="__('Cells that could not be read')">
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[640px] border-collapse text-sm">

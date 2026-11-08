@@ -34,7 +34,7 @@ class Show extends Component
     {
         $timetableVersion = TimetableVersion::withoutGlobalScope(AdminDepartmentScope::class)->findOrFail($version);
 
-        $this->authorize('view', $timetableVersion);
+        $this->authorize('browse', $timetableVersion);
 
         $this->timetableVersion = $timetableVersion->load(['department', 'uploader', 'publisher']);
     }
@@ -95,7 +95,17 @@ class Show extends Component
 
     public function routePrefix(): string
     {
-        return $this->isSuperAdmin() ? 'super-admin.' : 'admin.';
+        return match (true) {
+            $this->isSuperAdmin() => 'super-admin.',
+            $this->isReadOnly() => 'hod.',
+            default => 'admin.',
+        };
+    }
+
+    #[Computed]
+    public function isReadOnly(): bool
+    {
+        return Auth::user()->hasRole(RoleName::Hod->value);
     }
 
     public function render(): View

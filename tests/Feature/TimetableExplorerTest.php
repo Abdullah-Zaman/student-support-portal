@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Admin\Timetables\Explorer;
+use App\Livewire\Admin\Timetables\Index;
 use App\Models\Department;
 use App\Models\Student;
 use App\Models\TimetableClass;
@@ -42,12 +43,43 @@ test('only admin officers of the department and super admins may explore', funct
 
     expect($user->can('explore', [TimetableVersion::class, $this->department->id]))->toBe($allowed);
 })->with([
-    ['admin', true], ['super', true], ['other_admin', false], ['hod', false], ['dean', false], ['student', false],
+    ['admin', true], ['super', true], ['other_admin', false], ['hod', true], ['dean', false], ['student', false],
 ]);
 
-test('hod and students cannot mount the explorer', function () {
-    Livewire::actingAs(createHod($this->department))->test(Explorer::class)->assertForbidden();
+test('deans and students cannot mount the explorer', function () {
+    Livewire::actingAs(createDean())->test(Explorer::class)->assertForbidden();
     Livewire::actingAs(createStudentUser($this->department))->test(Explorer::class)->assertForbidden();
+});
+
+test('hod gets a read-only timetable page for their own department', function () {
+    $hod = createHod($this->department);
+    seedTimetable($this->version);
+
+    $this->actingAs($hod)->get(route('hod.timetable.index'))
+        ->assertOk()
+        ->assertSee('Open weekly view')
+        ->assertDontSee('Upload and preview')
+        ->assertDontSee(route('timetable.download', $this->version->id));
+    $this->actingAs($hod)->get(route('hod.timetable.show', $this->version->id))
+        ->assertOk()
+        ->assertDontSee('Download original');
+    $this->actingAs($hod)->get(route('timetable.download', $this->version->id))->assertForbidden();
+
+    $draft = TimetableVersion::factory()->create(['department_id' => $this->department->id]);
+    $this->actingAs($hod)->get(route('hod.timetable.show', $draft->id))->assertForbidden();
+
+    $other = TimetableVersion::factory()->published()->create();
+    $this->actingAs($hod)->get(route('hod.timetable.show', $other->id))->assertForbidden();
+});
+
+test('hod cannot upload or publish from the timetable page', function () {
+    $hod = createHod($this->department);
+    $draft = TimetableVersion::factory()->create(['department_id' => $this->department->id]);
+
+    Livewire::actingAs($hod)->test(Index::class)
+        ->call('uploadTimetable')->assertForbidden();
+    Livewire::actingAs($hod)->test(Index::class)
+        ->call('publish', $draft->id)->assertForbidden();
 });
 
 test('stat tiles count the published timetable', function () {

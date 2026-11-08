@@ -40,7 +40,7 @@ class Explorer extends Component
 
     public function mount(): void
     {
-        $this->authorize('viewAny', TimetableVersion::class);
+        $this->authorize('viewPage', TimetableVersion::class);
     }
 
     public function updatedMode(): void

@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\RoleName;
+use App\Enums\TimetableVersionStatus;
 use App\Models\TimetableVersion;
 use App\Models\User;
 
@@ -38,9 +39,33 @@ class TimetableVersionPolicy
             return true;
         }
 
-        return $user->hasRole(RoleName::AdminOfficer->value)
+        return $user->hasAnyRole([RoleName::AdminOfficer->value, RoleName::Hod->value])
             && $departmentId !== null
             && $user->department_id === $departmentId;
+    }
+
+    /**
+     * The timetable page itself: managers, plus the HOD who gets it
+     * read-only (every write ability above stays closed to them).
+     */
+    public function viewPage(User $user): bool
+    {
+        return $this->viewAny($user)
+            || ($user->hasRole(RoleName::Hod->value) && $user->department_id !== null);
+    }
+
+    /**
+     * Read-only look at the published version of the HOD's own department.
+     */
+    public function browse(User $user, TimetableVersion $version): bool
+    {
+        if ($this->view($user, $version)) {
+            return true;
+        }
+
+        return $user->hasRole(RoleName::Hod->value)
+            && $user->department_id === $version->department_id
+            && $version->status === TimetableVersionStatus::Published;
     }
 
     public function create(User $user): bool

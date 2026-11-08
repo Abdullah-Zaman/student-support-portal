@@ -284,6 +284,19 @@
                     </flux:sidebar.item>
                 @endif
 
+                @if ($staffRole === \App\Enums\RoleName::Hod)
+                    <flux:sidebar.item
+                        icon="calendar-days"
+                        :href="route('hod.timetable.index')"
+                        :current="request()->routeIs('hod.timetable.*')"
+                        wire:navigate
+                        :class="$navItemClass"
+                        data-test="sidebar-timetable"
+                    >
+                        {{ __('Timetable') }}
+                    </flux:sidebar.item>
+                @endif
+
                 <flux:sidebar.item
                     icon="bell"
                     :href="Route::has($routePrefix.'notifications.index') ? route($routePrefix.'notifications.index') : '#'"

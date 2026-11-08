@@ -37,7 +37,23 @@ class Index extends Component
 
     public function mount(): void
     {
-        $this->authorize('viewAny', TimetableVersion::class);
+        $this->authorize('viewPage', TimetableVersion::class);
+    }
+
+    /**
+     * The HOD sees the search and statistics only: no upload, versions,
+     * publish, download or share link.
+     */
+    #[Computed]
+    public function isReadOnly(): bool
+    {
+        return Auth::user()->hasRole(RoleName::Hod->value);
+    }
+
+    #[Computed]
+    public function publishedVersion(): ?TimetableVersion
+    {
+        return TimetableVersion::publishedForDepartment((int) Auth::user()->department_id);
     }
 
     #[Computed]
@@ -128,7 +144,11 @@ class Index extends Component
 
     public function routePrefix(): string
     {
-        return $this->isSuperAdmin() ? 'super-admin.' : 'admin.';
+        return match (true) {
+            $this->isSuperAdmin() => 'super-admin.',
+            $this->isReadOnly() => 'hod.',
+            default => 'admin.',
+        };
     }
 
     public function render(): View
