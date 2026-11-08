@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\ApplicationStatus;
+use App\Models\Application;
 use App\Models\Department;
 use App\Models\SupportRequest;
 
@@ -52,4 +54,22 @@ test('the user menu has the role, profile link and a working sign out form', fun
 
     $this->post(route('logout'))->assertRedirect();
     $this->assertGuest();
+});
+
+test('the admin Applications item shows a count of new applications and hides it at zero', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+
+    $this->actingAs($admin)->get(route('admin.closed'))
+        ->assertOk()
+        ->assertDontSeeHtml('data-sidebar-count');
+
+    Application::factory()->create([
+        'department_id' => $department->id,
+        'status' => ApplicationStatus::Submitted,
+    ]);
+
+    $this->actingAs($admin)->get(route('admin.closed'))
+        ->assertOk()
+        ->assertSeeHtml('data-sidebar-count');
 });

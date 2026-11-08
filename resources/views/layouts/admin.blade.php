@@ -18,6 +18,12 @@
             ->count()
         : 0;
     $openSupportCount = $isSuperAdmin ? \App\Models\SupportRequest::query()->where('status', \App\Enums\SupportRequestStatus::Open)->count() : 0;
+    $applicationsNavCount = match (true) {
+        $isReviewer && auth()->user() => \App\Models\Application::query()->forwardedTo(auth()->user())->unfinished()
+            ->whereDoesntHave('remarks', fn ($query) => $query->where('from_party', $staffRole->value))->count(),
+        ! $isSuperAdmin && auth()->user() => \App\Models\Application::query()->where('status', \App\Enums\ApplicationStatus::Submitted)->count(),
+        default => 0,
+    };
     $navItemClass = 'h-9! rounded-lg! px-3! text-white/85! data-current:border-transparent! data-current:bg-white/22! data-current:font-semibold! data-current:text-white! data-current:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.28)] hover:text-white! hover:bg-white/10!';
 @endphp
 
@@ -49,7 +55,7 @@
                     wire:navigate
                     :class="$navItemClass"
                 >
-                    {{ $isReviewer ? __('Forwarded to me') : __('Applications') }}
+                    <span class="flex items-center gap-2">{{ $isReviewer ? __('Forwarded to me') : __('Applications') }}<span class="ms-auto"><x-sidebar-count :count="$applicationsNavCount" /></span></span>
                 </flux:sidebar.item>
 
                 @unless ($isSuperAdmin)
