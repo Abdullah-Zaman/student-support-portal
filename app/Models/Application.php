@@ -11,6 +11,7 @@ use App\Enums\ForwardTarget;
 use App\Enums\MessageType;
 use App\Enums\RoleName;
 use App\Models\Concerns\ScopedToAdminDepartment;
+use App\Support\ApplicationStatsRollup;
 use App\Support\ClosedApplications;
 use App\Support\StudentReopen;
 use Carbon\CarbonInterface;
@@ -86,6 +87,10 @@ class Application extends Model
                 $application->finished_at = $application->status->isFinished() ? now() : null;
             }
         });
+
+        static::created(fn (self $application) => ApplicationStatsRollup::applicationCreated($application));
+        static::updated(fn (self $application) => ApplicationStatsRollup::applicationUpdated($application));
+        static::deleted(fn (self $application) => ApplicationStatsRollup::applicationDeleted($application));
     }
 
     public function getActivitylogOptions(): LogOptions
@@ -421,7 +426,21 @@ class Application extends Model
             ->join('correspondence_message_participants', 'correspondence_message_participants.correspondence_message_id', '=', 'correspondence_messages.id')
             ->where('correspondence_message_participants.user_id', $reviewer->id);
 
-        return array_values($addressed->union($readable)->pluck('application_id')->map(fn (mixed $id): int => (int) $id)->unique()->all());
+        return self::$forwardedIdsMemo[$party->value.'|'.$reviewer->id] ??= array_values($addressed->union($readable)->pluck('application_id')->map(fn (mixed $id): int => (int) $id)->unique()->all());
+    }
+
+    /**
+     * Forwarded ids already looked up in this request, so a dashboard
+     * with several counts reads them once. Cleared whenever a
+     * correspondence message is saved or deleted.
+     *
+     * @var array<string, list<int>>
+     */
+    private static array $forwardedIdsMemo = [];
+
+    public static function forgetForwardedIds(): void
+    {
+        self::$forwardedIdsMemo = [];
     }
 
     /**

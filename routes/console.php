@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('gmail:sync-replies')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('insights:rebuild')->dailyAt('03:00')->withoutOverlapping();
