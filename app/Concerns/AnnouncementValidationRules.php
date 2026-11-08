@@ -67,6 +67,30 @@ trait AnnouncementValidationRules
     }
 
     /**
+     * Event fields are only required when "This is an event" is on.
+     *
+     * @return array<string, array<int, ValidationRule|array<mixed>|string>>
+     */
+    protected function eventRules(bool $isEvent): array
+    {
+        if (! $isEvent) {
+            return [
+                'event_date' => ['nullable'],
+                'event_start_time' => ['nullable'],
+                'event_end_time' => ['nullable'],
+                'event_venue' => ['nullable'],
+            ];
+        }
+
+        return [
+            'event_date' => ['required', 'date_format:Y-m-d'],
+            'event_start_time' => ['required', 'date_format:H:i'],
+            'event_end_time' => ['required', 'date_format:H:i', 'after:event_start_time'],
+            'event_venue' => ['required', 'string', 'max:150'],
+        ];
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function announcementMessages(): array
@@ -81,6 +105,11 @@ trait AnnouncementValidationRules
             'attachment.mimes' => __('The attachment must be a PDF, DOC or DOCX file.'),
             'attachment.max' => __('The attachment must be 5 MB or smaller.'),
             'survey_url.url' => __('The form link must be a valid https:// address.'),
+            'event_date.required' => __('Pick the event date.'),
+            'event_start_time.required' => __('Pick the start time.'),
+            'event_end_time.required' => __('Pick the end time.'),
+            'event_end_time.after' => __('The end time must be after the start time.'),
+            'event_venue.required' => __('Enter the venue.'),
             'expires_at.after' => __('The expiry date must be after the publish date.'),
         ];
     }

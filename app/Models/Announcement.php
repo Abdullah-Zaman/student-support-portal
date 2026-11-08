@@ -22,6 +22,10 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $survey_url
  * @property Carbon|null $publish_at
  * @property Carbon|null $expires_at
+ * @property Carbon|null $event_date
+ * @property string|null $event_start_time
+ * @property string|null $event_end_time
+ * @property string|null $event_venue
  */
 class Announcement extends Model
 {
@@ -43,6 +47,10 @@ class Announcement extends Model
         'is_active',
         'requires_acknowledgement',
         'survey_url',
+        'event_date',
+        'event_start_time',
+        'event_end_time',
+        'event_venue',
     ];
 
     protected function casts(): array
@@ -51,6 +59,7 @@ class Announcement extends Model
             'publish_at' => 'datetime',
             'expires_at' => 'datetime',
             'edited_at' => 'datetime',
+            'event_date' => 'date',
             'is_active' => 'boolean',
             'requires_acknowledgement' => 'boolean',
         ];
@@ -59,7 +68,7 @@ class Announcement extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['title', 'body', 'image_path', 'attachment_path', 'publish_at', 'expires_at', 'is_active', 'requires_acknowledgement', 'survey_url'])
+            ->logOnly(['title', 'body', 'image_path', 'attachment_path', 'publish_at', 'expires_at', 'is_active', 'requires_acknowledgement', 'survey_url', 'event_date', 'event_start_time', 'event_end_time', 'event_venue'])
             ->logOnlyDirty();
     }
 
@@ -177,5 +186,20 @@ class Announcement extends Model
         $publishedAt = $this->publish_at ?? $this->created_at;
 
         return $publishedAt !== null && $publishedAt->greaterThan(now()->subDays(3));
+    }
+
+    public function isEvent(): bool
+    {
+        return $this->event_date !== null;
+    }
+
+    /**
+     * "9:00 AM – 11:00 AM" style label in 12-hour time.
+     */
+    public function eventTimeLabel(): string
+    {
+        $format = fn (string $time): string => Carbon::parse($time)->format('g:i A');
+
+        return $format((string) $this->event_start_time).' – '.$format((string) $this->event_end_time);
     }
 }

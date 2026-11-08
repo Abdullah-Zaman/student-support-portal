@@ -46,6 +46,16 @@ class Index extends Component
 
     public string $survey_url = '';
 
+    public bool $is_event = false;
+
+    public string $event_date = '';
+
+    public string $event_start_time = '';
+
+    public string $event_end_time = '';
+
+    public string $event_venue = '';
+
     public ?int $viewing_id = null;
 
     #[Url(as: 'open')]
@@ -176,7 +186,7 @@ class Index extends Component
     {
         $this->authorize('create', Announcement::class);
 
-        $this->reset(['editing_id', 'title', 'body', 'image', 'attachment', 'publish_at', 'expires_at', 'is_active', 'requires_acknowledgement', 'survey_url', 'department_id']);
+        $this->reset(['editing_id', 'title', 'body', 'image', 'attachment', 'publish_at', 'expires_at', 'is_active', 'requires_acknowledgement', 'survey_url', 'department_id', 'is_event', 'event_date', 'event_start_time', 'event_end_time', 'event_venue']);
         $this->is_active = true;
         $this->resetValidation();
 
@@ -199,6 +209,11 @@ class Index extends Component
         $this->requires_acknowledgement = $announcement->requires_acknowledgement;
         $this->survey_url = $announcement->survey_url ?? '';
         $this->department_id = (string) $announcement->department_id;
+        $this->is_event = $announcement->isEvent();
+        $this->event_date = $announcement->event_date?->format('Y-m-d') ?? '';
+        $this->event_start_time = $announcement->event_start_time ? substr($announcement->event_start_time, 0, 5) : '';
+        $this->event_end_time = $announcement->event_end_time ? substr($announcement->event_end_time, 0, 5) : '';
+        $this->event_venue = $announcement->event_venue ?? '';
         $this->resetValidation();
 
         $this->modal('announcement-form')->show();
@@ -218,8 +233,10 @@ class Index extends Component
             'publish_at' => $this->publishAtRules(),
             'expires_at' => $this->expiresAtRules($this->publish_at ?: null),
             'is_active' => ['boolean'],
+            'is_event' => ['boolean'],
             'requires_acknowledgement' => ['boolean'],
             'survey_url' => $this->surveyUrlRules(),
+            ...$this->eventRules($this->is_event),
             'department_id' => match (true) {
                 $this->isSuperAdmin() => ['required', Rule::exists(Department::class, 'id')],
                 $this->isDean() => ['required', Rule::in($this->departments()->modelKeys())],
@@ -235,6 +252,10 @@ class Index extends Component
             'is_active' => $validated['is_active'],
             'requires_acknowledgement' => $validated['requires_acknowledgement'],
             'survey_url' => $validated['survey_url'] ?: null,
+            'event_date' => $this->is_event ? $validated['event_date'] : null,
+            'event_start_time' => $this->is_event ? $validated['event_start_time'] : null,
+            'event_end_time' => $this->is_event ? $validated['event_end_time'] : null,
+            'event_venue' => $this->is_event ? $validated['event_venue'] : null,
         ];
 
         if ($this->canChooseDepartment()) {

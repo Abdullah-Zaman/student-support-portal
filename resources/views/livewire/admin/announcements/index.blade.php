@@ -145,6 +145,20 @@
 
             <flux:checkbox wire:model="is_active" :label="__('Active')" />
 
+            <flux:checkbox wire:model.live="is_event" :label="__('This is an event')" />
+
+            @if ($is_event)
+                <div class="grid grid-cols-1 gap-4 rounded-[10px] border border-border p-4 sm:grid-cols-3">
+                    <flux:input type="date" wire:model="event_date" :label="__('Event date')" />
+                    <flux:input type="time" wire:model="event_start_time" :label="__('Start time')" />
+                    <flux:input type="time" wire:model="event_end_time" :label="__('End time')" />
+                    <div class="sm:col-span-3">
+                        <flux:input wire:model="event_venue" :label="__('Venue')" maxlength="150" />
+                    </div>
+                    <p class="m-0 text-xs text-subtle sm:col-span-3">{{ __('The event appears in the students\' timetable on this date.') }}</p>
+                </div>
+            @endif
+
             <flux:checkbox wire:model="requires_acknowledgement" :label="__('Mandatory: students must acknowledge before using the portal')" />
 
             <flux:input wire:model="survey_url" type="url" :label="__('Form link (optional)')" :description="__('An https:// link, for example a Google Form. Opens in a new tab.')" maxlength="500" />

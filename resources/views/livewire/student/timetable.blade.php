@@ -1,7 +1,11 @@
 @php
     $schedule = $this->schedule;
-    $days = $schedule->visibleDays();
-    $today = now()->dayOfWeekIso;
+    $weekStart = $this->weekStart;
+    $events = $this->events;
+    $days = array_values(array_unique([...$schedule->visibleDays(), ...$events->map(fn ($event) => $event->event_date->dayOfWeekIso)->all()]));
+    sort($days);
+    $isCurrentWeek = $this->weekOffset === 0;
+    $today = $isCurrentWeek ? now()->dayOfWeekIso : 0;
     $initialDay = in_array($today, $days, true) ? $today : $days[0];
 @endphp
 
@@ -32,6 +36,15 @@
             </x-slot:action>
         </x-empty-state>
     @else
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="m-0 text-sm font-semibold text-ink">{{ $weekStart->format('j M') }} – {{ $weekStart->addDays(6)->format('j M Y') }}</p>
+            <div class="flex gap-1.5">
+                <flux:button size="sm" icon="chevron-left" wire:click="previousWeek">{{ __('Previous week') }}</flux:button>
+                <flux:button size="sm" wire:click="thisWeek" :variant="$isCurrentWeek ? 'primary' : 'outline'">{{ __('This week') }}</flux:button>
+                <flux:button size="sm" icon-trailing="chevron-right" wire:click="nextWeek">{{ __('Next week') }}</flux:button>
+            </div>
+        </div>
+
         {{-- Mobile and tablet: one day at a time. --}}
         <div x-data="{ day: {{ $initialDay }} }" class="flex flex-col gap-4 lg:hidden">
             <div role="tablist" aria-label="{{ __('Days') }}" class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
@@ -45,6 +58,7 @@
                         class="flex min-h-11 shrink-0 flex-col items-center justify-center rounded-[10px] border px-3.5 text-sm font-semibold"
                     >
                         {{ __(substr(\App\Models\TimetableClass::DAY_NAMES[$day], 0, 3)) }}
+                        <span class="text-[11px] font-medium opacity-80">{{ $weekStart->addDays($day - 1)->format('j M') }}</span>
                         @if ($day === $today)
                             <span class="text-[11px] font-medium opacity-80">{{ __('Today') }}</span>
                         @endif
@@ -55,14 +69,20 @@
             @foreach ($days as $day)
                 @php
                     $dayClasses = $schedule->classesOn($day);
+                    $dayEvents = $events->filter(fn ($event) => $event->event_date->dayOfWeekIso === $day);
                 @endphp
                 <section role="tabpanel" x-show="day === {{ $day }}" @if ($day !== $initialDay) x-cloak @endif aria-label="{{ __(\App\Models\TimetableClass::DAY_NAMES[$day]) }}" class="flex flex-col gap-3">
+                    @foreach ($dayEvents as $event)
+                        <x-timetable-event-card :announcement="$event" wire:key="mobile-event-{{ $event->id }}" />
+                    @endforeach
                     @forelse ($dayClasses as $class)
                         <x-timetable-class-card :timetable-class="$class" wire:key="mobile-class-{{ $class->id }}" />
                     @empty
-                        <div class="rounded-[14px] border border-border bg-white px-6 py-10 text-center text-sm text-subtle">
-                            {{ $day === $today ? __('No classes today.') : __('No classes on :day.', ['day' => __(\App\Models\TimetableClass::DAY_NAMES[$day])]) }}
-                        </div>
+                        @if ($dayEvents->isEmpty())
+                            <div class="rounded-[14px] border border-border bg-white px-6 py-10 text-center text-sm text-subtle">
+                                {{ $day === $today ? __('No classes today.') : __('No classes on :day.', ['day' => __(\App\Models\TimetableClass::DAY_NAMES[$day])]) }}
+                            </div>
+                        @endif
                     @endforelse
                 </section>
             @endforeach
@@ -73,6 +93,7 @@
             @foreach ($days as $day)
                 @php
                     $dayClasses = $schedule->classesOn($day);
+                    $dayEvents = $events->filter(fn ($event) => $event->event_date->dayOfWeekIso === $day);
                 @endphp
                 <section aria-label="{{ __(\App\Models\TimetableClass::DAY_NAMES[$day]) }}" @class([
                     'flex min-w-0 flex-col gap-2.5 rounded-[14px] border bg-white p-3',
@@ -80,16 +101,21 @@
                     'border-border' => $day !== $today,
                 ])>
                     <h2 class="m-0 flex items-center justify-between gap-2 px-1 text-sm font-bold text-ink">
-                        {{ __(\App\Models\TimetableClass::DAY_NAMES[$day]) }}
+                        <span>{{ __(\App\Models\TimetableClass::DAY_NAMES[$day]) }} <span class="font-medium text-subtle">{{ $weekStart->addDays($day - 1)->format('j M') }}</span></span>
                         @if ($day === $today)
                             <flux:badge color="purple" size="sm">{{ __('Today') }}</flux:badge>
                         @endif
                     </h2>
 
+                    @foreach ($dayEvents as $event)
+                        <x-timetable-event-card :announcement="$event" wire:key="desktop-event-{{ $event->id }}" />
+                    @endforeach
                     @forelse ($dayClasses as $class)
                         <x-timetable-class-card :timetable-class="$class" wire:key="desktop-class-{{ $class->id }}" />
                     @empty
-                        <p class="m-0 px-1 py-6 text-center text-[13px] text-subtle">{{ $day === $today ? __('No classes today.') : __('No classes') }}</p>
+                        @if ($dayEvents->isEmpty())
+                            <p class="m-0 px-1 py-6 text-center text-[13px] text-subtle">{{ $day === $today ? __('No classes today.') : __('No classes') }}</p>
+                        @endif
                     @endforelse
                 </section>
             @endforeach
