@@ -8,6 +8,8 @@
             ['href' => route('admin.applications.index', ['status' => 'in_progress']), 'label' => __('In progress'), 'value' => $stats['in_progress']],
         ]" />
 
+        <x-insights.card />
+
         <x-latest-announcements :announcements="$latestAnnouncements" :href="route('admin.announcements.index')" />
 
         <div class="flex flex-wrap items-start gap-6">

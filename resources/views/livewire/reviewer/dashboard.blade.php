@@ -13,6 +13,8 @@
         ['href' => $listUrl.'?view=onward', 'label' => __('Forwarded onward'), 'value' => $counts['onward']],
     ]" />
 
+    <x-insights.card />
+
     <x-latest-announcements :announcements="$this->latestAnnouncements" :href="route($this->routePrefix().'announcements.index')" />
 
     <x-page-header
