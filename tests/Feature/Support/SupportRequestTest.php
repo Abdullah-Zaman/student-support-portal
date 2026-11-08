@@ -303,18 +303,18 @@ test('the request does not pull in staff conversations, and its text is escaped'
     expect(CorrespondenceMessage::query()->count())->toBe(1);
 });
 
-test('the sidebar links Contact Super Admin for staff and shows the open count to the Super Admin', function () {
+test('the sidebar links Help & Support for staff and shows the open count to the Super Admin', function () {
     $department = Department::factory()->create();
     $admin = createAdminOfficer($department);
     sendSupportRequest($admin);
     sendSupportRequest($admin, ['subject' => 'Second']);
     SupportRequest::factory()->resolved()->create(['reporter_id' => $admin->id]);
 
-    $this->actingAs($admin)->get(route('admin.dashboard'))->assertSee('Contact Super Admin')->assertDontSee('Support requests');
-    $this->actingAs(createHod($department))->get(route('hod.dashboard'))->assertSee('Contact Super Admin');
+    $this->actingAs($admin)->get(route('admin.dashboard'))->assertSee('Help & Support')->assertDontSee('Support requests');
+    $this->actingAs(createHod($department))->get(route('hod.dashboard'))->assertSee('Help & Support');
     $this->actingAs(createSuperAdmin())->get(route('super-admin.dashboard'))
         ->assertSeeHtml('data-test="sidebar-support-requests"')
-        ->assertDontSee('Contact Super Admin');
+        ->assertDontSee('Help & Support');
 
     expect(SupportRequest::query()->where('status', SupportRequestStatus::Open)->count())->toBe(2);
 });

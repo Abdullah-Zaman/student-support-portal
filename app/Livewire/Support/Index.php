@@ -15,7 +15,7 @@ use Livewire\WithPagination;
  * A staff member's own support requests (never anyone else's), with the
  * status and note of each.
  */
-#[Title('Contact Super Admin')]
+#[Title('Help & Support')]
 class Index extends Component
 {
     use WithPagination;

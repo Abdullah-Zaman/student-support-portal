@@ -78,7 +78,7 @@
                         :class="$navItemClass"
                         data-test="sidebar-contact-super-admin"
                     >
-                        {{ __('Contact Super Admin') }}
+                        {{ __('Help & Support') }}
                     </flux:sidebar.item>
 
                     <flux:sidebar.item

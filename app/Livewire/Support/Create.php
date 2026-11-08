@@ -20,12 +20,12 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /**
- * "Contact Super Admin": an Admin Officer, HOD or Dean reports a problem.
+ * "Help & Support": an Admin Officer, HOD or Dean reports a problem.
  * They choose what to write and attach; nothing from their conversations
  * or applications is added automatically. A related application or
  * student can be named by number, but only one the reporter may open.
  */
-#[Title('Contact Super Admin')]
+#[Title('Help & Support')]
 class Create extends Component
 {
     use WithFileUploads;

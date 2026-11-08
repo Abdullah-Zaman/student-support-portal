@@ -1,7 +1,7 @@
 <div class="flex flex-col gap-6 py-7">
-    <x-page-header :title="__('Contact Super Admin')" :subtitle="__('Report a problem with your account, a student record or the system. Only you and the Super Admin can see your requests.')">
+    <x-page-header :title="__('Help & Support')" :subtitle="__('Report a problem with your account, a student record or the system. Only you and the Super Admin can see your requests.')">
         <x-slot:actions>
-            <flux:button :href="route('support.create')" variant="primary" icon="plus" wire:navigate data-test="new-support-request">{{ __('New request') }}</flux:button>
+            <flux:button :href="route('support.create')" variant="primary" icon="plus" wire:navigate data-test="new-support-request">{{ __('Report an issue') }}</flux:button>
         </x-slot:actions>
     </x-page-header>
 
