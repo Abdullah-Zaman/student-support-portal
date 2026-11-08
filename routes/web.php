@@ -248,6 +248,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
 
         Route::livewire('audit-log', SuperAdminAuditLogIndex::class)->name('audit-log.index');
         Route::livewire('settings', SuperAdminSettingsEdit::class)->name('settings.edit');
+        Route::livewire('insights-preview', InsightsIndex::class)->name('insights.preview');
     });
 
 /*

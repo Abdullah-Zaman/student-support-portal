@@ -40,6 +40,19 @@
         </x-slot:actions>
     </x-page-header>
 
+    <div class="-mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        @if ($this->isPreview())
+            <flux:select wire:model.live="scope" class="max-w-xs" aria-label="{{ __('Department or faculty') }}" data-test="insights-scope">
+                @foreach ($this->scopeOptions as $value => $label)
+                    <flux:select.option :value="$value">{{ $label }}</flux:select.option>
+                @endforeach
+            </flux:select>
+            <span class="text-[13px] font-semibold text-[#7A4A00]">{{ __('Preview only. Counts, no student details.') }}</span>
+        @endif
+        <span class="text-[13px] text-subtle" data-test="insights-updated">{{ __('Last updated :time', ['time' => \Carbon\CarbonImmutable::parse($report['generated_at'])->format('H:i')]) }}</span>
+        <button type="button" wire:click="$refresh" class="text-sm font-semibold text-plum-link" data-test="insights-refresh">{{ __('Refresh') }}</button>
+    </div>
+
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" wire:loading.class="opacity-60">
         <x-card>
             <p class="m-0 text-sm font-medium text-muted">{{ __('Submitted') }}</p>

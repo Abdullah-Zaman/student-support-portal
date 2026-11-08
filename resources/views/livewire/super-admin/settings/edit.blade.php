@@ -44,6 +44,7 @@
     <x-panel :title="__('Insights access')">
         <div class="flex flex-col gap-4 px-[22px] py-5">
             <p class="m-0 text-sm text-muted">{{ __('Turning a role off hides its Insights page, sidebar item and dashboard card at once.') }}</p>
+            <flux:link :href="route('super-admin.insights.preview')" class="text-sm font-semibold" data-test="insights-preview-link">{{ __('Preview Insights') }} &rarr;</flux:link>
             <flux:switch wire:model="insights_admin_officer" :label="__('Insights for Admin Officer')" data-test="toggle-insights-admin-officer" />
             <flux:switch wire:model="insights_hod" :label="__('Insights for HOD')" data-test="toggle-insights-hod" />
             <flux:switch wire:model="insights_dean" :label="__('Insights for Dean')" data-test="toggle-insights-dean" />

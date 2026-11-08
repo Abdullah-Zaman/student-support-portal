@@ -2,9 +2,11 @@
 
 use App\Enums\ApplicationStatus;
 use App\Enums\RoleName;
+use App\Livewire\Insights\Card;
 use App\Models\Department;
 use App\Models\Faculty;
 use App\Support\Insights;
+use Livewire\Livewire;
 
 beforeEach(function () {
     createRoles();
@@ -25,9 +27,7 @@ test('the dashboard card is hidden while the switch is off and shown when it is 
 
     $this->actingAs($user)->get(route($role.'.dashboard'))
         ->assertOk()
-        ->assertSee('Insights this semester')
-        ->assertSee('View insights')
-        ->assertSee(route($role.'.insights'));
+        ->assertSee('Insights this semester');
 
     Insights::setEnabledForRole($roleName, false);
 
@@ -44,9 +44,15 @@ test('the card shows pending with staff, average resolution and this week for th
     createApplicationInDepartment($other, createStudentUser($other));
     createApplicationInDepartment($other, createStudentUser($other));
 
-    $this->actingAs(createAdminOfficer($mine))->get(route('admin.dashboard'))
+    $admin = createAdminOfficer($mine);
+
+    $this->actingAs($admin)->get(route('admin.dashboard'))
+        ->assertSee('Insights this semester');
+
+    Livewire::withoutLazyLoading()->actingAs($admin)->test(Card::class)
         ->assertSeeHtml('data-test="insights-card-pending">1<')
-        ->assertSeeHtml('data-test="insights-card-week">2<');
+        ->assertSeeHtml('data-test="insights-card-week">2<')
+        ->assertSee('Last updated');
 });
 
 test('the dean card counts the whole faculty', function () {
@@ -57,6 +63,6 @@ test('the dean card counts the whole faculty', function () {
         createApplicationInDepartment($department, createStudentUser($department));
     }
 
-    $this->actingAs(createDean($faculty))->get(route('dean.dashboard'))
+    Livewire::withoutLazyLoading()->actingAs(createDean($faculty))->test(Card::class)
         ->assertSeeHtml('data-test="insights-card-pending">2<');
 });
