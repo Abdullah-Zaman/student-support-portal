@@ -207,3 +207,34 @@ test('student of another department is reported as not found', function () {
         ->assertSeeHtml('data-test="student-not-found"')
         ->assertDontSee($outsider->name);
 });
+
+test('a day alone lists all classes of that day in time order', function () {
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createAdminOfficer($this->department))->test(Explorer::class)
+        ->set('day', '1')
+        ->assertDontSee('Enter a search term')
+        ->assertSeeInOrder(['Operating Systems (Theory)', 'Operating Systems (Lab)'])
+        ->assertDontSee('Databases');
+});
+
+test('stat tiles open full lists and names open the weekly timetable', function () {
+    seedTimetable($this->version);
+
+    $component = Livewire::actingAs(createAdminOfficer($this->department))->test(Explorer::class)
+        ->call('openListing', 'teachers')
+        ->assertSee('Mr. Ali Khan')
+        ->assertSee('Ms. Sara')
+        ->assertSee('Hours');
+
+    expect($component->get('listingRows')->firstWhere('name', 'Ms. Sara'))->toMatchArray(['total' => 2, 'hours' => 2.7]);
+
+    $component->call('openItem', 'teacher', 'Ms. Sara')
+        ->assertSet('listing', '')
+        ->assertSet('term', 'Ms. Sara')
+        ->assertSee('Databases');
+
+    foreach (['rooms', 'sections', 'subjects', 'classes'] as $kind) {
+        $component->call('openListing', $kind)->assertSet('listing', $kind);
+    }
+});

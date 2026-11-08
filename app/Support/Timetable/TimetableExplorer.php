@@ -47,6 +47,65 @@ final class TimetableExplorer
     }
 
     /**
+     * Full list for one tile: teachers, rooms, sections or subjects, each with
+     * classes per week (teachers also hours and subjects).
+     *
+     * @return Collection<int, array{name: string, total: int, hours: float, subjects: string}>
+     */
+    public function directory(string $kind): Collection
+    {
+        $groups = match ($kind) {
+            'teachers' => $this->classes->filter(fn (TimetableClass $class): bool => self::normalize($class->teacher) !== '')
+                ->groupBy(fn (TimetableClass $class): string => self::normalize($class->teacher)),
+            'rooms' => $this->classes->filter(fn (TimetableClass $class): bool => self::normalize($class->room) !== '')
+                ->groupBy(fn (TimetableClass $class): string => self::normalize($class->room)),
+            'subjects' => $this->classes->filter(fn (TimetableClass $class): bool => self::normalize($class->baseCourseName()) !== '')
+                ->groupBy(fn (TimetableClass $class): string => self::normalize($class->baseCourseName())),
+            default => $this->classes
+                ->flatMap(fn (TimetableClass $class) => $class->sections->map(fn ($section): array => ['section' => $section->section, 'class' => $class]))
+                ->groupBy('section')
+                ->map(fn (Collection $rows): Collection => $rows->pluck('class')),
+        };
+
+        return $groups->sortKeys()->map(function (Collection $groupClasses, string $key) use ($kind): array {
+            $first = $groupClasses->first();
+            $minutes = $groupClasses->sum(fn (TimetableClass $class): int => (int) abs(Carbon::createFromFormat('H:i', self::hm($class->ends_at))->diffInMinutes(Carbon::createFromFormat('H:i', self::hm($class->starts_at)))));
+
+            return [
+                'name' => match ($kind) {
+                    'teachers' => self::tidy($first->teacher),
+                    'rooms' => self::tidy($first->room),
+                    'subjects' => $first->baseCourseName(),
+                    default => $key,
+                },
+                'total' => $groupClasses->count(),
+                'hours' => round($minutes / 60, 1),
+                'subjects' => $groupClasses->map(fn (TimetableClass $class): string => $class->baseCourseName())->unique()->sort()->implode(', '),
+            ];
+        })->values();
+    }
+
+    /**
+     * Every class of one day, in time order.
+     *
+     * @return Collection<int, TimetableClass>
+     */
+    public function dayClasses(int $day): Collection
+    {
+        return $this->sorted($this->onDay($day));
+    }
+
+    /**
+     * Every class of the timetable in day and time order.
+     *
+     * @return Collection<int, TimetableClass>
+     */
+    public function allClasses(): Collection
+    {
+        return $this->sorted($this->classes);
+    }
+
+    /**
      * Days that have at least one class anywhere in the timetable.
      *
      * @return list<int>

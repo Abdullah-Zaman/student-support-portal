@@ -43,6 +43,63 @@ class Explorer extends Component
         $this->authorize('viewPage', TimetableVersion::class);
     }
 
+    /** Open tile list: teachers, rooms, sections, subjects, classes or empty. */
+    public string $listing = '';
+
+    public const LISTINGS = ['teachers', 'rooms', 'sections', 'subjects', 'classes'];
+
+    public function openListing(string $kind): void
+    {
+        $this->authorizeExplore();
+        $this->listing = in_array($kind, self::LISTINGS, true) && $this->listing !== $kind ? $kind : '';
+    }
+
+    public function openItem(string $mode, string $name): void
+    {
+        $this->authorizeExplore();
+
+        if (in_array($mode, ['teacher', 'subject', 'room', 'section'], true)) {
+            $this->mode = $mode;
+            $this->term = mb_substr($name, 0, 100);
+            $this->listing = '';
+        }
+    }
+
+    /**
+     * @return Collection<int, array{name: string, total: int, hours: float, subjects: string}>|Collection<int, TimetableClass>|null
+     */
+    #[Computed]
+    public function listingRows(): ?Collection
+    {
+        $this->authorizeExplore();
+
+        if ($this->explorer() === null || ! in_array($this->listing, self::LISTINGS, true)) {
+            return null;
+        }
+
+        return $this->listing === 'classes'
+            ? $this->explorer()->allClasses()
+            : $this->explorer()->directory($this->listing);
+    }
+
+    /**
+     * All classes of the chosen day when no search term is typed.
+     *
+     * @return Collection<int, TimetableClass>|null
+     */
+    #[Computed]
+    public function dayOnlyClasses(): ?Collection
+    {
+        $this->authorizeExplore();
+        $day = $this->dayFilter();
+
+        if ($this->explorer() === null || $day === null || TimetableExplorer::normalize($this->term) !== '' || $this->mode === 'student') {
+            return null;
+        }
+
+        return $this->explorer()->dayClasses($day);
+    }
+
     public function updatedMode(): void
     {
         $this->authorizeExplore();

@@ -3,12 +3,54 @@
         <x-empty-state icon="magnifying-glass" :title="__('No published timetable')" :description="__('Publish a timetable version (for Super Admin: choose a department) to see its statistics and search it.')" />
     @else
         <div class="grid grid-cols-2 gap-4 lg:grid-cols-5" data-test="timetable-stats">
-            <x-stat-tile :label="__('Teachers')" :value="$this->stats['teachers']" data-test="stat-teachers" />
-            <x-stat-tile :label="__('Rooms and labs')" :value="$this->stats['rooms']" data-test="stat-rooms" />
-            <x-stat-tile :label="__('Sections')" :value="$this->stats['sections']" data-test="stat-sections" />
-            <x-stat-tile :label="__('Subjects')" :value="$this->stats['subjects']" data-test="stat-subjects" />
-            <x-stat-tile :label="__('Classes per week')" :value="$this->stats['classes']" data-test="stat-classes" />
+            @foreach ([['teachers', __('Teachers')], ['rooms', __('Rooms and labs')], ['sections', __('Sections')], ['subjects', __('Subjects')], ['classes', __('Classes per week')]] as [$kind, $label])
+                <button type="button" wire:click="openListing('{{ $kind }}')" aria-pressed="{{ $listing === $kind ? 'true' : 'false' }}" class="cursor-pointer border-0 bg-transparent p-0 text-left" data-test="open-{{ $kind }}">
+                    <x-stat-tile :label="$label" :value="$this->stats[$kind]" class="h-full transition hover:shadow-md" data-test="stat-{{ $kind }}" />
+                </button>
+            @endforeach
         </div>
+
+        @if ($this->listingRows !== null)
+            <x-panel :title="__('All :list', ['list' => $listing === 'classes' ? __('classes') : __($listing)])" data-test="timetable-listing">
+                @if ($listing === 'classes')
+                    @foreach ($this->listingRows->groupBy('day') as $dayNumber => $dayClasses)
+                        @include('livewire.admin.timetables.partials.class-rows', ['title' => __(\App\Models\TimetableClass::DAY_NAMES[$dayNumber]), 'classes' => $dayClasses, 'columns' => ['time', 'course', 'teacher', 'sections', 'room']])
+                    @endforeach
+                @else
+                    @php
+                        $itemMode = ['teachers' => 'teacher', 'rooms' => 'room', 'sections' => 'section', 'subjects' => 'subject'][$listing];
+                    @endphp
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[480px] border-collapse text-sm">
+                            <thead>
+                                <tr class="text-left text-xs font-semibold tracking-[0.06em] text-subtle uppercase">
+                                    <th class="px-3 py-2 first:pl-[22px]">{{ __('Name') }}</th>
+                                    <th class="px-3 py-2">{{ __('Classes per week') }}</th>
+                                    @if ($listing === 'teachers')
+                                        <th class="px-3 py-2">{{ __('Hours') }}</th>
+                                        <th class="px-3 py-2 last:pr-[22px]">{{ __('Subjects') }}</th>
+                                    @endif
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($this->listingRows as $row)
+                                    <tr class="border-t border-border-soft" wire:key="row-{{ $listing }}-{{ $loop->index }}">
+                                        <td class="px-3 py-2.5 first:pl-[22px]">
+                                            <button type="button" wire:click="openItem('{{ $itemMode }}', @js($row['name']))" class="cursor-pointer border-0 bg-transparent p-0 text-left text-sm text-plum underline">{{ $row['name'] }}</button>
+                                        </td>
+                                        <td class="px-3 py-2.5 tabular-nums text-ink-soft">{{ $row['total'] }}</td>
+                                        @if ($listing === 'teachers')
+                                            <td class="px-3 py-2.5 tabular-nums text-ink-soft">{{ $row['hours'] }}</td>
+                                            <td class="px-3 py-2.5 text-ink-soft last:pr-[22px]">{{ $row['subjects'] }}</td>
+                                        @endif
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </x-panel>
+        @endif
 
         <x-panel :title="__('Search the timetable')">
             <div class="flex flex-col gap-4 p-[22px]">
@@ -45,7 +87,9 @@
             $results = $this->results;
         @endphp
 
-        @if ($results === null)
+        @if ($results === null && $this->dayOnlyClasses !== null)
+            @include('livewire.admin.timetables.partials.class-rows', ['title' => __(\App\Models\TimetableClass::DAY_NAMES[(int) $day]), 'classes' => $this->dayOnlyClasses, 'columns' => ['time', 'course', 'teacher', 'sections', 'room']])
+        @elseif ($results === null)
             <p class="m-0 text-sm text-subtle">{{ __('Enter a search term to see results.') }}</p>
         @elseif ($results['notFound'])
             <x-empty-state icon="user" :title="__('Student not found')" :description="__('No student matching this name or registration number was found in your department.')" data-test="student-not-found" />
