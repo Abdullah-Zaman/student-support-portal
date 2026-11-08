@@ -1,14 +1,10 @@
 @props([
     'programs',
     'batches',
-    'rollTip' => false,
 ])
 
 <div class="flex min-w-0 flex-1 basis-44 flex-col gap-1">
     <flux:input wire:model.live.debounce.400ms="roll_no" :label="__('Roll number')" :placeholder="__('e.g. F22-171')" />
-    @if ($rollTip)
-        <p class="m-0 text-xs text-subtle">{{ __('Tip: F22-171 is enough. Capital or small letters both work.') }}</p>
-    @endif
 </div>
 
 <div class="flex min-w-0 flex-1 basis-48 flex-col gap-1">

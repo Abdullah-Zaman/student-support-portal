@@ -1,7 +1,7 @@
 <div class="flex flex-col gap-6 py-7">
     <x-page-header :title="__('Forwarded to me')" :subtitle="__('Applications the Admin Office or the HOD forwarded to you for review.')" />
 
-    <div class="flex flex-wrap items-end gap-4 rounded-[14px] border border-border bg-white px-6 py-5">
+    <div class="flex flex-wrap items-start gap-4 rounded-[14px] border border-border bg-white px-6 py-5">
         <div class="flex min-w-0 flex-1 basis-40 flex-col gap-1">
             <flux:input wire:model.live.debounce.400ms="search" maxlength="40" :label="__('Application number')" :placeholder="__('e.g. SE-2026-000007')" data-test="reviewer-search" />
         </div>
@@ -24,7 +24,7 @@
             </flux:select>
         </div>
 
-        <x-student-profile-filters :roll-tip="true" :programs="$this->programs" :batches="$this->batches" />
+        <x-student-profile-filters :programs="$this->programs" :batches="$this->batches" />
 
         @if ($this->hasActiveFilters)
             <flux:button variant="ghost" wire:click="clearFilters">{{ __('Clear filters') }}</flux:button>

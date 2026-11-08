@@ -35,7 +35,6 @@
     <x-panel :title="__('Stopped students')">
         <div class="flex flex-col gap-3 px-[22px] py-4">
             <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search by name or reg no, e.g. F22-171')" />
-            <p class="m-0 mt-1 text-xs text-subtle">{{ __('Tip: F22-171 is enough. Capital or small letters both work.') }}</p>
 
             @if ($this->searchResults->isNotEmpty())
                 <ul class="m-0 flex flex-col divide-y divide-border-soft rounded-lg border border-border-soft p-0">

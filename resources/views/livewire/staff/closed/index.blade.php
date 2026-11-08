@@ -17,10 +17,9 @@
     </div>
 
     @unless ($isRecent)
-        <div class="flex flex-wrap items-end gap-4 rounded-[14px] border border-border bg-white px-6 py-5">
+        <div class="flex flex-wrap items-start gap-4 rounded-[14px] border border-border bg-white px-6 py-5">
             <div class="flex min-w-0 flex-[2_1_240px] flex-col gap-1">
                 <flux:input wire:model.live.debounce.300ms="search" type="search" icon="magnifying-glass" :label="__('Search')" :placeholder="__('Search by name or reg no, e.g. F22-171')" />
-                <p class="m-0 mt-1 text-xs text-subtle">{{ __('Tip: F22-171 is enough. Capital or small letters both work.') }}</p>
             </div>
 
             <div class="flex min-w-0 flex-1 basis-40 flex-col gap-1">

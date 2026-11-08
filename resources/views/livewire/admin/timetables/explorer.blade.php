@@ -23,11 +23,10 @@
                     @endforeach
                 </div>
 
-                <div class="flex flex-wrap items-end gap-4">
+                <div class="flex flex-wrap items-start gap-4">
                     <div class="flex min-w-0 flex-[2_1_16rem] flex-col gap-1">
                         <flux:input wire:model.live.debounce.300ms="term" :label="__('Search')" :placeholder="$mode === 'student' ? __('Search by name or reg no, e.g. F22-171') : __('Type to search')" icon="magnifying-glass" maxlength="100" data-test="timetable-search" />
                         @if ($mode === 'student')
-                            <p class="m-0 text-xs text-subtle">{{ __('Tip: F22-171 is enough. Capital or small letters both work.') }}</p>
                         @endif
                     </div>
                     <div class="flex min-w-0 flex-1 basis-44 flex-col gap-1">
