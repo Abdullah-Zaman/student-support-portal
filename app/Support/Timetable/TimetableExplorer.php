@@ -120,13 +120,13 @@ final class TimetableExplorer
      *
      * @return Collection<int, array{name: string, byDay: Collection<array-key, Collection<int, TimetableClass>>, perDay: array<int>, teachingDays: int, freeDays: list<int>, total: int}>
      */
-    public function teachers(string $term, ?int $day): Collection
+    public function teachers(string $term, ?int $day, bool $exact = false): Collection
     {
         $needle = self::normalize($term);
         $allDays = $this->days();
 
         return $this->classes
-            ->filter(fn (TimetableClass $class): bool => $class->teacher !== null && str_contains(self::normalize($class->teacher), $needle))
+            ->filter(fn (TimetableClass $class): bool => $class->teacher !== null && self::matches(self::normalize($class->teacher), $needle, $exact))
             ->groupBy(fn (TimetableClass $class): string => self::normalize($class->teacher))
             ->sortKeys()
             ->map(function (Collection $teacherClasses) use ($day, $allDays): array {
@@ -151,11 +151,11 @@ final class TimetableExplorer
      *
      * @return Collection<int, array{name: string, classes: Collection<int, TimetableClass>}>
      */
-    public function subjects(string $term, ?int $day): Collection
+    public function subjects(string $term, ?int $day, bool $exact = false): Collection
     {
         $needle = self::normalize($term);
 
-        return $this->sorted($this->onDay($day)->filter(fn (TimetableClass $class): bool => str_contains(self::normalize($class->course), $needle)))
+        return $this->sorted($this->onDay($day)->filter(fn (TimetableClass $class): bool => self::matches(self::normalize($exact ? $class->baseCourseName() : $class->course), $needle, $exact)))
             ->groupBy(fn (TimetableClass $class): string => self::normalize($class->baseCourseName()))
             ->sortKeys()
             ->map(fn (Collection $subjectClasses): array => ['name' => $subjectClasses->first()->baseCourseName(), 'classes' => $subjectClasses])
@@ -167,14 +167,14 @@ final class TimetableExplorer
      *
      * @return Collection<int, array{name: string, days: array<int, array{booked: Collection<int, TimetableClass>, free: list<string>}>}>
      */
-    public function rooms(string $term, ?int $day): Collection
+    public function rooms(string $term, ?int $day, bool $exact = false): Collection
     {
         $needle = self::normalize($term);
         $slots = $this->atomicSlots();
         $days = $day === null ? $this->days() : [$day];
 
         return $this->classes
-            ->filter(fn (TimetableClass $class): bool => str_contains(self::normalize($class->room), $needle))
+            ->filter(fn (TimetableClass $class): bool => self::matches(self::normalize($class->room), $needle, $exact))
             ->groupBy(fn (TimetableClass $class): string => self::normalize($class->room))
             ->sortKeys()
             ->map(function (Collection $roomClasses) use ($days, $slots): array {
@@ -247,6 +247,11 @@ final class TimetableExplorer
     private function sorted(Collection $classes): Collection
     {
         return $classes->sortBy(fn (TimetableClass $class): string => $class->day.$class->starts_at.$class->room)->values();
+    }
+
+    private static function matches(string $value, string $needle, bool $exact): bool
+    {
+        return $exact ? $value === $needle : str_contains($value, $needle);
     }
 
     private static function hm(string $time): string

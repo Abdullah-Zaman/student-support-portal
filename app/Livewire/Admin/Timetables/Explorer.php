@@ -38,6 +38,9 @@ class Explorer extends Component
 
     public string $day = '';
 
+    /** True when the term came from a tile list click: match the name exactly. */
+    public bool $exactTerm = false;
+
     public function mount(): void
     {
         $this->authorize('viewPage', TimetableVersion::class);
@@ -61,6 +64,7 @@ class Explorer extends Component
         if (in_array($mode, ['teacher', 'subject', 'room', 'section'], true)) {
             $this->mode = $mode;
             $this->term = mb_substr($name, 0, 100);
+            $this->exactTerm = true;
             $this->listing = '';
         }
     }
@@ -104,6 +108,8 @@ class Explorer extends Component
     {
         $this->authorizeExplore();
 
+        $this->exactTerm = false;
+
         if (! in_array($this->mode, self::MODES, true)) {
             $this->mode = 'teacher';
         }
@@ -111,6 +117,7 @@ class Explorer extends Component
 
     public function updatedTerm(): void
     {
+        $this->exactTerm = false;
         $this->authorizeExplore();
     }
 
@@ -238,10 +245,10 @@ class Explorer extends Component
                 : $this->explorer()->sections($record->section, $day, exact: true);
         } else {
             $matches = match ($this->mode) {
-                'subject' => $this->explorer()->subjects($term, $day),
-                'room' => $this->explorer()->rooms($term, $day),
-                'section' => $this->explorer()->sections($term, $day),
-                default => $this->explorer()->teachers($term, $day),
+                'subject' => $this->explorer()->subjects($term, $day, $this->exactTerm),
+                'room' => $this->explorer()->rooms($term, $day, $this->exactTerm),
+                'section' => $this->explorer()->sections($term, $day, $this->exactTerm),
+                default => $this->explorer()->teachers($term, $day, $this->exactTerm),
             };
         }
 

@@ -238,3 +238,16 @@ test('stat tiles open full lists and names open the weekly timetable', function 
         $component->call('openListing', $kind)->assertSet('listing', $kind);
     }
 });
+
+test('opening a name from a tile list matches it exactly while typing still uses contains', function () {
+    addClass($this->version, ['day' => 1, 'starts_at' => '08:00', 'room' => 'Lab 1', 'course' => 'Networks', 'teacher' => 'Ali']);
+    addClass($this->version, ['day' => 2, 'starts_at' => '08:00', 'room' => 'Lab 2', 'course' => 'Compilers', 'teacher' => 'Ali Khan']);
+
+    Livewire::actingAs(createAdminOfficer($this->department))->test(Explorer::class)
+        ->call('openItem', 'teacher', 'Ali')
+        ->assertSee('Networks')
+        ->assertDontSee('Compilers')
+        ->set('term', 'Ali')
+        ->assertSee('Networks')
+        ->assertSee('Compilers');
+});
