@@ -1,9 +1,11 @@
 <?php
 
 use App\Enums\ApplicationStatus;
+use App\Enums\ForwardTarget;
 use App\Enums\RoleName;
 use App\Livewire\Insights\Index;
 use App\Models\Department;
+use App\Models\Faculty;
 use App\Support\Insights;
 use Livewire\Livewire;
 
@@ -113,4 +115,40 @@ test('the page shows only counts and never a student name, email or registration
         ->assertDontSee($student->name)
         ->assertDontSee($student->email)
         ->assertDontSee($student->student->registration_no);
+});
+
+test('a dean sees the department comparison with fastest and slowest tags and stacked stages', function () {
+    $faculty = Faculty::factory()->create(['name' => 'Faculty of CS and IT']);
+    $se = Department::factory()->create(['faculty_id' => $faculty->id, 'name' => 'Software Engineering']);
+    $cs = Department::factory()->create(['faculty_id' => $faculty->id, 'name' => 'Computer Science']);
+    Insights::setEnabledForRole(RoleName::Dean, true);
+
+    foreach ([[$se, 1], [$cs, 6]] as [$department, $days]) {
+        $application = createApplicationForStudent(createStudentUser($department));
+        $application->forceFill([
+            'status' => ApplicationStatus::Resolved,
+            'created_at' => now()->subDays(10),
+            'finished_at' => now()->subDays(10 - $days),
+        ])->save();
+        createApplicationForStudent(createStudentUser($department))->forceFill(['status' => ApplicationStatus::UnderReview, 'forwarded_to' => ForwardTarget::Dean])->save();
+    }
+
+    Livewire::actingAs(createDean($faculty))
+        ->test(Index::class)
+        ->assertSee('Faculty of CS and IT')
+        ->assertSeeHtml('data-test="department-comparison"')
+        ->assertSeeHtml('data-test="department-stages"')
+        ->assertSee('Fastest')
+        ->assertSee('Slowest')
+        ->assertSeeInOrder(['Computer Science', 'Software Engineering']);
+});
+
+test('a hod and an admin officer do not get the department comparison', function () {
+    $department = Department::factory()->create();
+    Insights::setEnabledForRole(RoleName::Hod, true);
+
+    Livewire::actingAs(createHod($department))
+        ->test(Index::class)
+        ->assertDontSeeHtml('data-test="department-comparison"')
+        ->assertSee('Where pending applications sit');
 });
