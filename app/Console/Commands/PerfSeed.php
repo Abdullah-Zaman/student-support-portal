@@ -176,13 +176,16 @@ class PerfSeed extends Command
             ['Dean forwarded-to-me list', $dean, route('dean.applications.index', absolute: false)],
             ['Inbox (Admin Officer)', $admin, route('admin.inbox', absolute: false)],
             ['Inbox (HOD)', $hod, route('hod.inbox', absolute: false)],
+            ['Admin dashboard', $admin, route('admin.dashboard', absolute: false)],
+            ['HOD dashboard', $hod, route('hod.dashboard', absolute: false)],
+            ['Dean dashboard', $dean, route('dean.dashboard', absolute: false)],
+            ['Super Admin dashboard', User::query()->role('super_admin')->orderBy('id')->firstOrFail(), route('super-admin.dashboard', absolute: false)],
             ['Insights, Admin Officer (cold)', $admin, route('admin.insights', absolute: false), true],
             ['Insights, Admin Officer, all time (cold)', $admin, route('admin.insights', ['range' => 'all'], false), true],
             ['Insights, HOD (cold)', $hod, route('hod.insights', absolute: false), true],
             ['Insights, Dean faculty (cold)', $dean, route('dean.insights', absolute: false), true],
             ['Insights, Dean all time (cold)', $dean, route('dean.insights', ['range' => 'all'], false), true],
             ['Insights, Admin Officer (cached)', $admin, route('admin.insights', absolute: false)],
-            ['Admin dashboard with Insights card (cold)', $admin, route('admin.dashboard', absolute: false), true],
         ];
 
         $rows = [];

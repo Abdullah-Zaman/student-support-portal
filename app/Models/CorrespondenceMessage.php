@@ -66,6 +66,12 @@ class CorrespondenceMessage extends Model
 
     const UPDATED_AT = null;
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => Application::forgetForwardedIds());
+        static::deleted(fn () => Application::forgetForwardedIds());
+    }
+
     protected $fillable = [
         'application_id',
         'conversation_id',

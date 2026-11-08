@@ -2,14 +2,17 @@
 
 namespace App\Livewire\Reviewer;
 
+use App\Enums\CorrespondenceType;
 use App\Enums\RoleName;
 use App\Models\Announcement;
 use App\Models\Application;
+use App\Models\CorrespondenceMessage;
 use App\Models\Department;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -34,11 +37,23 @@ class Dashboard extends Component
     {
         $role = $this->role();
 
+        $perApplication = $this->inbox()
+            ->select('applications.id')
+            ->withExists([
+                'remarks as has_remark' => fn (Builder $query) => $query->where('from_party', $role),
+                'forwards as has_forward' => fn (Builder $query) => $query->where('from_party', $role),
+            ])
+            ->toBase();
+
+        $row = DB::query()->fromSub($perApplication, 'inbox')
+            ->selectRaw('COUNT(*) as forwarded, COALESCE(SUM(CASE WHEN has_remark = 0 THEN 1 ELSE 0 END), 0) as awaiting, COALESCE(SUM(CASE WHEN has_remark = 1 THEN 1 ELSE 0 END), 0) as remarked, COALESCE(SUM(CASE WHEN has_forward = 1 THEN 1 ELSE 0 END), 0) as onward')
+            ->first();
+
         return [
-            'forwarded' => $this->inbox()->count(),
-            'awaiting' => $this->inbox()->whereDoesntHave('remarks', fn (Builder $query) => $query->where('from_party', $role))->count(),
-            'remarked' => $this->inbox()->whereHas('remarks', fn (Builder $query) => $query->where('from_party', $role))->count(),
-            'onward' => $this->inbox()->whereHas('forwards', fn (Builder $query) => $query->where('from_party', $role))->count(),
+            'forwarded' => (int) $row->forwarded,
+            'awaiting' => (int) $row->awaiting,
+            'remarked' => (int) $row->remarked,
+            'onward' => (int) $row->onward,
         ];
     }
 
@@ -48,12 +63,30 @@ class Dashboard extends Component
     #[Computed]
     public function recent(): Collection
     {
+        $latestForwarded = CorrespondenceMessage::query()
+            ->where('type', CorrespondenceType::Forward)
+            ->where('to_party', $this->role())
+            ->orderByDesc('created_at')
+            ->limit(60)
+            ->pluck('application_id')
+            ->unique()
+            ->values()
+            ->all();
+
+        $recent = $this->recentQuery()->whereIn('applications.id', $latestForwarded)->take(5)->get();
+
+        return $recent->count() >= 5 || count($latestForwarded) < 60 ? $recent : $this->recentQuery()->take(5)->get();
+    }
+
+    /**
+     * @return Builder<Application>
+     */
+    private function recentQuery(): Builder
+    {
         return $this->inbox()
             ->with(['category', 'student.user'])
             ->withMax(['forwards as forwarded_at' => fn (Builder $query) => $query->where('to_party', $this->role())], 'created_at')
-            ->orderByDesc('forwarded_at')
-            ->take(5)
-            ->get();
+            ->orderByDesc('forwarded_at');
     }
 
     /**

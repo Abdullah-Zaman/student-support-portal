@@ -28,15 +28,23 @@ class DashboardController extends Controller
     {
         $openQuery = fn () => Application::query()->whereIn('status', self::OPEN_STATUSES);
 
+        $counts = Application::query()
+            ->whereIn('status', self::OPEN_STATUSES)
+            ->selectRaw('status, COUNT(*) as total, SUM(CASE WHEN priority = ? THEN 1 ELSE 0 END) as urgent', [ApplicationPriority::Urgent->value])
+            ->groupBy('status')
+            ->toBase()
+            ->get()
+            ->keyBy('status');
+
         $stats = [
-            'new' => Application::query()->where('status', ApplicationStatus::Submitted)->count(),
-            'under_review' => Application::query()->where('status', ApplicationStatus::UnderReview)->count(),
-            'waiting_on_student' => Application::query()->where('status', ApplicationStatus::InfoRequired)->count(),
-            'in_progress' => Application::query()->where('status', ApplicationStatus::InProgress)->count(),
-            'urgent' => $openQuery()->where('priority', ApplicationPriority::Urgent)->count(),
+            'new' => (int) ($counts[ApplicationStatus::Submitted->value]->total ?? 0),
+            'under_review' => (int) ($counts[ApplicationStatus::UnderReview->value]->total ?? 0),
+            'waiting_on_student' => (int) ($counts[ApplicationStatus::InfoRequired->value]->total ?? 0),
+            'in_progress' => (int) ($counts[ApplicationStatus::InProgress->value]->total ?? 0),
+            'urgent' => (int) $counts->sum('urgent'),
         ];
 
-        $openTotal = $openQuery()->count();
+        $openTotal = (int) $counts->sum('total');
 
         $openApplications = $openQuery()
             ->with(['category', 'student' => fn ($query) => $query->withCount('applications'), 'student.user'])
