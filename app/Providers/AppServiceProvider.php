@@ -8,6 +8,7 @@ use App\Http\Middleware\RequireOnboarding;
 use App\Models\User;
 use App\Policies\ActivityPolicy;
 use App\Support\BrandedMailMessage;
+use App\Support\Insights;
 use App\Support\Mail\MailSafetyGuard;
 use App\Support\Mail\StudentGmailTransport;
 use App\Support\Verification\CardTextReader;
@@ -56,6 +57,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-gmail', fn (User $user): bool => $user->staffRole() !== null);
         Gate::define('use-mailbox', fn (User $user): bool => $user->canUseMailbox());
         Gate::define('manage-student-emails', fn (User $user): bool => $user->hasRole(RoleName::AdminOfficer->value) && $user->department_id !== null);
+        Gate::define('view-insights', fn (User $user): bool => Insights::enabledFor($user));
 
         VerifyEmail::toMailUsing(function ($notifiable, string $url) {
             $message = (new MailMessage)

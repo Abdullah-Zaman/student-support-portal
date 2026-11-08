@@ -41,6 +41,17 @@
         </div>
     </x-panel>
 
+    <x-panel :title="__('Insights access')">
+        <div class="flex flex-col gap-4 px-[22px] py-5">
+            <p class="m-0 text-sm text-muted">{{ __('Turning a role off hides its Insights page, sidebar item and dashboard card at once.') }}</p>
+            <flux:switch wire:model="insights_admin_officer" :label="__('Insights for Admin Officer')" data-test="toggle-insights-admin-officer" />
+            <flux:switch wire:model="insights_hod" :label="__('Insights for HOD')" data-test="toggle-insights-hod" />
+            <flux:switch wire:model="insights_dean" :label="__('Insights for Dean')" data-test="toggle-insights-dean" />
+
+            <flux:button variant="primary" class="self-end" wire:click="save">{{ __('Save') }}</flux:button>
+        </div>
+    </x-panel>
+
     <x-panel :title="__('Academic terms')">
         <div class="flex flex-col gap-4 px-[22px] py-5">
             <p class="m-0 text-sm text-muted">{{ __('Semester is worked out from their batch. Fall runs from the Fall start month until the month before Spring starts, and Spring runs from the Spring start month until the month before Fall starts.') }}</p>

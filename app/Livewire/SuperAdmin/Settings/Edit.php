@@ -3,8 +3,10 @@
 namespace App\Livewire\SuperAdmin\Settings;
 
 use App\Actions\Forwarding\ForwardApplication;
+use App\Enums\RoleName;
 use App\Models\Setting;
 use App\Support\ClosedApplications;
+use App\Support\Insights;
 use App\Support\OnboardingRequirements;
 use App\Support\StudentReopen;
 use App\Support\StudentSemester;
@@ -39,6 +41,12 @@ class Edit extends Component
 
     public bool $onboarding_require_section = true;
 
+    public bool $insights_admin_officer = false;
+
+    public bool $insights_hod = false;
+
+    public bool $insights_dean = false;
+
     public int $fall_start_month;
 
     public int $spring_start_month;
@@ -68,6 +76,9 @@ class Edit extends Component
         $this->onboarding_check_registration_no = OnboardingRequirements::checksRegistrationNo();
         $this->onboarding_require_photo = OnboardingRequirements::isEnabled(OnboardingRequirements::REQUIRE_PHOTO_SETTING);
         $this->onboarding_require_section = OnboardingRequirements::isEnabled(OnboardingRequirements::REQUIRE_SECTION_SETTING);
+        $this->insights_admin_officer = Insights::isEnabledForRole(RoleName::AdminOfficer);
+        $this->insights_hod = Insights::isEnabledForRole(RoleName::Hod);
+        $this->insights_dean = Insights::isEnabledForRole(RoleName::Dean);
         $this->fall_start_month = StudentSemester::fallStartMonth();
         $this->spring_start_month = StudentSemester::springStartMonth();
         $this->registrar_email = (string) ForwardApplication::registrarEmail();
@@ -90,6 +101,9 @@ class Edit extends Component
             'onboarding_check_registration_no' => ['boolean'],
             'onboarding_require_photo' => ['boolean'],
             'onboarding_require_section' => ['boolean'],
+            'insights_admin_officer' => ['boolean'],
+            'insights_hod' => ['boolean'],
+            'insights_dean' => ['boolean'],
             'fall_start_month' => ['required', 'integer', 'between:1,12'],
             'spring_start_month' => ['required', 'integer', 'between:1,12', 'different:fall_start_month'],
             'registrar_email' => ['nullable', 'string', 'email', 'max:255'],
@@ -113,6 +127,10 @@ class Edit extends Component
         ] as $settingKey => $property) {
             Setting::set($settingKey, $validated[$property] ? '1' : '0');
         }
+
+        Insights::setEnabledForRole(RoleName::AdminOfficer, $validated['insights_admin_officer']);
+        Insights::setEnabledForRole(RoleName::Hod, $validated['insights_hod']);
+        Insights::setEnabledForRole(RoleName::Dean, $validated['insights_dean']);
 
         Setting::set(StudentSemester::FALL_START_SETTING, (string) $validated['fall_start_month']);
         Setting::set(StudentSemester::SPRING_START_SETTING, (string) $validated['spring_start_month']);
