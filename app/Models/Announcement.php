@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasUlid;
 use App\Models\Concerns\ScopedToAdminDepartment;
 use App\Models\Scopes\AdminDepartmentScope;
 use Database\Factories\AnnouncementFactory;
@@ -30,7 +31,7 @@ use Spatie\Activitylog\Support\LogOptions;
 class Announcement extends Model
 {
     /** @use HasFactory<AnnouncementFactory> */
-    use HasFactory, LogsActivity, ScopedToAdminDepartment, SoftDeletes;
+    use HasFactory, HasUlid, LogsActivity, ScopedToAdminDepartment, SoftDeletes;
 
     protected $fillable = [
         'department_id',
@@ -132,7 +133,7 @@ class Announcement extends Model
 
     /**
      * Active, published (or publish_at in the past/null) and not yet
-     * expired — the single rule for what a student may ever see, shared
+     * expired Ã¢â‚¬â€ the single rule for what a student may ever see, shared
      * by the policy and by any query that lists announcements for them.
      */
     public function isCurrentlyVisible(): bool
@@ -158,7 +159,7 @@ class Announcement extends Model
     }
 
     /**
-     * Scheduled (publish_at in the future), Expired, Inactive, or Live —
+     * Scheduled (publish_at in the future), Expired, Inactive, or Live Ã¢â‚¬â€
      * for the admin list's status column.
      */
     public function statusLabel(): string
@@ -179,7 +180,7 @@ class Announcement extends Model
     }
 
     /**
-     * Published within the last 3 days — drives the "New" badge.
+     * Published within the last 3 days Ã¢â‚¬â€ drives the "New" badge.
      */
     public function isRecentlyPublished(): bool
     {
@@ -194,12 +195,12 @@ class Announcement extends Model
     }
 
     /**
-     * "9:00 AM – 11:00 AM" style label in 12-hour time.
+     * "9:00 AM Ã¢â‚¬â€œ 11:00 AM" style label in 12-hour time.
      */
     public function eventTimeLabel(): string
     {
         $format = fn (string $time): string => Carbon::parse($time)->format('g:i A');
 
-        return $format((string) $this->event_start_time).' – '.$format((string) $this->event_end_time);
+        return $format((string) $this->event_start_time).' Ã¢â‚¬â€œ '.$format((string) $this->event_end_time);
     }
 }

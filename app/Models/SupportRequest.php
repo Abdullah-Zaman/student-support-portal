@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\SupportRequestCategory;
 use App\Enums\SupportRequestStatus;
+use App\Models\Concerns\HasUlid;
 use Database\Factories\SupportRequestFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,7 +32,7 @@ use Illuminate\Support\Carbon;
 class SupportRequest extends Model
 {
     /** @use HasFactory<SupportRequestFactory> */
-    use HasFactory;
+    use HasFactory, HasUlid;
 
     protected $fillable = [
         'reporter_id',

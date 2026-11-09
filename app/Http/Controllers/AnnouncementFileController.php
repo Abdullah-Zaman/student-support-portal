@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AnnouncementFileController extends Controller
 {
-    public function image(int $announcement): StreamedResponse|Response
+    public function image(string $announcement): StreamedResponse|Response
     {
         $announcement = $this->findAnnouncement($announcement);
 
@@ -22,7 +22,7 @@ class AnnouncementFileController extends Controller
         return Storage::disk('local')->response($announcement->image_path);
     }
 
-    public function attachment(int $announcement): StreamedResponse
+    public function attachment(string $announcement): StreamedResponse
     {
         $announcement = $this->findAnnouncement($announcement);
 
@@ -42,8 +42,8 @@ class AnnouncementFileController extends Controller
      * policy check below can deny it with a clean 403 instead of a 404
      * from a scoped-away implicit binding.
      */
-    private function findAnnouncement(int $id): Announcement
+    private function findAnnouncement(string $ulid): Announcement
     {
-        return Announcement::withoutGlobalScope(AdminDepartmentScope::class)->findOrFail($id);
+        return Announcement::withoutGlobalScope(AdminDepartmentScope::class)->where('ulid', $ulid)->firstOrFail();
     }
 }

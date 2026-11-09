@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
+use App\Models\Concerns\HasUlid;
 use Database\Factories\SystemAlertFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,7 +32,7 @@ use Illuminate\Support\Carbon;
 class SystemAlert extends Model
 {
     /** @use HasFactory<SystemAlertFactory> */
-    use HasFactory;
+    use HasFactory, HasUlid;
 
     protected $fillable = [
         'type',

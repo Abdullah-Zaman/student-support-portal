@@ -10,6 +10,7 @@ use App\Enums\CorrespondenceType;
 use App\Enums\ForwardTarget;
 use App\Enums\MessageType;
 use App\Enums\RoleName;
+use App\Models\Concerns\HasUlid;
 use App\Models\Concerns\ScopedToAdminDepartment;
 use App\Support\ApplicationStatsRollup;
 use App\Support\ClosedApplications;
@@ -41,7 +42,7 @@ use Spatie\Activitylog\Support\LogOptions;
 class Application extends Model
 {
     /** @use HasFactory<ApplicationFactory> */
-    use HasFactory, LogsActivity, ScopedToAdminDepartment;
+    use HasFactory, HasUlid, LogsActivity, ScopedToAdminDepartment;
 
     protected $fillable = [
         'application_no',
@@ -236,7 +237,7 @@ class Application extends Model
 
     /**
      * The latest correspondence message to or from the Admin Officer,
-     * for the "With HOD · awaiting reply" / "HOD replied" list badges.
+     * for the "With HOD Ã‚Â· awaiting reply" / "HOD replied" list badges.
      *
      * @return HasOne<CorrespondenceMessage, $this>
      */
@@ -499,7 +500,7 @@ class Application extends Model
 
     /**
      * Student responses the admin hasn't opened this application to see
-     * yet — drives the "New response" badge and dashboard attention list.
+     * yet Ã¢â‚¬â€ drives the "New response" badge and dashboard attention list.
      *
      * @return HasMany<ApplicationMessage, $this>
      */

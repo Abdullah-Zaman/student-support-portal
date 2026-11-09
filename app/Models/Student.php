@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OnboardingRequirement;
+use App\Models\Concerns\HasUlid;
 use App\Models\Concerns\ScopedToAdminDepartmentViaUser;
 use App\Models\Scopes\AdminDepartmentScope;
 use App\Support\StudentSemester;
@@ -32,7 +33,7 @@ use Spatie\Activitylog\Support\LogOptions;
 class Student extends Model
 {
     /** @use HasFactory<StudentFactory> */
-    use HasFactory, LogsActivity, ScopedToAdminDepartmentViaUser;
+    use HasFactory, HasUlid, LogsActivity, ScopedToAdminDepartmentViaUser;
 
     protected $fillable = [
         'user_id',

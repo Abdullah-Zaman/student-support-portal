@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CorrespondenceParty;
+use App\Models\Concerns\HasUlid;
 use App\Support\Correspondence\AddressNames;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -15,8 +16,8 @@ use Illuminate\Support\Facades\Auth;
 
 /**
  * A private staff conversation between two parties on one application:
- * Admin Officer ↔ HOD, Admin Officer ↔ Dean, HOD ↔ Dean, HOD ↔ Registrar
- * or Dean ↔ Registrar. Only the two parties' portal users can read it;
+ * Admin Officer Ã¢â€ â€ HOD, Admin Officer Ã¢â€ â€ Dean, HOD Ã¢â€ â€ Dean, HOD Ã¢â€ â€ Registrar
+ * or Dean Ã¢â€ â€ Registrar. Only the two parties' portal users can read it;
  * the Registrar is email-only. Every read goes through visibleTo().
  *
  * @property int $application_id
@@ -25,6 +26,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class CorrespondenceConversation extends Model
 {
+    use HasUlid;
+
     protected $fillable = ['application_id', 'party_a', 'party_b'];
 
     /** Set by withTitles(); never stored. */
@@ -211,7 +214,7 @@ class CorrespondenceConversation extends Model
 
             $conversation->resolvedTitleViewerId = $viewer->id;
             $conversation->resolvedTitle = $senders->isEmpty()
-                ? __($conversation->party_a->label()).' ↔ '.__($conversation->party_b->label())
+                ? __($conversation->party_a->label()).' Ã¢â€ â€ '.__($conversation->party_b->label())
                 : $senders->implode(', ');
         }
     }

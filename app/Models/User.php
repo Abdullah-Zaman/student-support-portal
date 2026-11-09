@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
+use App\Models\Concerns\HasUlid;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -52,7 +53,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, LogsActivity, Notifiable;
+    use HasFactory, HasRoles, HasUlid, LogsActivity, Notifiable;
 
     /**
      * @var array<string, mixed>
@@ -210,7 +211,7 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Connected and still usable — Google has not revoked or expired it.
+     * Connected and still usable Ã¢â‚¬â€ Google has not revoked or expired it.
      */
     public function hasConnectedGmail(): bool
     {
@@ -312,7 +313,7 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Every Admin Officer in the given department — who to notify about
+     * Every Admin Officer in the given department Ã¢â‚¬â€ who to notify about
      * department-scoped application activity.
      *
      * @return EloquentCollection<int, User>
@@ -354,7 +355,7 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Every active student in the given department — who to notify about
+     * Every active student in the given department Ã¢â‚¬â€ who to notify about
      * department-wide news such as a new timetable.
      *
      * @return EloquentCollection<int, User>
