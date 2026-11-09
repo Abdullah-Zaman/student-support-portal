@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Enums\RoleName;
 use App\Http\Middleware\RequireAnnouncementAcknowledgement;
 use App\Http\Middleware\RequireOnboarding;
+use App\Livewire\Attributes\IgnoreRepeatedSubmit;
 use App\Models\User;
 use App\Policies\ActivityPolicy;
 use App\Support\BrandedMailMessage;
@@ -33,6 +34,8 @@ use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
+use function Livewire\on;
+
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -57,6 +60,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute((int) config('monitoring.browser_reports.per_minute_per_ip'))->by($request->ip()),
             Limit::perMinute((int) config('monitoring.browser_reports.per_minute_global'))->by('browser-reports'),
         ]);
+
+        on('exception', fn (object $target) => IgnoreRepeatedSubmit::releaseFor($target));
 
         Livewire::addPersistentMiddleware([RequireAnnouncementAcknowledgement::class, RequireOnboarding::class]);
 

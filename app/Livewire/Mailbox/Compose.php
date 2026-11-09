@@ -3,6 +3,8 @@
 namespace App\Livewire\Mailbox;
 
 use App\Jobs\SendMailboxDraft;
+use App\Livewire\Attributes\IgnoreRepeatedSubmit;
+use App\Livewire\Concerns\HasSubmitToken;
 use App\Models\User;
 use App\Support\Gmail\GmailMessageParser;
 use App\Support\Gmail\GmailNotConnected;
@@ -46,7 +48,7 @@ use Throwable;
 #[Title('Write an email')]
 class Compose extends Component
 {
-    use WithFileUploads;
+    use HasSubmitToken, WithFileUploads;
 
     #[Locked]
     public string $mode = OutgoingMailBuilder::MODE_NEW;
@@ -223,6 +225,7 @@ class Compose extends Component
      * Undo can still stop it and closing the tab does not. Returns whether
      * the countdown may start.
      */
+    #[IgnoreRepeatedSubmit]
     public function send(OutgoingMailBuilder $builder): bool
     {
         $this->guard();
