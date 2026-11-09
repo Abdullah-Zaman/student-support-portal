@@ -5,6 +5,7 @@ namespace App\Support\Monitoring;
 use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
 use App\Models\SystemAlert;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -133,7 +134,7 @@ class Alerts
         return mb_substr($text, 0, 200);
     }
 
-    private static function resolveWhere($query, string $resolution): void
+    private static function resolveWhere(Builder $query, string $resolution): void
     {
         try {
             $updated = $query->whereNull('resolved_at')->update([
