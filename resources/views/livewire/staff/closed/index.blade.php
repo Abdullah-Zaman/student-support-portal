@@ -99,7 +99,7 @@
                                         <label class="sr-only" for="keep-visible-{{ $application->id }}">{{ __('Keep :number visible for', ['number' => $application->application_no]) }}</label>
                                         <select
                                             id="keep-visible-{{ $application->id }}"
-                                            x-on:change="if ($event.target.value) { $wire.chooseKeepVisible({{ $application->id }}, $event.target.value); $event.target.value = '' }"
+                                            x-on:change="if ($event.target.value) { $wire.chooseKeepVisible('{{ $application->ulid }}', $event.target.value); $event.target.value = '' }"
                                             class="min-h-11 rounded-lg border border-border-input bg-white px-3 text-sm text-ink-soft"
                                             data-test="keep-visible-select"
                                         >

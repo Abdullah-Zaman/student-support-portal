@@ -130,10 +130,10 @@
                         @unless ($verification?->isApproved())
                             <div class="flex flex-wrap gap-2">
                                 @if ($verification?->hasCardFile())
-                                    <flux:button size="sm" variant="primary" wire:click="startVerificationAction('approve', {{ $student->id }})" data-test="approve-verification">{{ __('Approve') }}</flux:button>
-                                    <flux:button size="sm" variant="danger" wire:click="startVerificationAction('reject', {{ $student->id }})" data-test="reject-verification">{{ __('Reject') }}</flux:button>
+                                    <flux:button size="sm" variant="primary" wire:click="startVerificationAction('approve', '{{ $student->ulid }}')" data-test="approve-verification">{{ __('Approve') }}</flux:button>
+                                    <flux:button size="sm" variant="danger" wire:click="startVerificationAction('reject', '{{ $student->ulid }}')" data-test="reject-verification">{{ __('Reject') }}</flux:button>
                                 @endif
-                                <flux:button size="sm" wire:click="startVerificationAction('without_card', {{ $student->id }})" data-test="verify-without-card">{{ __('Verify without card') }}</flux:button>
+                                <flux:button size="sm" wire:click="startVerificationAction('without_card', '{{ $student->ulid }}')" data-test="verify-without-card">{{ __('Verify without card') }}</flux:button>
                             </div>
                         @endunless
                     </div>

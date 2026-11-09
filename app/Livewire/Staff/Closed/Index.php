@@ -57,7 +57,7 @@ class Index extends Component
     #[Url]
     public string $date_to = '';
 
-    public ?int $pendingApplicationId = null;
+    public ?string $pendingApplicationId = null;
 
     public string $pendingPeriod = '';
 
@@ -82,7 +82,7 @@ class Index extends Component
     /**
      * Step one of "Keep visible": remember the choice and ask to confirm.
      */
-    public function chooseKeepVisible(int $applicationId, string $period): void
+    public function chooseKeepVisible(string $applicationId, string $period): void
     {
         $this->authorizeKeepVisible($applicationId, $period);
 
@@ -98,7 +98,7 @@ class Index extends Component
      */
     public function saveKeepVisible(): void
     {
-        $application = $this->authorizeKeepVisible((int) $this->pendingApplicationId, $this->pendingPeriod);
+        $application = $this->authorizeKeepVisible((string) $this->pendingApplicationId, $this->pendingPeriod);
         $period = ClosedVisibilityPeriod::from($this->pendingPeriod);
         $user = Auth::user();
         $visibleUntil = $period->visibleUntil();
@@ -133,9 +133,9 @@ class Index extends Component
      * department's or an unforwarded id is a 404), then check the policy
      * and the period against the allowed values.
      */
-    private function authorizeKeepVisible(int $applicationId, string $period): Application
+    private function authorizeKeepVisible(string $applicationId, string $period): Application
     {
-        $application = $this->scopedQuery()->findOrFail($applicationId);
+        $application = $this->scopedQuery()->where('ulid', $applicationId)->firstOrFail();
 
         $this->authorize('keepVisible', $application);
 
@@ -265,7 +265,7 @@ class Index extends Component
     #[Computed]
     public function pendingApplication(): ?Application
     {
-        return $this->pendingApplicationId === null ? null : $this->scopedQuery()->find($this->pendingApplicationId);
+        return $this->pendingApplicationId === null ? null : $this->scopedQuery()->where('ulid', $this->pendingApplicationId)->first();
     }
 
     public function render(): View

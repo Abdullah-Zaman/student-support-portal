@@ -16,13 +16,13 @@ use Illuminate\Support\Facades\Auth;
  */
 trait ReviewsStudentVerifications
 {
-    public ?int $verificationStudentId = null;
+    public ?string $verificationStudentId = null;
 
     public string $verificationAction = '';
 
     public string $verificationReason = '';
 
-    public function startVerificationAction(string $action, int $studentId): void
+    public function startVerificationAction(string $action, string $studentId): void
     {
         abort_unless(in_array($action, ['approve', 'reject', 'without_card'], true), 422);
 
@@ -31,7 +31,7 @@ trait ReviewsStudentVerifications
 
         $this->authorize('review', $verification ?? new StudentVerification(['student_id' => $student->id]));
 
-        $this->verificationStudentId = $student->id;
+        $this->verificationStudentId = $student->ulid;
         $this->verificationAction = $action;
         $this->verificationReason = '';
         $this->resetErrorBag('verificationReason');
@@ -74,8 +74,8 @@ trait ReviewsStudentVerifications
      */
     protected function verificationReviewed(): void {}
 
-    private function reviewableStudent(int $studentId): Student
+    private function reviewableStudent(string $studentId): Student
     {
-        return Student::query()->with('user')->findOrFail($studentId);
+        return Student::query()->with('user')->where('ulid', $studentId)->firstOrFail();
     }
 }

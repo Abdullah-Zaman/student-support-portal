@@ -44,7 +44,7 @@
                                 <div class="font-semibold text-ink">{{ $student->user->name }}</div>
                                 <div class="text-sm text-muted">{{ $student->registration_no }}</div>
                             </div>
-                            <flux:button size="sm" wire:click="stopStudent({{ $student->id }})">{{ __('Stop emails') }}</flux:button>
+                            <flux:button size="sm" wire:click="stopStudent('{{ $student->ulid }}')">{{ __('Stop emails') }}</flux:button>
                         </li>
                     @endforeach
                 </ul>
@@ -60,7 +60,7 @@
                         <div class="font-semibold text-ink">{{ $student->user->name }}</div>
                         <div class="text-sm text-muted">{{ $student->registration_no }} · {{ __('stopped :when', ['when' => $student->emails_stopped_at->diffForHumans()]) }}</div>
                     </div>
-                    <flux:button size="sm" variant="ghost" wire:click="resumeStudent({{ $student->id }})">{{ __('Turn back on') }}</flux:button>
+                    <flux:button size="sm" variant="ghost" wire:click="resumeStudent('{{ $student->ulid }}')">{{ __('Turn back on') }}</flux:button>
                 </li>
             @empty
                 <li class="border-t border-border-soft px-[22px] py-3 text-sm text-subtle">{{ __('No student has their emails stopped.') }}</li>

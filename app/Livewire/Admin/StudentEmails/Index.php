@@ -132,7 +132,7 @@ class Index extends Component
             ->get();
     }
 
-    public function stopStudent(int $studentId): void
+    public function stopStudent(string $studentId): void
     {
         $student = $this->findStudent($studentId);
 
@@ -143,7 +143,7 @@ class Index extends Component
         Flux::toast(variant: 'success', text: __('Emails to :name are stopped.', ['name' => $student->user->name]));
     }
 
-    public function resumeStudent(int $studentId): void
+    public function resumeStudent(string $studentId): void
     {
         $student = $this->findStudent($studentId);
 
@@ -225,13 +225,13 @@ class Index extends Component
             ->findOrFail($senderId);
     }
 
-    private function findStudent(int $studentId): Student
+    private function findStudent(string $studentId): Student
     {
         $this->authorize('manage-student-emails');
 
         return Student::query()
             ->with('user')
             ->whereHas('user', fn ($users) => $users->where('department_id', $this->departmentId()))
-            ->findOrFail($studentId);
+            ->where('ulid', $studentId)->firstOrFail();
     }
 }
