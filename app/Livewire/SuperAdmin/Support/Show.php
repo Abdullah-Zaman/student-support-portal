@@ -2,6 +2,7 @@
 
 namespace App\Livewire\SuperAdmin\Support;
 
+use App\Actions\Support\MarkSupportRepliesRead;
 use App\Actions\Support\UpdateSupportRequest;
 use App\Models\SupportRequest;
 use Flux\Flux;
@@ -25,12 +26,14 @@ class Show extends Component
 
     public string $note = '';
 
-    public function mount(SupportRequest $supportRequest): void
+    public function mount(SupportRequest $supportRequest, MarkSupportRepliesRead $markRead): void
     {
         $this->authorize('manage', SupportRequest::class);
         $this->authorize('view', $supportRequest);
 
-        $this->supportRequest = $supportRequest->load(['reporter', 'attachments', 'application', 'student.user', 'resolver']);
+        $markRead->handle(Auth::user(), $supportRequest);
+
+        $this->supportRequest = $supportRequest->load(['reporter', 'attachments', 'application', 'student.user', 'resolver', 'messages.sender']);
         $this->note = (string) $supportRequest->resolution_note;
     }
 
@@ -52,6 +55,7 @@ class Show extends Component
         ]);
 
         $updateSupportRequest->reply($this->supportRequest, Auth::user(), $validated['note']);
+        $this->supportRequest->load('messages.sender');
 
         Flux::toast(variant: 'success', text: __('Reply saved. The reporter was told.'));
     }

@@ -35,6 +35,7 @@ class UpdateSupportRequest
     public function reply(SupportRequest $supportRequest, User $actor, string $note): SupportRequest
     {
         $supportRequest->update(['resolution_note' => trim($note)]);
+        $supportRequest->messages()->create(['sender_id' => $actor->id, 'body' => trim($note)]);
 
         activity()
             ->causedBy($actor)

@@ -116,4 +116,5 @@
             </aside>
         </div>
     </div>
+    <livewire:support.reply-popup />
 </x-layouts::admin>

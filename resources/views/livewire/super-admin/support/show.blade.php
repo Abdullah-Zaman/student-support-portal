@@ -22,6 +22,10 @@
                 @endif
             </x-panel>
 
+            <x-panel :title="__('Conversation')">
+                <x-support-thread :messages="$supportRequest->messages" :viewer="auth()->user()" />
+            </x-panel>
+
             <x-panel :title="__('Reply and resolution')">
                 <div class="flex flex-col gap-3 px-[22px] py-4">
                     @if ($supportRequest->isResolved())

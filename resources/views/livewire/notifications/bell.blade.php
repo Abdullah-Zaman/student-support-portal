@@ -1,4 +1,4 @@
-<div>
+<div wire:poll.15s.visible>
     <flux:dropdown position="bottom" align="end">
         <button
             type="button"

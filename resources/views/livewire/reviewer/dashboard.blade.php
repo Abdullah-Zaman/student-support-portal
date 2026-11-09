@@ -49,4 +49,5 @@
             <x-empty-note>{{ __('Nothing has been forwarded to you yet.') }}</x-empty-note>
         @endforelse
     </x-panel>
+    <livewire:support.reply-popup />
 </div>

@@ -17,7 +17,6 @@
             ->whereHas('student.user', fn ($query) => $query->where('department_id', auth()->user()->department_id))
             ->count()
         : 0;
-    $openSupportCount = $isSuperAdmin ? \App\Models\SupportRequest::query()->where('status', \App\Enums\SupportRequestStatus::Open)->count() : 0;
     $applicationsNavCount = match (true) {
         $isReviewer && auth()->user() && app()->bound('reviewer.awaiting.'.auth()->id()) => app('reviewer.awaiting.'.auth()->id()),
         $isReviewer && auth()->user() => \App\Models\Application::query()->forwardedTo(auth()->user())->unfinished()
@@ -94,7 +93,7 @@
                         :class="$navItemClass"
                         data-test="sidebar-contact-super-admin"
                     >
-                        {{ __('Help & Support') }}
+                        <livewire:support.sidebar-count :label="__('Help & Support')" />
                     </flux:sidebar.item>
 
                     <flux:sidebar.item
@@ -152,7 +151,7 @@
                         :class="$navItemClass"
                         data-test="sidebar-support-requests"
                     >
-                        <span class="flex items-center gap-2">{{ __('Support requests') }}<x-sidebar-count :count="$openSupportCount" /></span>
+                        <livewire:support.sidebar-count :label="__('Support requests')" />
                     </flux:sidebar.item>
 
                     @can('createTest', \App\Models\User::class)

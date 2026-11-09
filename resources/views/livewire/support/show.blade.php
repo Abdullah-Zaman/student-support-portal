@@ -31,14 +31,25 @@
         @endif
     </x-panel>
 
-    <x-panel :title="__('Super Admin\'s reply')">
-        @if (filled($supportRequest->resolution_note))
-            <p class="m-0 px-[22px] py-4 text-sm leading-relaxed whitespace-pre-line text-ink-soft" data-test="support-resolution-note">{{ $supportRequest->resolution_note }}</p>
+    <x-panel :title="__('Conversation with the Super Admin')">
+        <x-support-thread :messages="$supportRequest->messages" :viewer="auth()->user()" />
+
+        @if ($supportRequest->messages->isEmpty() && ! $supportRequest->isResolved() && filled($supportRequest->resolution_note))
+            <p class="m-0 border-t border-border-soft px-[22px] py-3 text-sm whitespace-pre-line text-ink-soft">{{ $supportRequest->resolution_note }}</p>
+        @endif
+
+        @if ($supportRequest->isResolved())
+            <p class="m-0 border-t border-border-soft px-[22px] py-3 text-sm text-ink-soft" data-test="support-resolution-note">{{ $supportRequest->resolution_note }}</p>
             @if ($supportRequest->resolved_at)
                 <p class="m-0 border-t border-border-soft px-[22px] py-3 text-[13px] text-subtle">{{ __('Resolved :time', ['time' => $supportRequest->resolved_at->format('j M Y, g:i A')]) }}</p>
             @endif
         @else
-            <p class="m-0 px-[22px] py-4 text-sm text-subtle">{{ __('No reply yet. You will be notified when the Super Admin responds.') }}</p>
+            <div class="flex flex-col gap-3 border-t border-border-soft px-[22px] py-4">
+                <flux:textarea wire:model="reply" :label="__('Your reply')" rows="3" maxlength="2000" />
+                <div class="flex justify-end">
+                    <flux:button variant="primary" icon="paper-airplane" wire:click="sendReply" wire:loading.attr="disabled" wire:target="sendReply" data-test="support-staff-reply">{{ __('Send reply') }}</flux:button>
+                </div>
+            </div>
         @endif
     </x-panel>
 </div>

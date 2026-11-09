@@ -96,6 +96,14 @@ class SupportRequest extends Model
     }
 
     /**
+     * @return HasMany<SupportRequestMessage, $this>
+     */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(SupportRequestMessage::class)->oldest('id');
+    }
+
+    /**
      * A reporter's own requests.
      *
      * @param  Builder<self>  $query

@@ -15,7 +15,7 @@ use Illuminate\Notifications\Notification;
 /**
  * The Super Admin is told, in the portal and by email, when a staff
  * member opens a support request. The email names the reporter and the
- * subject only; the message itself stays in the portal.
+ * category only (no subject, message or student data); the rest stays in the portal.
  */
 class SupportRequestCreated extends Notification implements ShouldQueue
 {
@@ -36,7 +36,7 @@ class SupportRequestCreated extends Notification implements ShouldQueue
     {
         $message = (new MailMessage)
             ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
-            ->line($this->message())
+            ->line(__(':name sent a new support request.', ['name' => $this->supportRequest->reporter->name]))
             ->line(__('Category: :category', ['category' => __($this->supportRequest->category->label())]))
             ->action(__('Open support request'), $this->url());
 

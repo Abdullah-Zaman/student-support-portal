@@ -47,4 +47,13 @@ class SupportRequestPolicy
     {
         return $user->hasRole(RoleName::SuperAdmin->value) && ! $request->isResolved();
     }
+
+    /**
+     * Reply on the conversation: the reporter or the Super Admin, until
+     * the request is resolved.
+     */
+    public function reply(User $user, SupportRequest $request): bool
+    {
+        return $this->view($user, $request) && ! $request->isResolved();
+    }
 }
