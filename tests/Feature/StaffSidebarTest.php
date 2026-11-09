@@ -4,6 +4,7 @@ use App\Enums\ApplicationStatus;
 use App\Models\Application;
 use App\Models\Department;
 use App\Models\SupportRequest;
+use App\Models\SupportRequestMessage;
 
 beforeEach(function () {
     createRoles();
@@ -25,7 +26,8 @@ test('every staff role renders the shared count badge and no red badge in the si
         expect(str($html)->between('<ui-sidebar', '</ui-sidebar>')->toString())->not->toContain('bg-red-600');
     }
 
-    SupportRequest::factory()->create(['reporter_id' => $admin->id]);
+    $request = SupportRequest::factory()->create(['reporter_id' => $admin->id]);
+    SupportRequestMessage::factory()->create(['support_request_id' => $request->id, 'sender_id' => $admin->id]);
 
     $this->actingAs(createSuperAdmin())->get(route('super-admin.dashboard'))
         ->assertOk()

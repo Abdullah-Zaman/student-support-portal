@@ -75,4 +75,22 @@ enum AlertType: string
             self::JsError, self::LivewireError,
         ], true);
     }
+
+    /**
+     * The filter group on the System health page, or null for a type that
+     * only appears unfiltered.
+     */
+    public function group(): ?string
+    {
+        return match ($this) {
+            self::ServerError, self::FailedJob, self::JsError, self::LivewireError, self::ErrorRate, self::SlowPages => 'errors',
+            self::EmailFailures, self::SenderQuota => 'emails',
+            self::FailedLogins, self::RateLimited, self::RepeatedForbidden, self::MailboxSendSpike => 'security',
+            self::StaffGmailSendFailed, self::GmailBroken, self::GmailTokenExpiring => 'gmail',
+            self::Scheduler, self::QueueAge, self::Disk => 'scheduler',
+            self::CspViolation => 'csp',
+            self::InsightsRebuild => 'insights',
+            self::SupportOpen => null,
+        };
+    }
 }

@@ -59,6 +59,7 @@ use App\Livewire\SuperAdmin\Reviewers\Index as SuperAdminReviewersIndex;
 use App\Livewire\SuperAdmin\Settings\Edit as SuperAdminSettingsEdit;
 use App\Livewire\SuperAdmin\Support\Index as SuperAdminSupportIndex;
 use App\Livewire\SuperAdmin\Support\Show as SuperAdminSupportShow;
+use App\Livewire\SuperAdmin\SystemHealth as SuperAdminSystemHealth;
 use App\Livewire\SuperAdmin\Users\CreateTest as SuperAdminCreateTestUser;
 use App\Livewire\Support\Create as SupportCreate;
 use App\Livewire\Support\Index as SupportIndex;
@@ -234,6 +235,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
         Route::livewire('reviewers', SuperAdminReviewersIndex::class)->name('reviewers.index');
         Route::livewire('test-users/create', SuperAdminCreateTestUser::class)->name('test-users.create');
 
+        Route::livewire('system-health', SuperAdminSystemHealth::class)->name('system-health');
         Route::livewire('support-requests', SuperAdminSupportIndex::class)->name('support.index');
         Route::livewire('support-requests/{supportRequest}', SuperAdminSupportShow::class)->name('support.show');
 

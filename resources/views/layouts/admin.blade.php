@@ -24,6 +24,8 @@
         ! $isSuperAdmin && auth()->user() => \App\Models\Application::query()->where('status', \App\Enums\ApplicationStatus::Submitted)->count(),
         default => 0,
     };
+    $criticalAlertCount = $isSuperAdmin ? \App\Models\SystemAlert::query()->unresolved()->where('severity', \App\Enums\AlertSeverity::Critical->value)->count() : 0;
+    $hasNavSearch = $isSuperAdmin || $staffRole === \App\Enums\RoleName::AdminOfficer;
     $navItemClass = 'h-9! rounded-lg! px-3! text-white/85! data-current:border-transparent! data-current:bg-white/22! data-current:font-semibold! data-current:text-white! data-current:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.28)] hover:text-white! hover:bg-white/10!';
 @endphp
 
@@ -43,6 +45,10 @@
 
             <flux:sidebar.nav class="gap-0.5">
                 <span class="px-3 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-white/60 uppercase">{{ __('Workspace') }}</span>
+
+                @if ($hasNavSearch)
+                    <x-nav-search />
+                @endif
 
                 <flux:sidebar.item icon="layout-grid" :href="route($dashboardRoute)" :current="request()->routeIs($dashboardRoute)" wire:navigate :class="$navItemClass">
                     {{ __('Dashboard') }}
@@ -152,6 +158,17 @@
                         data-test="sidebar-support-requests"
                     >
                         <livewire:support.sidebar-count :label="__('Support requests')" />
+                    </flux:sidebar.item>
+
+                    <flux:sidebar.item
+                        icon="heart"
+                        :href="route('super-admin.system-health')"
+                        :current="request()->routeIs('super-admin.system-health')"
+                        wire:navigate
+                        :class="$navItemClass"
+                        data-test="sidebar-system-health"
+                    >
+                        <span class="flex items-center gap-2">{{ __('System health') }}@if ($criticalAlertCount > 0)<span class="ms-auto inline-flex min-h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold leading-none text-white tabular-nums" data-test="critical-alert-count" aria-label="{{ trans_choice('{1} :count critical alert|[2,*] :count critical alerts', $criticalAlertCount) }}">{{ $criticalAlertCount > 99 ? '99+' : $criticalAlertCount }}</span>@endif</span>
                     </flux:sidebar.item>
 
                     @can('createTest', \App\Models\User::class)

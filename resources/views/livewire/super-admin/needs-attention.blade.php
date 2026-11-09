@@ -4,6 +4,7 @@
             <x-slot:actions>
                 <span class="flex items-center gap-3">
                     <span class="text-[13px] text-subtle" data-test="needs-attention-updated">{{ __('Last updated :time', ['time' => \Carbon\CarbonImmutable::parse($this->alerts['generated_at'])->timezone(config('app.timezone'))->format('H:i')]) }}</span>
+                    <a href="{{ route('super-admin.system-health') }}" wire:navigate class="text-sm font-semibold text-plum-link" data-test="needs-attention-view-all">{{ __('View all') }}</a>
                     <button type="button" wire:click="refresh" class="text-sm font-semibold text-plum-link" data-test="needs-attention-refresh">{{ __('Refresh') }}</button>
                 </span>
             </x-slot:actions>
