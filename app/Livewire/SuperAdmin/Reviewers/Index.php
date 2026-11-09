@@ -32,7 +32,7 @@ class Index extends Component
 {
     use WithPagination;
 
-    public ?int $editing_id = null;
+    public ?string $editing_id = null;
 
     public string $role = '';
 
@@ -91,12 +91,12 @@ class Index extends Component
         $this->modal('reviewer-form')->show();
     }
 
-    public function startEdit(int $id): void
+    public function startEdit(string $id): void
     {
         $reviewer = $this->findReviewer($id);
         $this->authorize('update', $reviewer);
 
-        $this->editing_id = $reviewer->id;
+        $this->editing_id = $reviewer->ulid;
         $this->role = $reviewer->hasRole(RoleName::Dean->value) ? RoleName::Dean->value : RoleName::Hod->value;
         $this->name = $reviewer->name;
         $this->email = $reviewer->email;
@@ -180,7 +180,7 @@ class Index extends Component
         Flux::toast(variant: 'success', text: $this->editing_id ? __('Account updated.') : __('Account created and invitation sent.'));
     }
 
-    public function resendInvitation(int $id): void
+    public function resendInvitation(string $id): void
     {
         $reviewer = $this->findReviewer($id);
         $this->authorize('update', $reviewer);
@@ -195,7 +195,7 @@ class Index extends Component
         Flux::toast(variant: 'success', text: __('Invitation sent again. The old link no longer works.'));
     }
 
-    public function suspend(int $id): void
+    public function suspend(string $id): void
     {
         $reviewer = $this->findReviewer($id);
         $this->authorize('suspend', $reviewer);
@@ -210,13 +210,13 @@ class Index extends Component
         Flux::toast(variant: 'success', text: __('Account suspended.'));
     }
 
-    public function setMailbox(int $id, bool $enable, SetMailboxAccess $setMailboxAccess): void
+    public function setMailbox(string $id, bool $enable, SetMailboxAccess $setMailboxAccess): void
     {
         $reviewer = $enable
             ? $this->findReviewer($id)
             : User::query()->where(fn ($query) => $query
                 ->where('mailbox_enabled', true)
-                ->orWhereHas('googleAccount'))->findOrFail($id);
+                ->orWhereHas('googleAccount'))->where('ulid', $id)->firstOrFail();
         $this->authorize('toggleMailbox', [$reviewer, $enable]);
 
         $revoked = $setMailboxAccess->handle(auth()->user(), $reviewer, $enable);
@@ -232,7 +232,7 @@ class Index extends Component
         }
     }
 
-    public function reactivate(int $id): void
+    public function reactivate(string $id): void
     {
         $reviewer = $this->findReviewer($id);
         $this->authorize('reactivate', $reviewer);
@@ -278,9 +278,9 @@ class Index extends Component
         };
     }
 
-    private function findReviewer(int $id): User
+    private function findReviewer(string $id): User
     {
-        return User::query()->role([RoleName::Hod->value, RoleName::Dean->value])->findOrFail($id);
+        return User::query()->role([RoleName::Hod->value, RoleName::Dean->value])->where('ulid', $id)->firstOrFail();
     }
 
     public function render(): View

@@ -25,7 +25,7 @@ class Index extends Component
 {
     use WithPagination;
 
-    public ?int $editing_id = null;
+    public ?string $editing_id = null;
 
     public string $name = '';
 
@@ -70,12 +70,12 @@ class Index extends Component
         $this->modal('admin-officer-form')->show();
     }
 
-    public function startEdit(int $id): void
+    public function startEdit(string $id): void
     {
         $admin = $this->findAdmin($id);
         $this->authorize('update', $admin);
 
-        $this->editing_id = $admin->id;
+        $this->editing_id = $admin->ulid;
         $this->name = $admin->name;
         $this->email = $admin->email;
         $this->department_id = (string) $admin->department_id;
@@ -138,7 +138,7 @@ class Index extends Component
         Flux::toast(variant: 'success', text: $this->editing_id ? __('Admin Officer updated.') : __('Admin Officer created and invitation sent.'));
     }
 
-    public function resendInvitation(int $id): void
+    public function resendInvitation(string $id): void
     {
         $admin = $this->findAdmin($id);
         $this->authorize('update', $admin);
@@ -153,7 +153,7 @@ class Index extends Component
         Flux::toast(variant: 'success', text: __('Invitation sent again. The old link no longer works.'));
     }
 
-    public function suspend(int $id): void
+    public function suspend(string $id): void
     {
         $admin = $this->findAdmin($id);
         $this->authorize('suspend', $admin);
@@ -164,7 +164,7 @@ class Index extends Component
         Flux::toast(variant: 'success', text: __('Admin Officer suspended.'));
     }
 
-    public function reactivate(int $id): void
+    public function reactivate(string $id): void
     {
         $admin = $this->findAdmin($id);
         $this->authorize('reactivate', $admin);
@@ -175,9 +175,9 @@ class Index extends Component
         Flux::toast(variant: 'success', text: __('Admin Officer reactivated.'));
     }
 
-    private function findAdmin(int $id): User
+    private function findAdmin(string $id): User
     {
-        return User::query()->role(RoleName::AdminOfficer->value)->findOrFail($id);
+        return User::query()->role(RoleName::AdminOfficer->value)->where('ulid', $id)->firstOrFail();
     }
 
     public function render(): View

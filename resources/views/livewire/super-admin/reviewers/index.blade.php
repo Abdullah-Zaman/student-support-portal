@@ -47,10 +47,10 @@
                                 </td>
                                 <td class="px-[22px] py-3.5 text-right">
                                     <div class="flex justify-end gap-2">
-                                        <flux:button variant="ghost" size="sm" wire:click="startEdit({{ $reviewer->id }})">{{ __('Edit') }}</flux:button>
+                                        <flux:button variant="ghost" size="sm" wire:click="startEdit('{{ $reviewer->ulid }}')">{{ __('Edit') }}</flux:button>
 
                                         @if ($reviewer->invitationStatus() !== null)
-                                            <flux:button variant="ghost" size="sm" wire:click="resendInvitation({{ $reviewer->id }})">{{ __('Resend invitation') }}</flux:button>
+                                            <flux:button variant="ghost" size="sm" wire:click="resendInvitation('{{ $reviewer->ulid }}')">{{ __('Resend invitation') }}</flux:button>
                                         @endif
 
                                         @if ($reviewer->mailbox_enabled)
@@ -60,7 +60,7 @@
                                                 :text="__('Their Gmail access is revoked at Google and deleted from the portal.')"
                                                 :confirmLabel="__('Turn off')"
                                                 variant="danger"
-                                                :confirmAction="'setMailbox('.$reviewer->id.', false)'"
+                                                :confirmAction="'setMailbox(\''.$reviewer->ulid.'\', false)'"
                                             >
                                                 <x-slot:trigger>
                                                     <flux:button variant="ghost" size="sm">{{ __('Mailbox: on') }}</flux:button>
@@ -72,7 +72,7 @@
                                                 :heading="__('Turn on the mailbox?')"
                                                 :confirmLabel="__('Turn on')"
                                                 variant="primary"
-                                                :confirmAction="'setMailbox('.$reviewer->id.', true)'"
+                                                :confirmAction="'setMailbox(\''.$reviewer->ulid.'\', true)'"
                                             >
                                                 <x-slot:trigger>
                                                     <flux:button variant="ghost" size="sm">{{ __('Mailbox: off') }}</flux:button>
@@ -86,7 +86,7 @@
                                                 :heading="__('Reactivate this account?')"
                                                 :confirmLabel="__('Reactivate')"
                                                 variant="primary"
-                                                :confirmAction="'reactivate('.$reviewer->id.')'"
+                                                :confirmAction="'reactivate(\''.$reviewer->ulid.'\')'"
                                             >
                                                 <x-slot:trigger>
                                                     <flux:button variant="ghost" size="sm">{{ __('Reactivate') }}</flux:button>
@@ -99,7 +99,7 @@
                                                 :text="__('They will be logged out immediately. Applications can no longer be forwarded to them.')"
                                                 :confirmLabel="__('Suspend')"
                                                 variant="danger"
-                                                :confirmAction="'suspend('.$reviewer->id.')'"
+                                                :confirmAction="'suspend(\''.$reviewer->ulid.'\')'"
                                             >
                                                 <x-slot:trigger>
                                                     <flux:button variant="ghost" size="sm">{{ __('Suspend') }}</flux:button>

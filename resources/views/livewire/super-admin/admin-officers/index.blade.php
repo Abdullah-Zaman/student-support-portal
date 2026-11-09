@@ -40,10 +40,10 @@
                                 </td>
                                 <td class="px-[22px] py-3.5 text-right">
                                     <div class="flex justify-end gap-2">
-                                        <flux:button variant="ghost" size="sm" wire:click="startEdit({{ $admin->id }})">{{ __('Edit') }}</flux:button>
+                                        <flux:button variant="ghost" size="sm" wire:click="startEdit('{{ $admin->ulid }}')">{{ __('Edit') }}</flux:button>
 
                                         @if ($admin->invitationStatus() !== null)
-                                            <flux:button variant="ghost" size="sm" wire:click="resendInvitation({{ $admin->id }})">{{ __('Resend invitation') }}</flux:button>
+                                            <flux:button variant="ghost" size="sm" wire:click="resendInvitation('{{ $admin->ulid }}')">{{ __('Resend invitation') }}</flux:button>
                                         @endif
 
                                         @if ($admin->status->value === 'suspended')
@@ -52,7 +52,7 @@
                                                 :heading="__('Reactivate this Admin Officer?')"
                                                 :confirmLabel="__('Reactivate')"
                                                 variant="primary"
-                                                :confirmAction="'reactivate('.$admin->id.')'"
+                                                :confirmAction="'reactivate(\''.$admin->ulid.'\')'"
                                             >
                                                 <x-slot:trigger>
                                                     <flux:button variant="ghost" size="sm">{{ __('Reactivate') }}</flux:button>
@@ -65,7 +65,7 @@
                                                 :text="__('They will be logged out immediately and unable to log in until reactivated.')"
                                                 :confirmLabel="__('Suspend')"
                                                 variant="danger"
-                                                :confirmAction="'suspend('.$admin->id.')'"
+                                                :confirmAction="'suspend(\''.$admin->ulid.'\')'"
                                             >
                                                 <x-slot:trigger>
                                                     <flux:button variant="ghost" size="sm">{{ __('Suspend') }}</flux:button>
