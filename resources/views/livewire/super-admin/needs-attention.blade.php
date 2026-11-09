@@ -35,7 +35,7 @@
                             @if ($alert['href'])
                                 <flux:button :href="$alert['href']" variant="ghost" size="sm" wire:navigate>{{ __('Open') }}</flux:button>
                             @endif
-                            <flux:button variant="ghost" size="sm" wire:click="resolve({{ $alert['id'] }})" data-test="alert-resolve">{{ __('Mark resolved') }}</flux:button>
+                            <flux:button variant="ghost" size="sm" wire:click="resolve('{{ $alert['id'] }}')" data-test="alert-resolve">{{ __('Mark resolved') }}</flux:button>
                         </div>
                     </li>
                 @endforeach

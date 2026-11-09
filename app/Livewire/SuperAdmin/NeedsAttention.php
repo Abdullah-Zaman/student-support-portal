@@ -34,7 +34,7 @@ class NeedsAttention extends Component
     }
 
     /**
-     * @return array{rows: list<array{id: int, type: string, label: string, critical: bool, summary: string, occurrences: int, last_seen: string, href: string|null}>, total: int, critical: int, generated_at: string}
+     * @return array{rows: list<array{id: string, type: string, label: string, critical: bool, summary: string, occurrences: int, last_seen: string, href: string|null}>, total: int, critical: int, generated_at: string}
      */
     #[Computed]
     public function alerts(): array
@@ -50,7 +50,7 @@ class NeedsAttention extends Component
                 ->limit(self::LIMIT)
                 ->get()
                 ->map(fn (SystemAlert $alert): array => [
-                    'id' => $alert->id,
+                    'id' => $alert->ulid,
                     'type' => $alert->type->value,
                     'label' => $alert->type->label(),
                     'critical' => $alert->isCritical(),
@@ -72,9 +72,9 @@ class NeedsAttention extends Component
         unset($this->alerts);
     }
 
-    public function resolve(int $alertId): void
+    public function resolve(string $alertId): void
     {
-        $alert = SystemAlert::query()->findOrFail($alertId);
+        $alert = SystemAlert::query()->where('ulid', $alertId)->firstOrFail();
 
         $this->authorize('update', $alert);
 
@@ -85,13 +85,13 @@ class NeedsAttention extends Component
             text: __('Alert marked as resolved.'),
             duration: 8000,
             variant: 'success',
-            action: ['label' => __('Undo'), 'event' => 'undo-alert-resolve', 'params' => ['id' => $alert->id]],
+            action: ['label' => __('Undo'), 'event' => 'undo-alert-resolve', 'params' => ['id' => $alert->ulid]],
         );
     }
 
-    public function reopen(int $alertId): void
+    public function reopen(string $alertId): void
     {
-        $alert = SystemAlert::query()->findOrFail($alertId);
+        $alert = SystemAlert::query()->where('ulid', $alertId)->firstOrFail();
 
         $this->authorize('update', $alert);
 

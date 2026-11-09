@@ -65,9 +65,9 @@ class SystemHealth extends Component
         $this->resetPage();
     }
 
-    public function resolve(int $alertId): void
+    public function resolve(string $alertId): void
     {
-        $alert = SystemAlert::query()->findOrFail($alertId);
+        $alert = SystemAlert::query()->where('ulid', $alertId)->firstOrFail();
 
         $this->authorize('update', $alert);
 
@@ -78,13 +78,13 @@ class SystemHealth extends Component
             text: __('Alert marked as resolved.'),
             duration: 8000,
             variant: 'success',
-            action: ['label' => __('Undo'), 'event' => 'undo-alert-resolve', 'params' => ['id' => $alert->id]],
+            action: ['label' => __('Undo'), 'event' => 'undo-alert-resolve', 'params' => ['id' => $alert->ulid]],
         );
     }
 
-    public function reopen(int $alertId): void
+    public function reopen(string $alertId): void
     {
-        $alert = SystemAlert::query()->findOrFail($alertId);
+        $alert = SystemAlert::query()->where('ulid', $alertId)->firstOrFail();
 
         $this->authorize('update', $alert);
 

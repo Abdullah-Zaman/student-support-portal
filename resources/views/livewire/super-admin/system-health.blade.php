@@ -59,7 +59,7 @@
                             </p>
                         </div>
                         @unless ($alert->resolved_at)
-                            <flux:button variant="ghost" size="sm" wire:click="resolve({{ $alert->id }})" data-test="health-resolve">{{ __('Mark resolved') }}</flux:button>
+                            <flux:button variant="ghost" size="sm" wire:click="resolve('{{ $alert->ulid }}')" data-test="health-resolve">{{ __('Mark resolved') }}</flux:button>
                         @endunless
                     </li>
                 @endforeach
