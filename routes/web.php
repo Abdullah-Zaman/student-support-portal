@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\AnnouncementFileController;
 use App\Http\Controllers\ApplicationAttachmentController;
 use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Http\Controllers\BrowserReportController;
 use App\Http\Controllers\CorrespondenceAttachmentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MailboxAttachmentController;
@@ -213,6 +214,10 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value.'|'
         Route::livewire('new', SupportCreate::class)->name('create');
         Route::livewire('{supportRequest}', SupportShow::class)->name('show');
     });
+
+Route::post('monitoring/browser-report', BrowserReportController::class)
+    ->middleware('throttle:browser-reports')
+    ->name('monitoring.browser-report');
 
 Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
     ->prefix('super-admin')->name('super-admin.')

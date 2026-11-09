@@ -25,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => RoleOrPermissionMiddleware::class,
         ]);
 
+        $middleware->validateCsrfTokens(except: ['monitoring/browser-report']);
+
         $middleware->web(append: [SecurityHeaders::class, EnsureAccountIsActive::class, MonitorRequests::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

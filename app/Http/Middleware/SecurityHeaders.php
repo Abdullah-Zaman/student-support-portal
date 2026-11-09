@@ -93,6 +93,7 @@ class SecurityHeaders
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'",
+            'report-uri /monitoring/browser-report',
             ...$this->upgradeInsecureRequests(),
         ]);
     }
@@ -119,6 +120,7 @@ class SecurityHeaders
             "frame-ancestors 'none'",
             "base-uri 'none'",
             "form-action 'self'",
+            'report-uri /monitoring/browser-report',
             ...$this->upgradeInsecureRequests(),
         ]);
     }

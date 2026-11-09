@@ -64,7 +64,7 @@ return [
         'per_minute_global' => 120,
         'ignored_schemes' => [
             'chrome-extension', 'moz-extension', 'safari-extension', 'safari-web-extension',
-            'ms-browser-extension', 'edge-extension', 'webkit-masked-url', 'chrome', 'resource',
+            'ms-browser-extension', 'edge-extension', 'webkit-masked-url', 'chrome-untrusted',
         ],
     ],
 ];

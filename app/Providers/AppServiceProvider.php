@@ -16,7 +16,9 @@ use App\Support\Verification\TesseractCardTextReader;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Date;
@@ -25,6 +27,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
@@ -49,6 +52,11 @@ class AppServiceProvider extends ServiceProvider
         $this->configureMailSafety();
 
         Mail::extend('student-gmail', fn (): StudentGmailTransport => new StudentGmailTransport);
+
+        RateLimiter::for('browser-reports', fn (Request $request): array => [
+            Limit::perMinute((int) config('monitoring.browser_reports.per_minute_per_ip'))->by($request->ip()),
+            Limit::perMinute((int) config('monitoring.browser_reports.per_minute_global'))->by('browser-reports'),
+        ]);
 
         Livewire::addPersistentMiddleware([RequireAnnouncementAcknowledgement::class, RequireOnboarding::class]);
 
