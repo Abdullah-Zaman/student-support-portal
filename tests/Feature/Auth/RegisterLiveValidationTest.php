@@ -73,8 +73,8 @@ test('changing the registration number immediately rechecks an already-filled em
 
 test('changing the password immediately rechecks an already-filled confirmation', function () {
     Livewire::test(Register::class)
-        ->set('password', 'password')
-        ->set('password_confirmation', 'password')
+        ->set('password', 'quiet-river-42')
+        ->set('password_confirmation', 'quiet-river-42')
         ->call('blurred', 'password_confirmation')
         ->assertHasNoErrors(['password'])
         ->set('password', 'different-password')
@@ -87,8 +87,8 @@ test('the full registration form submits successfully', function () {
         ->set('program', 'BSSE')
         ->set('registration_no', 'SU92-BSSEM-F22-171')
         ->set('email', 'su92-bssem-f22-171@superior.edu.pk')
-        ->set('password', 'password')
-        ->set('password_confirmation', 'password')
+        ->set('password', 'quiet-river-42')
+        ->set('password_confirmation', 'quiet-river-42')
         ->call('register')
         ->assertHasNoErrors()
         ->assertRedirect(route('dashboard', absolute: false));

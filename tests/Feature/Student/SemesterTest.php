@@ -63,7 +63,7 @@ test('a batch in the future is refused at registration', function () {
     $this->post(route('register.store'), [
         'name' => 'Future Student', 'program' => 'BSSE', 'registration_no' => 'SU92-BSSEM-F27-171',
         'email' => 'su92-bssem-f27-171@superior.edu.pk',
-        'password' => 'password', 'password_confirmation' => 'password',
+        'password' => 'quiet-river-42', 'password_confirmation' => 'quiet-river-42',
     ])->assertSessionHasErrors('registration_no');
 
     expect(Student::query()->count())->toBe(0);
@@ -71,7 +71,7 @@ test('a batch in the future is refused at registration', function () {
     $this->post(route('register.store'), [
         'name' => 'Current Student', 'program' => 'BSSE', 'registration_no' => 'SU92-BSSEM-F26-171',
         'email' => 'su92-bssem-f26-171@superior.edu.pk',
-        'password' => 'password', 'password_confirmation' => 'password',
+        'password' => 'quiet-river-42', 'password_confirmation' => 'quiet-river-42',
     ])->assertSessionHasNoErrors();
 
     expect(Student::query()->sole()->current_semester)->toBe(1);

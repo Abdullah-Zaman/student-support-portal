@@ -24,8 +24,8 @@ function validRegistrationData(array $overrides = []): array
         'program' => 'BSSE',
         'registration_no' => 'SU92-BSSEM-F22-171',
         'email' => 'su92-bssem-f22-171@superior.edu.pk',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'quiet-river-42',
+        'password_confirmation' => 'quiet-river-42',
     ], $overrides);
 }
 

@@ -60,10 +60,10 @@ class GmailSender
     {
         $account = $this->prepare($sender, $email);
 
-        $response = $this->postDraft($this->accessToken($account), $email, $threadId);
+        $response = $this->guarded($account, fn () => $this->postDraft($this->accessToken($account), $email, $threadId));
 
         if ($response->status() === 401) {
-            $response = $this->postDraft($this->accessToken($account, forceRefresh: true), $email, $threadId);
+            $response = $this->guarded($account, fn () => $this->postDraft($this->accessToken($account, forceRefresh: true), $email, $threadId));
         }
 
         GmailRequestException::throwIfFailed($response);
@@ -118,10 +118,10 @@ class GmailSender
 
     private function deliver(GoogleAccount|StudentMailSender $account, Email $email, ?string $threadId): GmailSentMessage
     {
-        $response = $this->post($this->accessToken($account), $email, $threadId);
+        $response = $this->guarded($account, fn () => $this->post($this->accessToken($account), $email, $threadId));
 
         if ($response->status() === 401) {
-            $response = $this->post($this->accessToken($account, forceRefresh: true), $email, $threadId);
+            $response = $this->guarded($account, fn () => $this->post($this->accessToken($account, forceRefresh: true), $email, $threadId));
         }
 
         GmailRequestException::throwIfFailed($response);
@@ -129,6 +129,14 @@ class GmailSender
         $sentThreadId = $response->json('threadId');
 
         return new GmailSentMessage((string) $response->json('id'), is_string($sentThreadId) ? $sentThreadId : null);
+    }
+
+    /**
+     * @param  callable(): Response  $call
+     */
+    private function guarded(GoogleAccount|StudentMailSender $account, callable $call): Response
+    {
+        return app(GmailCircuitBreaker::class)->guard($account, $call);
     }
 
     /**

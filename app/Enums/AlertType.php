@@ -17,6 +17,7 @@ enum AlertType: string
     case StaffGmailSendFailed = 'staff_gmail_send_failed';
     case GmailBroken = 'gmail_broken';
     case GmailTokenExpiring = 'gmail_token_expiring';
+    case GmailPaused = 'gmail_paused';
     case SupportOpen = 'support_open';
     case JsError = 'js_error';
     case LivewireError = 'livewire_error';
@@ -42,6 +43,7 @@ enum AlertType: string
             self::StaffGmailSendFailed => 'Staff Gmail send failed',
             self::GmailBroken => 'Gmail connection broken',
             self::GmailTokenExpiring => 'Gmail connection about to expire',
+            self::GmailPaused => 'Gmail calls paused',
             self::SupportOpen => 'Open Help & Support requests',
             self::JsError => 'Browser JavaScript error',
             self::LivewireError => 'Livewire request error',
@@ -86,7 +88,7 @@ enum AlertType: string
             self::ServerError, self::FailedJob, self::JsError, self::LivewireError, self::ErrorRate, self::SlowPages => 'errors',
             self::EmailFailures, self::SenderQuota => 'emails',
             self::FailedLogins, self::RateLimited, self::RepeatedForbidden, self::MailboxSendSpike => 'security',
-            self::StaffGmailSendFailed, self::GmailBroken, self::GmailTokenExpiring => 'gmail',
+            self::StaffGmailSendFailed, self::GmailBroken, self::GmailTokenExpiring, self::GmailPaused => 'gmail',
             self::Scheduler, self::QueueAge, self::Disk => 'scheduler',
             self::CspViolation => 'csp',
             self::InsightsRebuild => 'insights',

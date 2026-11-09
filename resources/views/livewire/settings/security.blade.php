@@ -24,6 +24,7 @@
                 type="password"
                 required
                 autocomplete="new-password"
+                :description="__('At least 10 characters. Common or breached passwords are not accepted.')"
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                 viewable
             />

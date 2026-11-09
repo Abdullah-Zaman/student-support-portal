@@ -40,8 +40,8 @@ function oldStudentData(array $overrides = []): array
         'program' => 'BSSE',
         'registration_no' => OLD_REGISTRATION_NO,
         'email' => OLD_EMAIL,
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'quiet-river-42',
+        'password_confirmation' => 'quiet-river-42',
         ...$overrides,
     ];
 }
@@ -139,7 +139,7 @@ test('the current program-based format keeps working without asking for a semest
     $this->post(route('register.store'), [
         'name' => 'Ayesha Khan', 'program' => 'BSSE', 'registration_no' => 'SU92-BSSEM-F22-171',
         'email' => 'su92-bssem-f22-171@superior.edu.pk',
-        'password' => 'password', 'password_confirmation' => 'password',
+        'password' => 'quiet-river-42', 'password_confirmation' => 'quiet-river-42',
     ])->assertSessionHasNoErrors();
 
     expect(Student::query()->sole()->is_alumni)->toBeFalse();
@@ -190,7 +190,7 @@ test('no email outside superior.edu.pk is accepted, for the current or an additi
     $this->post(route('register.store'), oldStudentData(['email' => $email]))->assertSessionHasErrors('email');
     $this->post(route('register.store'), [
         'name' => 'Ayesha Khan', 'program' => 'BSSE', 'registration_no' => 'SU92-BSSEM-F22-171',
-        'email' => $email, 'password' => 'password', 'password_confirmation' => 'password',
+        'email' => $email, 'password' => 'quiet-river-42', 'password_confirmation' => 'quiet-river-42',
     ])->assertSessionHasErrors('email');
 
     expect(User::query()->count())->toBe(0);
@@ -317,7 +317,7 @@ test('the Super Admin marks an email verified, which activates the student, and 
     expect($superAdmin->can('markEmailVerified', $user->student->refresh()))->toBeFalse();
 
     auth()->logout();
-    $this->post(route('login.store'), ['email' => OLD_EMAIL, 'password' => 'password']);
+    $this->post(route('login.store'), ['email' => OLD_EMAIL, 'password' => 'quiet-river-42']);
     $this->assertAuthenticatedAs($user);
     $this->get(route('student.dashboard'))->assertOk()->assertSee('Alumni');
     $this->get(route('student.profile'))->assertOk()->assertDontSeeHtml('data-test="update-semester-button"');

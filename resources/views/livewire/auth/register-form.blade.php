@@ -89,6 +89,7 @@
                 :required="! $viaGoogle"
                 autocomplete="new-password"
                 :placeholder="__('Password')"
+                :description="__('At least 10 characters. Common or breached passwords are not accepted.')"
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                 viewable
             />

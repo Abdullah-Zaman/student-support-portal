@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Gmail\GmailMessageParser;
 use App\Support\Gmail\GmailNotConnected;
 use App\Support\Gmail\GmailSendBlocked;
+use App\Support\Gmail\GmailTemporarilyUnavailable;
 use App\Support\Gmail\MailboxClient;
 use App\Support\Gmail\MailboxSendBlocked;
 use App\Support\Gmail\MailboxSendNeedsConfirmation;
@@ -600,6 +601,7 @@ class Compose extends Component
             $exception instanceof GmailNotConnected => $exception->getMessage(),
             $exception instanceof RequestException && $exception->response->status() === 429 => __('Gmail is busy. Wait a minute, then try again.'),
             $exception instanceof RequestException && $exception->response->status() === 404 => __('The email you are answering is not available any more.'),
+            $exception instanceof GmailTemporarilyUnavailable => __('Gmail is temporarily unavailable, try again shortly'),
             $exception instanceof ConnectionException, $exception instanceof RequestException => __('Gmail could not be reached. Your text is still here; try again in a moment.'),
             default => __('The email could not be sent. Try again.'),
         };

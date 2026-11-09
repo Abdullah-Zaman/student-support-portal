@@ -5,6 +5,7 @@ namespace App\Support\Mail;
 use App\Models\StudentMailSender;
 use App\Support\Gmail\GmailNotConnected;
 use App\Support\Gmail\GmailSender;
+use App\Support\Gmail\GmailTemporarilyUnavailable;
 use Illuminate\Http\Client\RequestException;
 use Symfony\Component\Mime\Email;
 use Throwable;
@@ -37,7 +38,7 @@ class StudentEmailDelivery
                 $this->gmail->sendFromSenderAccount($sender, $email);
 
                 return $sender;
-            } catch (GmailNotConnected) {
+            } catch (GmailNotConnected|GmailTemporarilyUnavailable) {
                 $this->pool->release($sender);
             } catch (RequestException $exception) {
                 if ($this->isLimitReached($exception)) {

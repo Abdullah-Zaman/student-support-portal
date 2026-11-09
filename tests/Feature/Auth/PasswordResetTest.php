@@ -53,8 +53,8 @@ test('password can be reset with valid token', function () {
         $response = $this->post(route('password.update'), [
             'token' => $notification->token,
             'email' => $user->email,
-            'password' => 'password',
-            'password_confirmation' => 'password',
+            'password' => 'quiet-river-42',
+            'password_confirmation' => 'quiet-river-42',
         ]);
 
         $response
@@ -110,8 +110,8 @@ test('resetting a password logs out the user\'s other sessions', function () {
         $this->post(route('password.update'), [
             'token' => $notification->token,
             'email' => $user->email,
-            'password' => 'password',
-            'password_confirmation' => 'password',
+            'password' => 'quiet-river-42',
+            'password_confirmation' => 'quiet-river-42',
         ]);
 
         return true;

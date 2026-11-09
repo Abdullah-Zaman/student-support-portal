@@ -9,6 +9,7 @@ use App\Support\Gmail\GmailNotConnected;
 use App\Support\Gmail\GmailSendBlocked;
 use App\Support\Gmail\GmailSender;
 use App\Support\Gmail\GmailSentMessage;
+use App\Support\Gmail\GmailTemporarilyUnavailable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -32,7 +33,7 @@ class SendCorrespondenceEmail implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 3;
+    public int $tries = 5;
 
     public function __construct(public CorrespondenceMessage $message) {}
 
@@ -78,8 +79,13 @@ class SendCorrespondenceEmail implements ShouldBeUnique, ShouldQueue
             $message->forwardGroupRows()->update(['email_status' => CorrespondenceEmailStatus::AwaitingGmail, 'email_error' => $exception->getMessage()]);
 
             return;
+        } catch (GmailTemporarilyUnavailable $exception) {
+            $message->forwardGroupRows()->update(['email_error' => $exception->getMessage()]);
+            $this->release($exception->retryAfterSeconds + 5);
+
+            return;
         } catch (ConnectionException|RequestException $exception) {
-            if ($this->isTemporary($exception) && $this->attempts() < $this->tries) {
+            if ($this->isTemporary($exception) && $this->attempts() < 3) {
                 $message->forwardGroupRows()->update(['email_error' => $this->reason($exception)]);
                 $this->release($this->backoff()[$this->attempts() - 1] ?? 300);
 

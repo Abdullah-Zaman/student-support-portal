@@ -21,16 +21,18 @@ class GmailAccessToken
      */
     public function for(GoogleAccount|StudentMailSender $account, bool $forceRefresh = false): string
     {
+        app(GmailCircuitBreaker::class)->assertClosed($account);
+
         if (! $forceRefresh && $account->hasFreshAccessToken()) {
             return (string) $account->access_token;
         }
 
-        $response = Http::asForm()->timeout(10)->post(self::TOKEN_URL, [
+        $response = app(GmailCircuitBreaker::class)->guard($account, fn () => Http::asForm()->timeout(10)->post(self::TOKEN_URL, [
             'client_id' => config('services.google.client_id'),
             'client_secret' => config('services.google.client_secret'),
             'refresh_token' => $account->refresh_token,
             'grant_type' => 'refresh_token',
-        ]);
+        ]));
 
         if (in_array($response->status(), [400, 401], true)) {
             $account->update(['needs_reconnect' => true]);

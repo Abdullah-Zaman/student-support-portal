@@ -190,8 +190,8 @@ class GmailMailbox
      */
     private function request(GoogleAccount $account, string $path, array $query, bool $forceRefresh): Response
     {
-        return Http::withToken($this->tokens->for($account, $forceRefresh))
+        return app(GmailCircuitBreaker::class)->guard($account, fn () => Http::withToken($this->tokens->for($account, $forceRefresh))
             ->acceptJson()
-            ->get(self::BASE_URL.$path, $query);
+            ->get(self::BASE_URL.$path, $query));
     }
 }

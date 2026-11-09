@@ -57,10 +57,10 @@ class MailboxClient
         $account = $this->accountFor($user);
         $this->assertAllowedPath($path);
 
-        $response = $this->withBackoff(fn (bool $forceRefresh) => Http::withToken($this->tokens->for($account, $forceRefresh))
+        $response = $this->withBackoff(fn (bool $forceRefresh) => app(GmailCircuitBreaker::class)->guard($account, fn () => Http::withToken($this->tokens->for($account, $forceRefresh))
             ->acceptJson()
             ->timeout($this->timeout())
-            ->get(self::BASE_URL.$path, $query));
+            ->get(self::BASE_URL.$path, $query)));
 
         return GmailRequestException::throwIfFailed($response);
     }
@@ -157,10 +157,10 @@ class MailboxClient
         $account = $this->accountFor($user);
         $this->assertAllowedPath($path);
 
-        $response = $this->withBackoff(fn (bool $forceRefresh) => Http::withToken($this->tokens->for($account, $forceRefresh))
+        $response = $this->withBackoff(fn (bool $forceRefresh) => app(GmailCircuitBreaker::class)->guard($account, fn () => Http::withToken($this->tokens->for($account, $forceRefresh))
             ->acceptJson()
             ->timeout($this->timeout())
-            ->{$method}(self::BASE_URL.$path, $data));
+            ->{$method}(self::BASE_URL.$path, $data)));
 
         return GmailRequestException::throwIfFailed($response);
     }
