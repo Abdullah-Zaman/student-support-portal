@@ -68,7 +68,7 @@
                 <x-panel :title="__('Related')">
                     <div class="flex flex-col gap-2 px-[22px] py-4 text-sm">
                         @if ($supportRequest->application)
-                            <a href="{{ route('super-admin.applications.show', $supportRequest->application) }}" wire:navigate class="font-semibold text-plum-link" data-test="support-related-application">{{ $supportRequest->application->application_no }}</a>
+                            <span class="font-semibold text-ink-soft" data-test="support-related-application">{{ $supportRequest->application->application_no }}</span>
                         @endif
                         @if ($supportRequest->student)
                             <a href="{{ route('super-admin.students.show', $supportRequest->student) }}" wire:navigate class="font-semibold text-plum-link" data-test="support-related-student">{{ $supportRequest->student->registration_no }}</a>

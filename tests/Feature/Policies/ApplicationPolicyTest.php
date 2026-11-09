@@ -66,7 +66,7 @@ test('an admin officer cannot view an application in another department', functi
     expect($admin->can('view', $application))->toBeFalse();
 });
 
-test('a super admin can view an application in any department', function () {
+test('a super admin can not view an application in any department', function () {
     $department = Department::factory()->create();
     $superAdmin = createSuperAdmin();
     $student = createStudentUser($department);
@@ -77,7 +77,7 @@ test('a super admin can view an application in any department', function () {
         'category_id' => $category->id,
     ]);
 
-    expect($superAdmin->can('view', $application))->toBeTrue();
+    expect($superAdmin->can('view', $application))->toBeFalse();
 });
 
 test('only an active student can create an application', function () {

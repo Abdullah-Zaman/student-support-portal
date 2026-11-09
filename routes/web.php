@@ -219,8 +219,11 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
     ->group(function () {
         Route::get('dashboard', SuperAdminDashboardController::class)->name('dashboard');
 
-        Route::livewire('applications', AdminApplicationsIndex::class)->name('applications.index');
-        Route::livewire('applications/{application}', AdminApplicationsShow::class)->name('applications.show');
+        /*
+         * Super Admin monitors the system, not individual applications.
+         * Every path under /super-admin/applications answers 403.
+         */
+        Route::any('applications/{path?}', fn () => abort(403))->where('path', '.*')->name('applications.blocked');
 
         Route::livewire('admins', SuperAdminAdminOfficersIndex::class)->name('admins.index');
         Route::livewire('reviewers', SuperAdminReviewersIndex::class)->name('reviewers.index');

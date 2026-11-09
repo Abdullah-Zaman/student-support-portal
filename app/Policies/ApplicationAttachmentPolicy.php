@@ -36,10 +36,6 @@ class ApplicationAttachmentPolicy
 
     private function belongsToApplication(User $user, Application $application): bool
     {
-        if ($user->hasRole(RoleName::SuperAdmin->value)) {
-            return true;
-        }
-
         if ($user->hasRole(RoleName::AdminOfficer->value)) {
             return $user->department_id === $application->department_id;
         }

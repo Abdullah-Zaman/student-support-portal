@@ -120,8 +120,7 @@ function smokeUrls(string $role, array $world): array
             route('profile.edit'),
         ],
         'super admin' => [
-            route('super-admin.dashboard'), route('super-admin.applications.index'),
-            route('super-admin.applications.show', $application), route('super-admin.admins.index'),
+            route('super-admin.dashboard'), route('super-admin.admins.index'),
             route('super-admin.reviewers.index'), route('super-admin.test-users.create'),
             route('super-admin.support.index'), route('super-admin.support.show', $support),
             route('super-admin.students.index'), route('super-admin.students.show', $otherStudent),

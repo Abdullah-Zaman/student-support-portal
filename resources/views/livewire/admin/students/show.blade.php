@@ -41,6 +41,7 @@
                 </dl>
             </x-card>
 
+            @unless ($routePrefix === 'super-admin.')
             <x-panel :title="__('Applications')">
                 @if ($this->applications->isEmpty())
                     <x-empty-note>{{ __('No applications yet.') }}</x-empty-note>
@@ -58,6 +59,7 @@
                     </ul>
                 @endif
             </x-panel>
+            @endunless
         </div>
 
         <aside class="flex min-w-0 flex-1 basis-80 flex-col gap-6">

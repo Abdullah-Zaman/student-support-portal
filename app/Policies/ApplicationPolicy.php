@@ -20,7 +20,6 @@ class ApplicationPolicy
         return $user->hasAnyRole([
             RoleName::Student->value,
             RoleName::AdminOfficer->value,
-            RoleName::SuperAdmin->value,
             RoleName::Hod->value,
             RoleName::Dean->value,
         ]);
@@ -224,10 +223,6 @@ class ApplicationPolicy
 
     private function manages(User $user, Application $application): bool
     {
-        if ($user->hasRole(RoleName::SuperAdmin->value)) {
-            return true;
-        }
-
         return $user->hasRole(RoleName::AdminOfficer->value)
             && $user->department_id === $application->department_id;
     }

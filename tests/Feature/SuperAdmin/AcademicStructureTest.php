@@ -1,6 +1,5 @@
 <?php
 
-use App\Livewire\Admin\Applications\Index as ApplicationsIndex;
 use App\Livewire\SuperAdmin\Departments\Index as DepartmentsIndex;
 use App\Livewire\SuperAdmin\Faculties\Index as FacultiesIndex;
 use App\Livewire\SuperAdmin\Programs\Index as ProgramsIndex;
@@ -189,22 +188,6 @@ test('activating a fully set up department shows no warning', function () {
         ->test(DepartmentsIndex::class)
         ->call('toggleActive', $department->id)
         ->assertSet('activation_warning', null);
-});
-
-test('a super admin can filter applications across departments by program', function () {
-    $departmentA = Department::factory()->create();
-    $departmentB = Department::factory()->create();
-
-    $studentA = createStudentUser($departmentA);
-    createApplicationInDepartment($departmentA, $studentA)->update(['subject' => 'Department A application']);
-    $studentB = createStudentUser($departmentB);
-    createApplicationInDepartment($departmentB, $studentB)->update(['subject' => 'Department B application']);
-
-    Livewire::actingAs(createSuperAdmin())
-        ->test(ApplicationsIndex::class)
-        ->set('program_id', (string) $studentB->student->program_id)
-        ->assertSee('Department B application')
-        ->assertDontSee('Department A application');
 });
 
 test('the rename migration renames the seeded faculty in place and leaves a custom name alone', function () {

@@ -14,7 +14,7 @@ class InternalNotePolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasAnyRole([RoleName::AdminOfficer->value, RoleName::SuperAdmin->value]);
+        return $user->hasRole(RoleName::AdminOfficer->value);
     }
 
     public function view(User $user, InternalNote $internalNote): bool
@@ -32,11 +32,11 @@ class InternalNotePolicy
     }
 
     /**
-     * Only the admin who wrote the note, or Super Admin.
+     * Only the admin who wrote the note.
      */
     public function update(User $user, InternalNote $internalNote): bool
     {
-        return $user->hasRole(RoleName::SuperAdmin->value) || $user->id === $internalNote->admin_id;
+        return $user->id === $internalNote->admin_id;
     }
 
     /**
@@ -49,10 +49,6 @@ class InternalNotePolicy
 
     private function belongsToApplication(User $user, Application $application): bool
     {
-        if ($user->hasRole(RoleName::SuperAdmin->value)) {
-            return true;
-        }
-
         return $user->hasRole(RoleName::AdminOfficer->value)
             && $user->department_id === $application->department_id;
     }

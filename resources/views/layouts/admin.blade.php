@@ -49,6 +49,7 @@
                     {{ __('Dashboard') }}
                 </flux:sidebar.item>
 
+                @unless ($isSuperAdmin)
                 <flux:sidebar.item
                     icon="clipboard-document-list"
                     :href="Route::has($routePrefix.'applications.index') ? route($routePrefix.'applications.index') : '#'"
@@ -58,6 +59,7 @@
                 >
                     <span class="flex items-center gap-2">{{ $isReviewer ? __('Forwarded to me') : __('Applications') }}<span class="ms-auto"><x-sidebar-count :count="$applicationsNavCount" /></span></span>
                 </flux:sidebar.item>
+                @endunless
 
                 @can('view-insights')
                     <flux:sidebar.item
@@ -358,7 +360,7 @@
         <flux:header class="border-b border-border bg-white">
             <flux:sidebar.toggle class="text-ink lg:hidden" icon="bars-2" />
 
-            @unless ($isReviewer)
+            @unless ($isReviewer || $isSuperAdmin)
             <form
                 action="{{ Route::has($routePrefix.'applications.index') ? route($routePrefix.'applications.index') : '#' }}"
                 method="GET"

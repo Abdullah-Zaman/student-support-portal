@@ -54,7 +54,7 @@ test('an admin officer cannot view internal notes for another department', funct
     expect($outsider->can('view', $note))->toBeFalse();
 });
 
-test('only the authoring admin or a super admin can update a note', function () {
+test('only the authoring admin can update a note', function () {
     $department = Department::factory()->create();
     $author = createAdminOfficer($department);
     $otherAdmin = createAdminOfficer($department);
@@ -64,7 +64,7 @@ test('only the authoring admin or a super admin can update a note', function () 
 
     expect($author->can('update', $note))->toBeTrue();
     expect($otherAdmin->can('update', $note))->toBeFalse();
-    expect($superAdmin->can('update', $note))->toBeTrue();
+    expect($superAdmin->can('update', $note))->toBeFalse();
 });
 
 test('internal notes can never be deleted, by anyone', function () {

@@ -25,19 +25,26 @@
 
     <div class="mt-6 grid grid-cols-2 gap-3.5 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
         @foreach ($tiles as $tile)
-            @php $main = $tile['main'] ?? false; @endphp
-            <a
-                href="{{ $tile['href'] }}"
-                wire:navigate
-                @class([
-                    'flex flex-col gap-1.5 rounded-[14px] p-4 no-underline transition hover:opacity-90',
+            @php
+                $main = $tile['main'] ?? false;
+                $tileClasses = \Illuminate\Support\Arr::toCssClasses([
+                    'flex flex-col gap-1.5 rounded-[14px] p-4 no-underline',
+                    'transition hover:opacity-90' => isset($tile['href']),
                     'bg-white text-[#4A2C42]' => $main,
                     'bg-white/[.14] text-white' => ! $main,
-                ])
-            >
-                <span @class(['text-[32px] leading-none font-bold tabular-nums', 'text-[#9F1239]' => $main])>{{ $tile['value'] }}</span>
-                <span class="text-sm font-medium">{{ $tile['label'] }}</span>
-            </a>
+                ]);
+            @endphp
+            @if (isset($tile['href']))
+                <a href="{{ $tile['href'] }}" wire:navigate class="{{ $tileClasses }}">
+                    <span @class(['text-[32px] leading-none font-bold tabular-nums', 'text-[#9F1239]' => $main])>{{ $tile['value'] }}</span>
+                    <span class="text-sm font-medium">{{ $tile['label'] }}</span>
+                </a>
+            @else
+                <div class="{{ $tileClasses }}">
+                    <span @class(['text-[32px] leading-none font-bold tabular-nums', 'text-[#9F1239]' => $main])>{{ $tile['value'] }}</span>
+                    <span class="text-sm font-medium">{{ $tile['label'] }}</span>
+                </div>
+            @endif
         @endforeach
     </div>
 </section>
