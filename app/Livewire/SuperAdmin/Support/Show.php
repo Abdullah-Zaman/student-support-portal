@@ -4,6 +4,8 @@ namespace App\Livewire\SuperAdmin\Support;
 
 use App\Actions\Support\MarkSupportRepliesRead;
 use App\Actions\Support\UpdateSupportRequest;
+use App\Livewire\Attributes\IgnoreRepeatedSubmit;
+use App\Livewire\Concerns\HasSubmitToken;
 use App\Models\SupportRequest;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -21,6 +23,8 @@ use Livewire\Component;
 #[Title('Support request')]
 class Show extends Component
 {
+    use HasSubmitToken;
+
     #[Locked]
     public SupportRequest $supportRequest;
 
@@ -37,6 +41,7 @@ class Show extends Component
         $this->note = (string) $supportRequest->resolution_note;
     }
 
+    #[IgnoreRepeatedSubmit]
     public function markInProgress(UpdateSupportRequest $updateSupportRequest): void
     {
         $this->authorize('update', $this->supportRequest);
@@ -46,6 +51,7 @@ class Show extends Component
         Flux::toast(variant: 'success', text: __('Marked as in progress. The reporter was told.'));
     }
 
+    #[IgnoreRepeatedSubmit]
     public function reply(UpdateSupportRequest $updateSupportRequest): void
     {
         $this->authorize('update', $this->supportRequest);
@@ -61,6 +67,7 @@ class Show extends Component
         Flux::toast(variant: 'success', text: __('Reply saved. The reporter was told.'));
     }
 
+    #[IgnoreRepeatedSubmit]
     public function resolve(UpdateSupportRequest $updateSupportRequest): void
     {
         $this->authorize('update', $this->supportRequest);

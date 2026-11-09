@@ -10,6 +10,8 @@ use App\Enums\ApplicationPriority;
 use App\Enums\ApplicationStatus;
 use App\Enums\MessageType;
 use App\Enums\RoleName;
+use App\Livewire\Attributes\IgnoreRepeatedSubmit;
+use App\Livewire\Concerns\HasSubmitToken;
 use App\Models\Application;
 use App\Models\ApplicationEvent;
 use App\Models\ApplicationMessage;
@@ -34,7 +36,7 @@ use Livewire\Component;
 #[Title('Application Details')]
 class Show extends Component
 {
-    use ExtendsReopenDeadline, ForwardsApplications;
+    use ExtendsReopenDeadline, ForwardsApplications, HasSubmitToken;
 
     /**
      * Status values selectable from the generic "change status" action.
@@ -173,6 +175,7 @@ class Show extends Component
         return self::MESSAGE_MAX_LENGTH;
     }
 
+    #[IgnoreRepeatedSubmit]
     public function updatePriority(): void
     {
         $this->authorize('updatePriority', $this->application);
@@ -205,6 +208,7 @@ class Show extends Component
         Flux::toast(variant: 'success', text: __('Priority updated.'));
     }
 
+    #[IgnoreRepeatedSubmit]
     public function updateStatus(): void
     {
         $this->authorize('updateStatus', $this->application);
@@ -241,6 +245,7 @@ class Show extends Component
         Flux::toast(variant: 'success', text: __('Status updated.'));
     }
 
+    #[IgnoreRepeatedSubmit]
     public function resolve(): void
     {
         $this->authorize('resolve', $this->application);
@@ -277,6 +282,7 @@ class Show extends Component
         Flux::toast(variant: 'success', text: __('Application marked resolved.'));
     }
 
+    #[IgnoreRepeatedSubmit]
     public function reject(): void
     {
         $this->authorize('reject', $this->application);
@@ -312,6 +318,7 @@ class Show extends Component
         Flux::toast(variant: 'success', text: __('Application rejected.'));
     }
 
+    #[IgnoreRepeatedSubmit]
     public function close(): void
     {
         $this->authorize('close', $this->application);
@@ -380,6 +387,7 @@ class Show extends Component
             ->value('body');
     }
 
+    #[IgnoreRepeatedSubmit]
     public function sendMessage(): void
     {
         $this->authorize('sendMessage', $this->application);
@@ -404,11 +412,13 @@ class Show extends Component
         Flux::toast(variant: 'success', text: __('Message sent.'));
     }
 
+    #[IgnoreRepeatedSubmit]
     public function sendInfoRequest(): void
     {
         $this->createRequest(MessageType::InfoRequest, 'confirm-info-request', __('Info request sent.'));
     }
 
+    #[IgnoreRepeatedSubmit]
     public function sendDocumentRequest(): void
     {
         $this->createRequest(MessageType::DocumentRequest, 'confirm-document-request', __('Document request sent.'));
@@ -447,6 +457,7 @@ class Show extends Component
         Flux::toast(variant: 'success', text: $successMessage);
     }
 
+    #[IgnoreRepeatedSubmit]
     public function reopen(ReopenApplication $reopenApplication): void
     {
         $this->authorize('reopen', $this->application);
@@ -474,6 +485,7 @@ class Show extends Component
         );
     }
 
+    #[IgnoreRepeatedSubmit]
     public function addNote(): void
     {
         $this->authorize('create', [InternalNote::class, $this->application]);

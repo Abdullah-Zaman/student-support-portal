@@ -5,6 +5,8 @@ namespace App\Livewire\Support;
 use App\Actions\Support\MarkSupportRepliesRead;
 use App\Actions\Support\ReplyAsReporter;
 use App\Actions\Support\UpdateSupportRequest;
+use App\Livewire\Attributes\IgnoreRepeatedSubmit;
+use App\Livewire\Concerns\HasSubmitToken;
 use App\Models\SupportRequestMessage;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -20,6 +22,8 @@ use Livewire\Component;
  */
 class ReplyPopup extends Component
 {
+    use HasSubmitToken;
+
     public string $reply = '';
 
     #[Computed]
@@ -49,6 +53,7 @@ class ReplyPopup extends Component
         $this->afterChange();
     }
 
+    #[IgnoreRepeatedSubmit]
     public function sendReply(MarkSupportRepliesRead $markRead, ReplyAsReporter $replyAsReporter, UpdateSupportRequest $updateSupportRequest): void
     {
         $message = $this->current();

@@ -4,6 +4,8 @@ namespace App\Livewire\Support;
 
 use App\Actions\Support\CreateSupportRequest;
 use App\Enums\SupportRequestCategory;
+use App\Livewire\Attributes\IgnoreRepeatedSubmit;
+use App\Livewire\Concerns\HasSubmitToken;
 use App\Models\Application;
 use App\Models\Student;
 use App\Models\SupportRequest;
@@ -28,7 +30,7 @@ use Livewire\WithFileUploads;
 #[Title('Help & Support')]
 class Create extends Component
 {
-    use WithFileUploads;
+    use HasSubmitToken, WithFileUploads;
 
     public const ATTACHMENT_MAX_KILOBYTES = 5120;
 
@@ -60,6 +62,7 @@ class Create extends Component
         $this->attachments = array_values($this->attachments);
     }
 
+    #[IgnoreRepeatedSubmit]
     public function save(CreateSupportRequest $createSupportRequest): void
     {
         $this->authorize('create', SupportRequest::class);

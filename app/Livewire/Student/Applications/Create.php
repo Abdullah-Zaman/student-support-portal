@@ -4,6 +4,8 @@ namespace App\Livewire\Student\Applications;
 
 use App\Concerns\ApplicationValidationRules;
 use App\Enums\ApplicationEventType;
+use App\Livewire\Attributes\IgnoreRepeatedSubmit;
+use App\Livewire\Concerns\HasSubmitToken;
 use App\Models\Application;
 use App\Models\ApplicationAttachment;
 use App\Models\ApplicationCategory;
@@ -27,7 +29,7 @@ use Livewire\WithFileUploads;
 #[Title('New Application')]
 class Create extends Component
 {
-    use ApplicationValidationRules, WithFileUploads;
+    use ApplicationValidationRules, HasSubmitToken, WithFileUploads;
 
     public string $category_id = '';
 
@@ -78,6 +80,7 @@ class Create extends Component
         $this->attachments = array_values($this->attachments);
     }
 
+    #[IgnoreRepeatedSubmit]
     public function submit(): void
     {
         $this->authorize('create', Application::class);

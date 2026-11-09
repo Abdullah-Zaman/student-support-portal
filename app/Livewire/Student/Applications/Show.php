@@ -5,6 +5,8 @@ namespace App\Livewire\Student\Applications;
 use App\Concerns\ApplicationValidationRules;
 use App\Enums\ApplicationStatus;
 use App\Enums\MessageType;
+use App\Livewire\Attributes\IgnoreRepeatedSubmit;
+use App\Livewire\Concerns\HasSubmitToken;
 use App\Models\Application;
 use App\Models\ApplicationAttachment;
 use App\Models\ApplicationEvent;
@@ -28,7 +30,7 @@ use Livewire\WithFileUploads;
 #[Title('Application Details')]
 class Show extends Component
 {
-    use ApplicationValidationRules, WithFileUploads;
+    use ApplicationValidationRules, HasSubmitToken, WithFileUploads;
 
     public const RESPONSE_MAX_LENGTH = 1000;
 
@@ -89,6 +91,7 @@ class Show extends Component
         $this->response_attachments = array_values($this->response_attachments);
     }
 
+    #[IgnoreRepeatedSubmit]
     public function respond(): void
     {
         $this->authorize('respondToRequest', $this->application);

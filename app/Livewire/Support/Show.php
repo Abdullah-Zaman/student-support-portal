@@ -4,6 +4,8 @@ namespace App\Livewire\Support;
 
 use App\Actions\Support\MarkSupportRepliesRead;
 use App\Actions\Support\ReplyAsReporter;
+use App\Livewire\Attributes\IgnoreRepeatedSubmit;
+use App\Livewire\Concerns\HasSubmitToken;
 use App\Models\SupportRequest;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -21,6 +23,8 @@ use Livewire\Component;
 #[Title('Support request')]
 class Show extends Component
 {
+    use HasSubmitToken;
+
     #[Locked]
     public SupportRequest $supportRequest;
 
@@ -35,6 +39,7 @@ class Show extends Component
         $this->supportRequest = $supportRequest->load(['attachments', 'application', 'student.user', 'messages.sender']);
     }
 
+    #[IgnoreRepeatedSubmit]
     public function sendReply(ReplyAsReporter $replyAsReporter): void
     {
         $this->authorize('reply', $this->supportRequest);

@@ -5,6 +5,8 @@ namespace App\Livewire\Admin\Announcements;
 use App\Concerns\AnnouncementValidationRules;
 use App\Enums\RoleName;
 use App\Jobs\SendAnnouncementNotifications;
+use App\Livewire\Attributes\IgnoreRepeatedSubmit;
+use App\Livewire\Concerns\HasSubmitToken;
 use App\Models\Announcement;
 use App\Models\AnnouncementAcknowledgement;
 use App\Models\Department;
@@ -24,7 +26,7 @@ use Livewire\WithFileUploads;
 #[Title('Announcements')]
 class Index extends Component
 {
-    use AnnouncementValidationRules, WithFileUploads;
+    use AnnouncementValidationRules, HasSubmitToken, WithFileUploads;
 
     public ?string $editing_id = null;
 
@@ -219,6 +221,7 @@ class Index extends Component
         $this->modal('announcement-form')->show();
     }
 
+    #[IgnoreRepeatedSubmit]
     public function save(): void
     {
         $announcement = $this->editing_id ? $this->findAnnouncement($this->editing_id) : null;

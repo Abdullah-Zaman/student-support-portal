@@ -15,6 +15,8 @@ use App\Enums\CorrespondenceParty;
 use App\Enums\CorrespondenceType;
 use App\Enums\ForwardTarget;
 use App\Enums\RoleName;
+use App\Livewire\Attributes\IgnoreRepeatedSubmit;
+use App\Livewire\Concerns\HasSubmitToken;
 use App\Models\Application;
 use App\Models\CorrespondenceConversation;
 use App\Models\CorrespondenceMessage;
@@ -66,7 +68,7 @@ use Livewire\WithFileUploads;
  */
 class Thread extends Component
 {
-    use ApplicationValidationRules, ProvidesRecipientChoices, WithFileUploads;
+    use ApplicationValidationRules, HasSubmitToken, ProvidesRecipientChoices, WithFileUploads;
 
     public const BODY_MAX_LENGTH = 2000;
 
@@ -506,6 +508,7 @@ class Thread extends Component
         unset($this->replyingTo);
     }
 
+    #[IgnoreRepeatedSubmit]
     public function sendMessageReply(ReplyToMessage $replyToMessage): void
     {
         $message = $this->replyingToId !== null ? $this->readableMessage($this->replyingToId) : null;
@@ -605,6 +608,7 @@ class Thread extends Component
         $this->external_attachments = array_values($this->external_attachments);
     }
 
+    #[IgnoreRepeatedSubmit]
     public function reply(ReplyToCorrespondence $replyToCorrespondence): void
     {
         $conversation = $this->selected;
@@ -633,6 +637,7 @@ class Thread extends Component
         Flux::toast(variant: 'success', text: $this->postedToast($message, __('Message sent.')));
     }
 
+    #[IgnoreRepeatedSubmit]
     public function logExternalReply(LogExternalReply $logExternalReply): void
     {
         $conversation = $this->selected;
