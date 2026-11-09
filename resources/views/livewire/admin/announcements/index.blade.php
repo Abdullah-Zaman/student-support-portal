@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-6 py-7">
+<div class="flex flex-col gap-6 py-7" x-on:undo-announcement-toggle.window="$wire.toggleActive($event.detail.id, false)">
     <x-page-header :title="__('Announcements')" :subtitle="__('Shared list for staff. Students see the department as the sender. You can edit or delete only your own.')">
         <x-slot:actions>
             @can('create', \App\Models\Announcement::class)
@@ -75,21 +75,22 @@
                                                 variant="ghost"
                                                 size="sm"
                                                 wire:click="toggleActive({{ $announcement->id }})"
-                                                wire:confirm="{{ $announcement->is_active ? __('Deactivate this announcement now? Students will no longer be blocked by it.') : __('Activate this announcement?') }}"
                                             >
                                                 {{ $announcement->is_active ? __('Deactivate') : __('Activate') }}
                                             </flux:button>
                                         @endcan
                                         @can('delete', $announcement)
-                                            <flux:button
-                                                variant="ghost"
-                                                size="sm"
-                                                class="text-red-700!"
-                                                wire:click="delete({{ $announcement->id }})"
-                                                wire:confirm="{{ __('Delete this announcement permanently?') }}"
+                                            <x-confirm-modal
+                                                :name="'delete-announcement-'.$announcement->id"
+                                                :heading="__('Delete this announcement?')"
+                                                :text="__('It will disappear for all students and cannot be restored from the portal.')"
+                                                :confirmLabel="__('Delete announcement')"
+                                                :confirmAction="'delete('.$announcement->id.')'"
                                             >
-                                                {{ __('Delete') }}
-                                            </flux:button>
+                                                <x-slot:trigger>
+                                                    <flux:button variant="ghost" size="sm" class="text-red-700!">{{ __('Delete') }}</flux:button>
+                                                </x-slot:trigger>
+                                            </x-confirm-modal>
                                         @endcan
                                     </div>
                                 </td>

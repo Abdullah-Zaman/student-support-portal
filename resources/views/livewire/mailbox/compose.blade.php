@@ -112,7 +112,17 @@
                 <flux:button size="sm" variant="outline" x-on:click="undo()" data-test="compose-undo-button">{{ __('Undo') }}</flux:button>
             </div>
 
-            <flux:button variant="ghost" wire:click="discard" wire:confirm="{{ __('Discard this email and its draft?') }}" x-bind:disabled="counting" data-test="compose-discard">{{ __('Discard') }}</flux:button>
+            <x-confirm-modal
+                name="confirm-discard-email"
+                :heading="__('Discard this email?')"
+                :text="__('The draft and any files you attached will be deleted. This cannot be undone.')"
+                :confirmLabel="__('Discard email')"
+                confirmAction="discard"
+            >
+                <x-slot:trigger>
+                    <flux:button variant="ghost" x-bind:disabled="counting" data-test="compose-discard">{{ __('Discard') }}</flux:button>
+                </x-slot:trigger>
+            </x-confirm-modal>
 
             <span class="ms-auto text-[13px] text-subtle" data-test="compose-draft-status">{{ $draftNotice }}</span>
         </div>

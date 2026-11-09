@@ -6,6 +6,7 @@ use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
 use App\Models\SystemAlert;
 use App\Support\Monitoring\Alerts;
+use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,6 +72,23 @@ class SystemHealth extends Component
         $this->authorize('update', $alert);
 
         Alerts::resolveManually($alert);
+        unset($this->alerts, $this->openCount, $this->resolvedCount);
+
+        Flux::toast(
+            text: __('Alert marked as resolved.'),
+            duration: 8000,
+            variant: 'success',
+            action: ['label' => __('Undo'), 'event' => 'undo-alert-resolve', 'params' => ['id' => $alert->id]],
+        );
+    }
+
+    public function reopen(int $alertId): void
+    {
+        $alert = SystemAlert::query()->findOrFail($alertId);
+
+        $this->authorize('update', $alert);
+
+        Alerts::reopenManually($alert);
         unset($this->alerts, $this->openCount, $this->resolvedCount);
     }
 

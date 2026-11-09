@@ -39,6 +39,18 @@ test('the super admin can mark an alert as resolved by hand', function () {
     expect($alert->fresh()->resolution)->toBe('manual');
 });
 
+test('undo after a manual resolve opens the alert again', function () {
+    $alert = SystemAlert::factory()->create();
+
+    Livewire::withoutLazyLoading()->actingAs(createSuperAdmin())
+        ->test(NeedsAttention::class)
+        ->call('resolve', $alert->id)
+        ->call('reopen', $alert->id)
+        ->assertSee('Needs attention');
+
+    expect($alert->fresh()->resolved_at)->toBeNull();
+});
+
 test('anyone else is refused, in the component and on the dashboard', function () {
     $alert = SystemAlert::factory()->create();
 

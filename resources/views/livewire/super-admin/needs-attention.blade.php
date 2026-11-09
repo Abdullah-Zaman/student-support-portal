@@ -1,4 +1,4 @@
-<div>
+<div x-on:undo-alert-resolve.window="$wire.reopen($event.detail.id)">
     @if ($this->alerts['total'] > 0)
         <x-panel :title="__('Needs attention')" data-test="needs-attention">
             <x-slot:actions>
@@ -35,7 +35,7 @@
                             @if ($alert['href'])
                                 <flux:button :href="$alert['href']" variant="ghost" size="sm" wire:navigate>{{ __('Open') }}</flux:button>
                             @endif
-                            <flux:button variant="ghost" size="sm" wire:click="resolve({{ $alert['id'] }})" wire:confirm="{{ __('Mark this alert as resolved?') }}" data-test="alert-resolve">{{ __('Mark resolved') }}</flux:button>
+                            <flux:button variant="ghost" size="sm" wire:click="resolve({{ $alert['id'] }})" data-test="alert-resolve">{{ __('Mark resolved') }}</flux:button>
                         </div>
                     </li>
                 @endforeach

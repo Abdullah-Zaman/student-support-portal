@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-6 py-7">
+<div class="flex flex-col gap-6 py-7" x-on:undo-alert-resolve.window="$wire.reopen($event.detail.id)">
     <x-page-header :title="__('System health')" :subtitle="__('Everything the monitoring has raised. Open alerts clear themselves when the problem goes away.')" />
 
     <div class="flex flex-wrap gap-2" role="tablist" aria-label="{{ __('Alert status') }}">
@@ -59,7 +59,7 @@
                             </p>
                         </div>
                         @unless ($alert->resolved_at)
-                            <flux:button variant="ghost" size="sm" wire:click="resolve({{ $alert->id }})" wire:confirm="{{ __('Mark this alert as resolved?') }}" data-test="health-resolve">{{ __('Mark resolved') }}</flux:button>
+                            <flux:button variant="ghost" size="sm" wire:click="resolve({{ $alert->id }})" data-test="health-resolve">{{ __('Mark resolved') }}</flux:button>
                         @endunless
                     </li>
                 @endforeach

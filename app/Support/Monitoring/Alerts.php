@@ -104,6 +104,21 @@ class Alerts
         self::resolveWhere(SystemAlert::query()->whereKey($alert->id), 'manual');
     }
 
+    /**
+     * Puts a manually resolved alert back to open (the Undo of a manual resolve).
+     */
+    public static function reopenManually(SystemAlert $alert): void
+    {
+        $reopened = SystemAlert::query()
+            ->whereKey($alert->id)
+            ->where('resolution', 'manual')
+            ->update(['resolved_at' => null, 'resolution' => null, 'updated_at' => now()]);
+
+        if ($reopened > 0) {
+            Cache::forget(self::DASHBOARD_CACHE_KEY);
+        }
+    }
+
     public static function deleteOldResolved(): int
     {
         return SystemAlert::query()

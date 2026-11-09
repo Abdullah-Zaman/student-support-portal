@@ -42,7 +42,7 @@
             wire:key="undo-{{ $undoAction }}-{{ $undoThreadId }}"
             x-data="{ show: true }"
             x-show="show"
-            x-init="setTimeout(() => { show = false; $wire.dismissUndo(); }, 10000)"
+            x-init="setTimeout(() => { show = false; $wire.dismissUndo(); }, 8000)"
             role="status"
             class="flex items-center justify-between gap-3 rounded-lg bg-ink px-4 py-2.5 text-sm text-white"
             data-test="mailbox-undo"
@@ -102,7 +102,7 @@
                             @if ($folder === 'inbox')
                                 <flux:button size="sm" variant="ghost" icon="archive-box" wire:click="archiveThread" data-test="mailbox-archive">{{ __('Archive') }}</flux:button>
                             @endif
-                            <flux:button size="sm" variant="ghost" icon="trash" wire:click="trashThread" wire:confirm="{{ __('Move this conversation to Trash?') }}" data-test="mailbox-trash">{{ __('Delete') }}</flux:button>
+                            <flux:button size="sm" variant="ghost" icon="trash" wire:click="trashThread" data-test="mailbox-trash">{{ __('Delete') }}</flux:button>
                         @endif
                     </div>
                 @endif

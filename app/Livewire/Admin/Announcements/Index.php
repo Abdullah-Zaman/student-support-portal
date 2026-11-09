@@ -293,7 +293,7 @@ class Index extends Component
         Flux::toast(variant: 'success', text: ! $wasCreated ? __('Announcement updated.') : __('Announcement created.'));
     }
 
-    public function toggleActive(int $id): void
+    public function toggleActive(int $id, bool $offerUndo = true): void
     {
         $announcement = $this->findAnnouncement($id);
         $this->authorize('update', $announcement);
@@ -301,7 +301,12 @@ class Index extends Component
         $announcement->update(['is_active' => ! $announcement->is_active]);
 
         unset($this->announcements);
-        Flux::toast(variant: 'success', text: $announcement->is_active ? __('Announcement activated.') : __('Announcement deactivated.'));
+        Flux::toast(
+            text: $announcement->is_active ? __('Announcement activated.') : __('Announcement deactivated.'),
+            duration: 8000,
+            variant: 'success',
+            action: $offerUndo ? ['label' => __('Undo'), 'event' => 'undo-announcement-toggle', 'params' => ['id' => $announcement->id]] : null,
+        );
     }
 
     public function delete(int $id): void

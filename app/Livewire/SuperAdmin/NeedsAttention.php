@@ -6,6 +6,7 @@ use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
 use App\Models\SystemAlert;
 use App\Support\Monitoring\Alerts;
+use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
@@ -78,6 +79,23 @@ class NeedsAttention extends Component
         $this->authorize('update', $alert);
 
         Alerts::resolveManually($alert);
+        unset($this->alerts);
+
+        Flux::toast(
+            text: __('Alert marked as resolved.'),
+            duration: 8000,
+            variant: 'success',
+            action: ['label' => __('Undo'), 'event' => 'undo-alert-resolve', 'params' => ['id' => $alert->id]],
+        );
+    }
+
+    public function reopen(int $alertId): void
+    {
+        $alert = SystemAlert::query()->findOrFail($alertId);
+
+        $this->authorize('update', $alert);
+
+        Alerts::reopenManually($alert);
         unset($this->alerts);
     }
 
