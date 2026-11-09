@@ -32,12 +32,48 @@ window.addEventListener('unhandledrejection', (event) => {
     sendReport({ kind: 'js', message: String(event.reason?.message ?? event.reason ?? ''), source: '' });
 });
 
+// Failed Livewire requests never show the framework's error dialog. A
+// friendly toast is shown instead; the form on the page is left untouched
+// so nothing the person typed is lost, and Retry repeats the last action.
+let lastActionElement = null;
+
+document.addEventListener(
+    'click',
+    (event) => {
+        const target = event.target instanceof Element ? event.target.closest('button, a, [wire\\:click]') : null;
+
+        if (target && !target.closest('[data-request-toast]')) {
+            lastActionElement = target;
+        }
+    },
+    true,
+);
+
 document.addEventListener('livewire:init', () => {
     window.Livewire.interceptRequest(({ onError, onFailure }) => {
-        onError(({ response }) => sendReport({ kind: 'livewire', status: response?.status ?? 0 }));
-        onFailure(() => sendReport({ kind: 'livewire', status: 0 }));
+        onError(({ response, preventDefault }) => {
+            sendReport({ kind: 'livewire', status: response?.status ?? 0 });
+
+            if (response?.status === 419) {
+                window.dispatchEvent(new CustomEvent('request-expired'));
+            } else {
+                window.dispatchEvent(new CustomEvent('request-failed'));
+            }
+
+            preventDefault();
+        });
+        onFailure(() => {
+            sendReport({ kind: 'livewire', status: 0 });
+            window.dispatchEvent(new CustomEvent('request-failed'));
+        });
     });
 });
+
+window.retryLastAction = () => {
+    if (lastActionElement && lastActionElement.isConnected) {
+        lastActionElement.click();
+    }
+};
 
 // In-app back links go to the parent list, not to browser history. Just
 // before the person leaves a page, its query string (filters, search, page)

@@ -6,6 +6,7 @@
         @include('partials.head')
     </head>
     <body class="min-h-screen bg-page">
+        <x-request-status />
         <flux:header container class="border-b-0 bg-plum">
             <flux:sidebar.toggle class="text-white lg:hidden" icon="bars-2" inset="left" />
 

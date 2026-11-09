@@ -1,1 +1,1 @@
-<x-error-page code="419" :title="__('Session expired')" :message="__('Your session expired for your security. Please try again.')" />
+<x-error-page code="419" :title="__('Page expired')" :message="__('Your session expired for your security.')" :next="__('Go back, refresh the page and try again.')" />

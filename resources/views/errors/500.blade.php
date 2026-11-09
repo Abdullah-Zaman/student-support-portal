@@ -1,1 +1,1 @@
-<x-error-page code="500" :title="__('Something went wrong')" :message="__('An unexpected error occurred. Please try again shortly.')" />
+<x-error-page code="500" :title="__('Something went wrong')" :message="__('An unexpected error occurred on our side.')" :next="__('Please try again shortly. If it keeps happening, contact the SE Department office.')" />

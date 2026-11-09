@@ -4,6 +4,7 @@
         @include('partials.head')
     </head>
     <body class="min-h-screen bg-page antialiased">
+        <x-request-status />
         <div class="flex min-h-screen flex-wrap">
             <section class="flex flex-1 basis-[520px] flex-col justify-between gap-8 bg-plum-dark p-8 text-white sm:p-10 lg:min-h-0">
                 <span class="text-[13px] font-semibold tracking-[0.08em] text-white/72 uppercase">Department of Software Engineering</span>

@@ -35,6 +35,7 @@
         @include('partials.head')
     </head>
     <body class="min-h-screen bg-page">
+        <x-request-status />
         <flux:sidebar collapsible="mobile" sticky class="flex w-64 flex-col gap-4 border-e-0 bg-plum-dark p-4 text-white">
             <div class="flex items-center justify-between gap-2 px-2">
                 <a href="{{ route($dashboardRoute) }}" wire:navigate class="flex items-center">
