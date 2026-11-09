@@ -5,7 +5,7 @@
 
 @php
     $user = auth()->user();
-    $roleLabel = __($user->staffRole()?->label() ?? 'Admin Officer');
+    $roleLabel = __($user->staffRole()?->fullLabel() ?? 'Admin Officer');
     $scope = $user->hasRole(\App\Enums\RoleName::Dean->value) ? $user->faculty?->name : $user->department?->name;
 @endphp
 

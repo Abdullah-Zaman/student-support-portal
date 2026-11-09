@@ -1,10 +1,5 @@
 <div class="flex flex-col gap-6 py-7">
-    <div>
-        <flux:link :href="route($this->routePrefix().'applications.index')" wire:navigate class="inline-flex items-center gap-1 text-sm font-semibold">
-            <flux:icon icon="arrow-left" variant="micro" class="size-4" />
-            {{ __('Forwarded to me') }}
-        </flux:link>
-    </div>
+    <x-back-link :href="route($this->routePrefix().'applications.index')" :label="__('Forwarded to me')" />
 
     <x-page-header :title="$application->subject" :subtitle="$application->application_no.' · '.$application->department->name">
         <x-slot:actions>

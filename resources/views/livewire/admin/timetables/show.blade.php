@@ -8,12 +8,7 @@
 @endphp
 
 <div class="flex flex-col gap-6 py-7">
-    <div>
-        <flux:link :href="route($this->routePrefix().'timetable.index')" wire:navigate class="inline-flex items-center gap-1 text-sm font-semibold">
-            <flux:icon icon="arrow-left" variant="micro" class="size-4" />
-            {{ $this->isReadOnly ? __('Timetable') : __('All versions') }}
-        </flux:link>
-    </div>
+    <x-back-link :href="route($this->routePrefix().'timetable.index')" :label="__('Timetable')" />
 
     <x-page-header
         :title="__('Timetable version :number', ['number' => $version->version_no])"

@@ -1,8 +1,9 @@
 <div class="flex flex-col gap-6 py-7">
+    <x-back-link :href="route('super-admin.support.index')" :label="__('Support requests')" />
+
     <x-page-header :title="$supportRequest->subject" :subtitle="__($supportRequest->category->label()).' · '.$supportRequest->created_at->format('j M Y, g:i A')">
         <x-slot:actions>
             <flux:badge :color="$supportRequest->status->color()" :icon="$supportRequest->status->icon()" data-test="support-status">{{ __($supportRequest->status->label()) }}</flux:badge>
-            <flux:button :href="route('super-admin.support.index')" variant="ghost" icon="arrow-left" wire:navigate>{{ __('Back') }}</flux:button>
         </x-slot:actions>
     </x-page-header>
 

@@ -1,4 +1,6 @@
 <div class="flex flex-col gap-6 py-8">
+    <x-back-link :href="route('student.applications.index')" :label="__('Applications')" />
+
     <x-page-header :title="__('New application')" :subtitle="__('Tell us what\'s going on and the Admin Office will take it from here.')" />
 
     <x-card class="max-w-2xl">

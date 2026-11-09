@@ -1,4 +1,6 @@
 <div class="flex flex-col gap-6 py-8">
+    <x-back-link :href="route('student.applications.index')" :label="__('Applications')" />
+
     <x-page-header :title="$application->subject" :subtitle="$application->application_no">
         <x-slot:actions>
             <div class="flex flex-wrap items-center gap-2">

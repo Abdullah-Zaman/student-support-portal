@@ -1,4 +1,6 @@
 <div class="flex flex-col gap-6 py-8">
+    <x-back-link :href="route('support.index')" :label="__('Help & Support')" />
+
     <x-page-header :title="__('Help & Support')" :subtitle="__('Tell the Super Admin what went wrong. Nothing from your conversations or applications is added unless you write or attach it yourself.')" />
 
     <x-card class="max-w-2xl">

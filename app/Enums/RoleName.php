@@ -19,6 +19,15 @@ enum RoleName: string
         return $this === self::Hod || $this === self::Dean;
     }
 
+    /**
+     * The spelled-out role name used in dashboard banners and the sidebar
+     * user menu, where "HOD" alone would be too terse.
+     */
+    public function fullLabel(): string
+    {
+        return $this === self::Hod ? 'Head of Department' : $this->label();
+    }
+
     public function label(): string
     {
         return match ($this) {

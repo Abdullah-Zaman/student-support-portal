@@ -29,6 +29,8 @@
         },
     }"
 >
+    <x-back-link :href="route('mailbox.index')" :label="__('Mailbox')" />
+
     <x-page-header :title="match ($mode) {
         'reply' => __('Reply'),
         'replyAll' => __('Reply all'),

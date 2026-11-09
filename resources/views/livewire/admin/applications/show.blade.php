@@ -3,6 +3,8 @@
 @endphp
 
 <div class="flex flex-col gap-6 py-7">
+    <x-back-link :href="route($routePrefix.'applications.index')" :label="__('Applications')" />
+
     <x-page-header :title="$application->subject" :subtitle="$application->application_no">
         <x-slot:actions>
             <x-priority-badge :priority="$application->priority" />

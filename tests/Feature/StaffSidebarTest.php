@@ -75,3 +75,30 @@ test('the admin Applications item shows a count of new applications and hides it
         ->assertOk()
         ->assertSeeHtml('data-sidebar-count');
 });
+
+test('the banner spells out Head of Department and the Dean faculty, and the HOD menu has no short pill', function () {
+    $department = Department::factory()->create(['name' => 'Software Engineering']);
+    $hod = createHod($department);
+
+    $html = $this->actingAs($hod)->get(route('hod.dashboard'))->assertOk()
+        ->assertSeeInOrder(['Head of Department', 'Software Engineering'])
+        ->getContent();
+
+    expect($html)->not->toContain('>HOD<');
+
+    $dean = createDean();
+
+    $this->actingAs($dean)->get(route('dean.dashboard'))->assertOk()
+        ->assertSeeInOrder(['Dean', $dean->faculty->name]);
+});
+
+test('detail pages link back to their parent list while top-level pages do not', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+
+    $this->actingAs($admin)->get(route('admin.applications.index'))->assertOk()
+        ->assertDontSeeHtml('data-test="back-link"');
+
+    $this->actingAs($admin)->get(route('support.create'))->assertOk()
+        ->assertSee('Back to Help &amp; Support', false);
+});
