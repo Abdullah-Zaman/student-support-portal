@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Livewire\SuperAdmin;
+
+use App\Enums\AlertSeverity;
+use App\Enums\AlertType;
+use App\Models\SystemAlert;
+use App\Support\Monitoring\Alerts;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Cache;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Lazy;
+use Livewire\Component;
+
+/**
+ * The "Needs attention" section of the Super Admin dashboard. It loads after
+ * the page, reads one small cached list (30 seconds) and renders nothing
+ * when no alert is open.
+ */
+#[Lazy]
+class NeedsAttention extends Component
+{
+    private const LIMIT = 15;
+
+    public function boot(): void
+    {
+        $this->authorize('viewAny', SystemAlert::class);
+    }
+
+    public function placeholder(): string
+    {
+        return '<div></div>';
+    }
+
+    /**
+     * @return array{rows: list<array{id: int, type: string, label: string, critical: bool, summary: string, occurrences: int, last_seen: string, href: string|null}>, total: int, critical: int, generated_at: string}
+     */
+    #[Computed]
+    public function alerts(): array
+    {
+        return Cache::remember(Alerts::DASHBOARD_CACHE_KEY, 30, function (): array {
+            $open = SystemAlert::query()->unresolved();
+            $total = (clone $open)->count();
+            $critical = (clone $open)->where('severity', AlertSeverity::Critical->value)->count();
+
+            $rows = (clone $open)
+                ->orderByRaw('severity = ? desc', [AlertSeverity::Critical->value])
+                ->latest('last_seen_at')
+                ->limit(self::LIMIT)
+                ->get()
+                ->map(fn (SystemAlert $alert): array => [
+                    'id' => $alert->id,
+                    'type' => $alert->type->value,
+                    'label' => $alert->type->label(),
+                    'critical' => $alert->isCritical(),
+                    'summary' => $alert->summary,
+                    'occurrences' => $alert->occurrences,
+                    'last_seen' => $alert->last_seen_at->toIso8601String(),
+                    'href' => $this->linkFor($alert->type),
+                ])
+                ->all();
+
+            return ['rows' => $rows, 'total' => $total, 'critical' => $critical, 'generated_at' => now()->toIso8601String()];
+        });
+    }
+
+    public function refresh(): void
+    {
+        Cache::forget(Alerts::DASHBOARD_CACHE_KEY);
+        unset($this->alerts);
+    }
+
+    public function resolve(int $alertId): void
+    {
+        $alert = SystemAlert::query()->findOrFail($alertId);
+
+        $this->authorize('update', $alert);
+
+        Alerts::resolveManually($alert);
+        unset($this->alerts);
+    }
+
+    public function render(): View
+    {
+        return view('livewire.super-admin.needs-attention');
+    }
+
+    private function linkFor(AlertType $type): ?string
+    {
+        return match ($type) {
+            AlertType::SupportOpen => route('super-admin.support.index'),
+            AlertType::FailedLogins, AlertType::RepeatedForbidden, AlertType::RateLimited => route('super-admin.audit-log.index'),
+            default => null,
+        };
+    }
+}

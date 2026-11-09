@@ -7,6 +7,8 @@
             ['href' => route('super-admin.students.index'), 'label' => __('Students'), 'value' => $stats['students']],
         ]" />
 
+        <livewire:super-admin.needs-attention lazy />
+
         <x-latest-announcements :announcements="$latestAnnouncements" :href="route('super-admin.announcements.index')" />
 
         <div class="flex flex-wrap items-start gap-6">
