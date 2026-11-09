@@ -5,6 +5,7 @@ use App\Enums\UserStatus;
 use App\Livewire\SuperAdmin\AdminOfficers\Index;
 use App\Models\Department;
 use App\Models\User;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -22,7 +23,8 @@ test('an admin officer and a student get a 403 from the admin officers page', fu
     $this->actingAs($admin)->get(route('super-admin.admins.index'))->assertForbidden();
 });
 
-test('a super admin can create an admin officer who is active and verified immediately and can log in', function () {
+test('a super admin can create an admin officer who is active but cannot log in with a password until invited link is used', function () {
+    Notification::fake();
     $department = Department::factory()->create();
     $superAdmin = createSuperAdmin();
 
@@ -32,23 +34,23 @@ test('a super admin can create an admin officer who is active and verified immed
         ->set('name', 'Zeeshan Ahmed')
         ->set('email', 'zeeshan.ahmed@superior.edu.pk')
         ->set('department_id', (string) $department->id)
-        ->set('password', 'Password123!')
-        ->set('password_confirmation', 'Password123!')
         ->call('save')
         ->assertHasNoErrors();
 
     $admin = User::query()->where('email', 'zeeshan.ahmed@superior.edu.pk')->firstOrFail();
 
     expect($admin->status)->toBe(UserStatus::Active);
-    expect($admin->email_verified_at)->not->toBeNull();
     expect($admin->hasRole(RoleName::AdminOfficer->value))->toBeTrue();
+    expect($admin->invitationStatus())->toBe('invited');
+
+    auth()->logout();
 
     $this->post(route('login.store'), [
         'email' => $admin->email,
         'password' => 'Password123!',
-    ])->assertSessionHasNoErrors();
+    ]);
 
-    $this->assertAuthenticated();
+    $this->assertGuest();
 });
 
 test('the admin officer email must use the university domain', function () {
@@ -61,8 +63,6 @@ test('the admin officer email must use the university domain', function () {
         ->set('name', 'Zeeshan Ahmed')
         ->set('email', 'zeeshan.ahmed@gmail.com')
         ->set('department_id', (string) $department->id)
-        ->set('password', 'Password123!')
-        ->set('password_confirmation', 'Password123!')
         ->call('save')
         ->assertHasErrors(['email']);
 });

@@ -3,7 +3,7 @@
 namespace App\Livewire\SuperAdmin\AdminOfficers;
 
 use App\Actions\Mailbox\EndStaffAccessOnEmailChange;
-use App\Concerns\PasswordValidationRules;
+use App\Actions\Staff\InviteStaff;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\Department;
@@ -13,8 +13,8 @@ use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -23,7 +23,7 @@ use Livewire\WithPagination;
 #[Title('Admin Officers')]
 class Index extends Component
 {
-    use PasswordValidationRules, WithPagination;
+    use WithPagination;
 
     public ?int $editing_id = null;
 
@@ -32,10 +32,6 @@ class Index extends Component
     public string $email = '';
 
     public string $department_id = '';
-
-    public string $password = '';
-
-    public string $password_confirmation = '';
 
     public function mount(): void
     {
@@ -68,7 +64,7 @@ class Index extends Component
     {
         $this->authorize('create', User::class);
 
-        $this->reset(['editing_id', 'name', 'email', 'department_id', 'password', 'password_confirmation']);
+        $this->reset(['editing_id', 'name', 'email', 'department_id']);
         $this->resetValidation();
 
         $this->modal('admin-officer-form')->show();
@@ -83,8 +79,6 @@ class Index extends Component
         $this->name = $admin->name;
         $this->email = $admin->email;
         $this->department_id = (string) $admin->department_id;
-        $this->password = '';
-        $this->password_confirmation = '';
         $this->resetValidation();
 
         $this->modal('admin-officer-form')->show();
@@ -110,9 +104,6 @@ class Index extends Component
                 Rule::unique(User::class, 'email')->ignore($admin?->id),
             ],
             'department_id' => ['required', Rule::exists(Department::class, 'id')],
-            'password' => $admin === null
-                ? $this->passwordRules()
-                : ['nullable', 'string', Password::default(), 'confirmed'],
         ]);
 
         $attributes = [
@@ -122,29 +113,44 @@ class Index extends Component
         ];
 
         if ($admin === null) {
-            $admin = User::create(array_merge($attributes, [
-                'password' => $validated['password'],
+            $admin = User::forceCreate(array_merge($attributes, [
+                'password' => Str::random(40),
+                'has_password' => false,
                 'status' => UserStatus::Active,
-                'email_verified_at' => now(),
             ]));
             $admin->assignRole(RoleName::AdminOfficer->value);
+            app(InviteStaff::class)->handle(auth()->user(), $admin);
         } else {
             $emailChanged = strtolower($admin->email) !== $attributes['email'];
             $admin->update($attributes);
 
             if ($emailChanged) {
                 app(EndStaffAccessOnEmailChange::class)->handle(auth()->user(), $admin);
-            }
 
-            if (! empty($validated['password'])) {
-                $admin->update(['password' => $validated['password']]);
+                if ($admin->invitationStatus() === 'invited') {
+                    $admin->forceFill(['invitation_token_hash' => null])->save();
+                }
             }
         }
 
         unset($this->admins);
-        $this->reset(['password', 'password_confirmation']);
         $this->modal('admin-officer-form')->close();
-        Flux::toast(variant: 'success', text: $this->editing_id ? __('Admin Officer updated.') : __('Admin Officer created.'));
+        Flux::toast(variant: 'success', text: $this->editing_id ? __('Admin Officer updated.') : __('Admin Officer created and invitation sent.'));
+    }
+
+    public function resendInvitation(int $id): void
+    {
+        $admin = $this->findAdmin($id);
+        $this->authorize('update', $admin);
+
+        if ($admin->invitationStatus() === null) {
+            return;
+        }
+
+        app(InviteStaff::class)->handle(auth()->user(), $admin, resend: true);
+
+        unset($this->admins);
+        Flux::toast(variant: 'success', text: __('Invitation sent again. The old link no longer works.'));
     }
 
     public function suspend(int $id): void

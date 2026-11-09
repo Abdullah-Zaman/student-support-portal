@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\AnnouncementFileController;
 use App\Http\Controllers\ApplicationAttachmentController;
 use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Http\Controllers\Auth\StaffInvitationController;
 use App\Http\Controllers\BrowserReportController;
 use App\Http\Controllers\CorrespondenceAttachmentController;
 use App\Http\Controllers\DashboardController;
@@ -83,6 +84,15 @@ Route::get('timetable/{token}', [PublicTimetableController::class, 'show'])
     ->middleware('throttle:60,1')
     ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
     ->name('public.timetable');
+
+Route::middleware(['guest', 'throttle:10,1'])->group(function () {
+    Route::get('invitation/{token}', [StaffInvitationController::class, 'show'])
+        ->where('token', '[A-Za-z0-9]{64}')
+        ->name('staff-invitation.show');
+    Route::post('invitation/{token}', [StaffInvitationController::class, 'store'])
+        ->where('token', '[A-Za-z0-9]{64}')
+        ->name('staff-invitation.store');
+});
 
 Route::get('auth/google/login', [GoogleAuthController::class, 'login'])
     ->middleware(['guest', 'throttle:10,1'])

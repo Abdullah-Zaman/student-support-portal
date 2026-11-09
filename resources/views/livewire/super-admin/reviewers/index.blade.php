@@ -35,13 +35,23 @@
                                 </td>
                                 <td class="px-3 py-3.5 text-ink-soft">{{ $isDean ? $reviewer->faculty?->name : $reviewer->department?->name }}</td>
                                 <td class="px-3 py-3.5">
-                                    <flux:badge :color="$reviewer->status->value === 'active' ? 'green' : 'red'" size="sm">
-                                        {{ \Illuminate\Support\Str::headline($reviewer->status->value) }}
-                                    </flux:badge>
+                                    @if ($reviewer->invitationStatus() === 'invited')
+                                        <flux:badge color="amber" size="sm">{{ __('Invited') }}</flux:badge>
+                                    @elseif ($reviewer->invitationStatus() === 'expired')
+                                        <flux:badge color="red" size="sm">{{ __('Invite expired') }}</flux:badge>
+                                    @else
+                                        <flux:badge :color="$reviewer->status->value === 'active' ? 'green' : 'red'" size="sm">
+                                            {{ \Illuminate\Support\Str::headline($reviewer->status->value) }}
+                                        </flux:badge>
+                                    @endif
                                 </td>
                                 <td class="px-[22px] py-3.5 text-right">
                                     <div class="flex justify-end gap-2">
                                         <flux:button variant="ghost" size="sm" wire:click="startEdit({{ $reviewer->id }})">{{ __('Edit') }}</flux:button>
+
+                                        @if ($reviewer->invitationStatus() !== null)
+                                            <flux:button variant="ghost" size="sm" wire:click="resendInvitation({{ $reviewer->id }})">{{ __('Resend invitation') }}</flux:button>
+                                        @endif
 
                                         @if ($reviewer->mailbox_enabled)
                                             <x-confirm-modal
@@ -138,14 +148,15 @@
                 </flux:select>
             @endif
 
-            <flux:input type="password" wire:model="password" autocomplete="new-password" :label="__('Password')" :description="$editing_id ? __('Leave blank to keep the current password.') : null" />
-            <flux:input type="password" wire:model="password_confirmation" autocomplete="new-password" :label="__('Confirm password')" />
+            @unless ($editing_id)
+                <flux:text size="sm">{{ __('No password is set here. They get an email with a one-time link (valid 72 hours) to set their own password, or they can use Continue with Google.') }}</flux:text>
+            @endunless
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close>
                     <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
                 </flux:modal.close>
-                <flux:button variant="primary" wire:click="save">{{ __('Save') }}</flux:button>
+                <flux:button variant="primary" wire:click="save">{{ $editing_id ? __('Save') : __('Send invitation') }}</flux:button>
             </div>
         </div>
     </flux:modal>

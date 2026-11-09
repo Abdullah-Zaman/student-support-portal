@@ -31,6 +31,10 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property bool $has_password
+ * @property Carbon|null $invited_at
+ * @property Carbon|null $invitation_expires_at
+ * @property Carbon|null $invitation_accepted_at
+ * @property string|null $invitation_token_hash
  * @property string|null $avatar_path
  * @property Carbon|null $avatar_updated_at
  * @property UserStatus $status
@@ -73,6 +77,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'is_test' => 'boolean',
             'mailbox_enabled' => 'boolean',
             'last_login_at' => 'datetime',
+            'invited_at' => 'datetime',
+            'invitation_expires_at' => 'datetime',
+            'invitation_accepted_at' => 'datetime',
             'avatar_updated_at' => 'datetime',
         ];
     }
@@ -214,6 +221,22 @@ class User extends Authenticatable implements MustVerifyEmail
      * Admin Officer, HOD or Dean: the staff who lose password login when
      * STAFF_PASSWORD_LOGIN is false. The Super Admin always keeps it.
      */
+    /**
+     * 'invited' while an emailed link is still valid, 'expired' when it ran
+     * out or was cancelled before being used, null for accounts that were
+     * never invited or already accepted.
+     */
+    public function invitationStatus(): ?string
+    {
+        if ($this->invited_at === null || $this->invitation_accepted_at !== null) {
+            return null;
+        }
+
+        return $this->invitation_token_hash !== null && $this->invitation_expires_at?->isFuture()
+            ? 'invited'
+            : 'expired';
+    }
+
     public function isGoogleOnlyStaff(): bool
     {
         return ! $this->hasRole(RoleName::SuperAdmin->value)

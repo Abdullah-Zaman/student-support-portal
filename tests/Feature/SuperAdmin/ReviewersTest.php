@@ -25,8 +25,6 @@ test('a super admin creates an HOD for a department', function () {
         ->set('name', 'Dr. Hamza')
         ->set('email', 'hod.it@superior.edu.pk')
         ->set('department_id', (string) $department->id)
-        ->set('password', 'Password123!')
-        ->set('password_confirmation', 'Password123!')
         ->call('save')
         ->assertHasNoErrors();
 
@@ -46,8 +44,6 @@ test('a super admin creates a Dean for a faculty', function () {
         ->set('name', 'Dr. Dean')
         ->set('email', 'dean.foc@superior.edu.pk')
         ->set('faculty_id', (string) $faculty->id)
-        ->set('password', 'Password123!')
-        ->set('password_confirmation', 'Password123!')
         ->call('save')
         ->assertHasNoErrors();
 
@@ -68,8 +64,6 @@ test('a department cannot get a second active HOD', function () {
         ->set('name', 'Second HOD')
         ->set('email', 'second.hod@superior.edu.pk')
         ->set('department_id', (string) $department->id)
-        ->set('password', 'Password123!')
-        ->set('password_confirmation', 'Password123!')
         ->call('save')
         ->assertHasErrors(['department_id']);
 });
@@ -122,7 +116,6 @@ test('the account form blocks browser autofill', function () {
     $this->actingAs(createSuperAdmin());
 
     Livewire::test(Index::class)
-        ->assertSeeHtml('autocomplete="new-password"')
         ->assertSeeHtml('autocomplete="off"');
 });
 

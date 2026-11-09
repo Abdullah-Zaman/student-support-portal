@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Actions\Google\ConnectGmailAccount;
 use App\Actions\Google\ConnectStudentMailSender;
 use App\Actions\Google\ResolveGoogleSignIn;
+use App\Actions\Staff\AcceptStaffInvitation;
 use App\Http\Controllers\Controller;
 use App\Models\GoogleAccount;
 use Illuminate\Http\RedirectResponse;
@@ -207,6 +208,10 @@ class GoogleAuthController extends Controller
             ]);
 
             return redirect()->route('register');
+        }
+
+        if ($user->invited_at !== null && $user->invitation_accepted_at === null) {
+            app(AcceptStaffInvitation::class)->handle($user);
         }
 
         Auth::login($user);

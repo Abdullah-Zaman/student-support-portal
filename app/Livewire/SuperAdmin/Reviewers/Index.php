@@ -4,7 +4,7 @@ namespace App\Livewire\SuperAdmin\Reviewers;
 
 use App\Actions\Mailbox\EndStaffAccessOnEmailChange;
 use App\Actions\Mailbox\SetMailboxAccess;
-use App\Concerns\PasswordValidationRules;
+use App\Actions\Staff\InviteStaff;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\Department;
@@ -15,8 +15,8 @@ use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -30,7 +30,7 @@ use Livewire\WithPagination;
 #[Title('HODs & Deans')]
 class Index extends Component
 {
-    use PasswordValidationRules, WithPagination;
+    use WithPagination;
 
     public ?int $editing_id = null;
 
@@ -43,10 +43,6 @@ class Index extends Component
     public string $department_id = '';
 
     public string $faculty_id = '';
-
-    public string $password = '';
-
-    public string $password_confirmation = '';
 
     public function mount(): void
     {
@@ -88,7 +84,7 @@ class Index extends Component
     {
         $this->authorize('create', User::class);
 
-        $this->reset(['editing_id', 'role', 'name', 'email', 'department_id', 'faculty_id', 'password', 'password_confirmation']);
+        $this->reset(['editing_id', 'role', 'name', 'email', 'department_id', 'faculty_id']);
         $this->role = RoleName::Hod->value;
         $this->resetValidation();
 
@@ -106,8 +102,6 @@ class Index extends Component
         $this->email = $reviewer->email;
         $this->department_id = (string) $reviewer->department_id;
         $this->faculty_id = (string) $reviewer->faculty_id;
-        $this->password = '';
-        $this->password_confirmation = '';
         $this->resetValidation();
 
         $this->modal('reviewer-form')->show();
@@ -140,9 +134,6 @@ class Index extends Component
             'faculty_id' => $isHod
                 ? ['nullable']
                 : ['required', Rule::exists(Faculty::class, 'id'), $this->onlyActiveReviewerRule(RoleName::Dean, 'faculty_id', $reviewer)],
-            'password' => $reviewer === null
-                ? $this->passwordRules()
-                : ['nullable', 'string', Password::default(), 'confirmed'],
         ]);
 
         $attributes = [
@@ -152,35 +143,56 @@ class Index extends Component
             'faculty_id' => $isHod ? null : $validated['faculty_id'],
         ];
 
+        $isNew = false;
+
         if ($reviewer === null) {
-            $reviewer = User::create(array_merge($attributes, [
-                'password' => $validated['password'],
+            $reviewer = User::forceCreate(array_merge($attributes, [
+                'password' => Str::random(40),
+                'has_password' => false,
                 'status' => UserStatus::Active,
-                'email_verified_at' => now(),
             ]));
+            $isNew = true;
         } else {
             $emailChanged = strtolower($reviewer->email) !== $attributes['email'];
             $reviewer->update($attributes);
 
             if ($emailChanged) {
                 app(EndStaffAccessOnEmailChange::class)->handle(auth()->user(), $reviewer);
-            }
 
-            if (! empty($validated['password'])) {
-                $reviewer->update(['password' => $validated['password']]);
+                if ($reviewer->invitationStatus() === 'invited') {
+                    $reviewer->forceFill(['invitation_token_hash' => null])->save();
+                }
             }
         }
 
         $reviewer->syncRoles([$validated['role']]);
+
+        if ($isNew) {
+            app(InviteStaff::class)->handle(auth()->user(), $reviewer);
+        }
 
         if (! $reviewer->isMailboxEligible() && SetMailboxAccess::hasAccessToClear($reviewer)) {
             app(SetMailboxAccess::class)->handle(auth()->user(), $reviewer, false);
         }
 
         unset($this->reviewers);
-        $this->reset(['password', 'password_confirmation']);
         $this->modal('reviewer-form')->close();
-        Flux::toast(variant: 'success', text: $this->editing_id ? __('Account updated.') : __('Account created.'));
+        Flux::toast(variant: 'success', text: $this->editing_id ? __('Account updated.') : __('Account created and invitation sent.'));
+    }
+
+    public function resendInvitation(int $id): void
+    {
+        $reviewer = $this->findReviewer($id);
+        $this->authorize('update', $reviewer);
+
+        if ($reviewer->invitationStatus() === null) {
+            return;
+        }
+
+        app(InviteStaff::class)->handle(auth()->user(), $reviewer, resend: true);
+
+        unset($this->reviewers);
+        Flux::toast(variant: 'success', text: __('Invitation sent again. The old link no longer works.'));
     }
 
     public function suspend(int $id): void
