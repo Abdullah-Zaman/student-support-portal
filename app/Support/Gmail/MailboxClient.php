@@ -2,12 +2,15 @@
 
 namespace App\Support\Gmail;
 
+use App\Enums\AlertSeverity;
+use App\Enums\AlertType;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\GoogleAccount;
 use App\Models\User;
 use App\Notifications\UnusualMailboxSending;
 use App\Support\Mailbox\MailboxAudit;
+use App\Support\Monitoring\Alerts;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Pool;
@@ -531,6 +534,14 @@ class MailboxClient
      */
     private function alertSuperAdmins(User $user, int $sentLastHour, bool $limitReached): void
     {
+        Alerts::raise(
+            AlertType::MailboxSendSpike,
+            AlertSeverity::Critical,
+            (string) $user->id,
+            "{$user->name}'s mailbox sent {$sentLastHour} emails in the last hour".($limitReached ? ' and reached its limit.' : '.'),
+            accumulate: false,
+        );
+
         if (! Cache::add('mailbox-send-alert:'.$user->id, true, 3600)) {
             return;
         }

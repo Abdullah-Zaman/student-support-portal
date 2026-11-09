@@ -51,11 +51,15 @@ return [
 
     'email_failures' => ['critical_count' => 5, 'window_minutes' => 10],
 
+    /*
+     * Unusual mailbox sending uses mailbox.send.alert_per_hour in
+     * config/mailbox.php, which also drives the existing Super Admin
+     * notification.
+     */
     'security' => [
         'failed_logins' => ['count' => 10, 'window_minutes' => 10],
         'rate_limited' => ['count' => 20, 'window_minutes' => 10],
         'forbidden' => ['count' => 10, 'window_minutes' => 10],
-        'mailbox_sends' => ['count' => 40, 'window_minutes' => 60],
     ],
 
     'browser_reports' => [

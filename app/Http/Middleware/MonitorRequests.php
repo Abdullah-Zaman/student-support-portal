@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\Monitoring\Checks;
+use App\Support\Monitoring\SecurityEvents;
 use App\Support\Monitoring\SlowPageSampler;
 use Closure;
 use Illuminate\Http\Request;
@@ -23,12 +24,25 @@ class MonitorRequests
         return $next($request);
     }
 
+    private function recordSecuritySignals(Request $request, Response $response): void
+    {
+        $status = $response->getStatusCode();
+
+        if ($status === 429) {
+            SecurityEvents::rateLimited($request->ip());
+        } elseif ($status === 403) {
+            SecurityEvents::forbidden($request->user()?->id, $request->ip());
+        }
+    }
+
     public function terminate(Request $request, Response $response): void
     {
         try {
             if ($request->is('up', 'monitoring/*')) {
                 return;
             }
+
+            $this->recordSecuritySignals($request, $response);
 
             if ($response->getStatusCode() < 400 && SlowPageSampler::shouldSample()) {
                 $started = (float) $request->server('REQUEST_TIME_FLOAT', microtime(true));
