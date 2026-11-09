@@ -112,12 +112,18 @@ class AlertMailer
      */
     private static function rows(Collection $alerts): array
     {
-        return $alerts->map(fn (SystemAlert $alert): array => [
-            'label' => $alert->type->label(),
-            'summary' => $alert->summary,
-            'occurrences' => $alert->occurrences,
-            'critical' => $alert->isCritical(),
-        ])->values()->all();
+        $rows = [];
+
+        foreach ($alerts as $alert) {
+            $rows[] = [
+                'label' => $alert->type->label(),
+                'summary' => $alert->summary,
+                'occurrences' => $alert->occurrences,
+                'critical' => $alert->isCritical(),
+            ];
+        }
+
+        return $rows;
     }
 
     /**

@@ -43,7 +43,7 @@ class NeedsAttention extends Component
             $total = (clone $open)->count();
             $critical = (clone $open)->where('severity', AlertSeverity::Critical->value)->count();
 
-            $rows = (clone $open)
+            $found = (clone $open)
                 ->orderByRaw('severity = ? desc', [AlertSeverity::Critical->value])
                 ->latest('last_seen_at')
                 ->limit(self::LIMIT)
@@ -59,6 +59,7 @@ class NeedsAttention extends Component
                     'href' => $this->linkFor($alert->type),
                 ])
                 ->all();
+            $rows = array_values($found);
 
             return ['rows' => $rows, 'total' => $total, 'critical' => $critical, 'generated_at' => now()->toIso8601String()];
         });

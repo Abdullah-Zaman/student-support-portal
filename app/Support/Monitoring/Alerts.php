@@ -134,6 +134,9 @@ class Alerts
         return mb_substr($text, 0, 200);
     }
 
+    /**
+     * @param  Builder<SystemAlert>  $query
+     */
     private static function resolveWhere(Builder $query, string $resolution): void
     {
         try {
