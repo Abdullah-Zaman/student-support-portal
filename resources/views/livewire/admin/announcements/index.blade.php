@@ -39,7 +39,7 @@
                             @endphp
                             <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
                                 <td class="px-[22px] py-3.5">
-                                    <button type="button" wire:click="showDetails({{ $announcement->id }})" class="cursor-pointer border-0 bg-transparent p-0 text-start font-semibold text-ink hover:underline">{{ $announcement->title }}</button>
+                                    <button type="button" wire:click="showDetails('{{ $announcement->ulid }}')" class="cursor-pointer border-0 bg-transparent p-0 text-start font-semibold text-ink hover:underline">{{ $announcement->title }}</button>
                                     @if ($announcement->trashed())
                                         <flux:badge color="red" size="sm" class="ms-2">{{ __('Deleted by :name, :date', ['name' => $announcement->deleter?->name, 'date' => $announcement->deleted_at->format('j M Y')]) }}</flux:badge>
                                     @elseif ($announcement->edited_at)
@@ -63,10 +63,10 @@
                                 <td class="px-[22px] py-3.5 text-right">
                                     <div class="flex justify-end gap-2">
                                         @can('update', $announcement)
-                                            <flux:button variant="ghost" size="sm" wire:click="startEdit({{ $announcement->id }})">{{ __('Edit') }}</flux:button>
+                                            <flux:button variant="ghost" size="sm" wire:click="startEdit('{{ $announcement->ulid }}')">{{ __('Edit') }}</flux:button>
                                         @endcan
                                         @if ($announcement->requires_acknowledgement)
-                                            <flux:button variant="ghost" size="sm" wire:click="showAcknowledgements({{ $announcement->id }})">
+                                            <flux:button variant="ghost" size="sm" wire:click="showAcknowledgements('{{ $announcement->ulid }}')">
                                                 {{ __('Acknowledged: :count', ['count' => $announcement->acknowledgements_count]) }}
                                             </flux:button>
                                         @endif
@@ -74,7 +74,7 @@
                                             <flux:button
                                                 variant="ghost"
                                                 size="sm"
-                                                wire:click="toggleActive({{ $announcement->id }})"
+                                                wire:click="toggleActive('{{ $announcement->ulid }}')"
                                             >
                                                 {{ $announcement->is_active ? __('Deactivate') : __('Activate') }}
                                             </flux:button>
@@ -85,7 +85,7 @@
                                                 :heading="__('Delete this announcement?')"
                                                 :text="__('It will disappear for all students and cannot be restored from the portal.')"
                                                 :confirmLabel="__('Delete announcement')"
-                                                :confirmAction="'delete('.$announcement->id.')'"
+                                                :confirmAction="'delete(\''.$announcement->ulid.'\')'"
                                             >
                                                 <x-slot:trigger>
                                                     <flux:button variant="ghost" size="sm" class="text-red-700!">{{ __('Delete') }}</flux:button>

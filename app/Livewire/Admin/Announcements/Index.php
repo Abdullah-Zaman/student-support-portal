@@ -26,7 +26,7 @@ class Index extends Component
 {
     use AnnouncementValidationRules, WithFileUploads;
 
-    public ?int $editing_id = null;
+    public ?string $editing_id = null;
 
     public string $title = '';
 
@@ -56,10 +56,10 @@ class Index extends Component
 
     public string $event_venue = '';
 
-    public ?int $viewing_id = null;
+    public ?string $viewing_id = null;
 
     #[Url(as: 'open')]
-    public ?int $detail_id = null;
+    public ?string $detail_id = null;
 
     public string $department_id = '';
 
@@ -86,7 +86,7 @@ class Index extends Component
         $announcement = Announcement::withoutGlobalScope(AdminDepartmentScope::class)
             ->when($this->isSuperAdmin(), fn ($query) => $query->withTrashed())
             ->with(['creator.roles', 'department'])
-            ->find($this->detail_id);
+            ->where('ulid', $this->detail_id)->first();
 
         if ($announcement !== null) {
             $this->authorize('view', $announcement);
@@ -95,7 +95,7 @@ class Index extends Component
         return $announcement;
     }
 
-    public function showDetails(int $id): void
+    public function showDetails(string $id): void
     {
         $this->detail_id = $id;
         unset($this->detail);
@@ -172,7 +172,7 @@ class Index extends Component
         return $announcement->acknowledgements()->with('user.student')->latest('acknowledged_at')->get();
     }
 
-    public function showAcknowledgements(int $id): void
+    public function showAcknowledgements(string $id): void
     {
         $this->authorize('update', $this->findAnnouncement($id));
 
@@ -193,12 +193,12 @@ class Index extends Component
         $this->modal('announcement-form')->show();
     }
 
-    public function startEdit(int $id): void
+    public function startEdit(string $id): void
     {
         $announcement = $this->findAnnouncement($id);
         $this->authorize('update', $announcement);
 
-        $this->editing_id = $announcement->id;
+        $this->editing_id = $announcement->ulid;
         $this->title = $announcement->title;
         $this->body = $announcement->body;
         $this->image = null;
@@ -293,7 +293,7 @@ class Index extends Component
         Flux::toast(variant: 'success', text: ! $wasCreated ? __('Announcement updated.') : __('Announcement created.'));
     }
 
-    public function toggleActive(int $id, bool $offerUndo = true): void
+    public function toggleActive(string $id, bool $offerUndo = true): void
     {
         $announcement = $this->findAnnouncement($id);
         $this->authorize('update', $announcement);
@@ -305,11 +305,11 @@ class Index extends Component
             text: $announcement->is_active ? __('Announcement activated.') : __('Announcement deactivated.'),
             duration: 8000,
             variant: 'success',
-            action: $offerUndo ? ['label' => __('Undo'), 'event' => 'undo-announcement-toggle', 'params' => ['id' => $announcement->id]] : null,
+            action: $offerUndo ? ['label' => __('Undo'), 'event' => 'undo-announcement-toggle', 'params' => ['id' => $announcement->ulid]] : null,
         );
     }
 
-    public function delete(int $id): void
+    public function delete(string $id): void
     {
         $announcement = $this->findAnnouncement($id);
         $this->authorize('delete', $announcement);
@@ -345,9 +345,9 @@ class Index extends Component
      * another department must still resolve here, so the policy check
      * can deny it with a clean 403 instead of findOrFail's 404.
      */
-    private function findAnnouncement(int $id): Announcement
+    private function findAnnouncement(string $id): Announcement
     {
-        return Announcement::withoutGlobalScope(AdminDepartmentScope::class)->findOrFail($id);
+        return Announcement::withoutGlobalScope(AdminDepartmentScope::class)->where('ulid', $id)->firstOrFail();
     }
 
     public function render(): View
