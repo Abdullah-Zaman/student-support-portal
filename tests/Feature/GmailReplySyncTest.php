@@ -632,7 +632,7 @@ test('the sender header of an imported email uses the same names as the From lin
 
         Livewire::actingAs($chain['admin'])
             ->test(Thread::class, ['application' => $chain['application']])
-            ->call('selectConversation', $message->conversation_id)
+            ->call('selectConversation', $message->conversation->ulid)
             ->assertSeeHtml('data-test="sender-'.$message->id.'">'.$expected);
     };
 

@@ -86,11 +86,11 @@ test('the conversations panel shows each participant only their own chats', func
     $component = Livewire::actingAs($setup[$viewer])->test(Thread::class, ['application' => $setup['application']]);
 
     foreach ($visible as $key) {
-        $component->call('selectConversation', $setup[$key]->id)->assertSee($secrets[$key]);
+        $component->call('selectConversation', $setup[$key]->ulid)->assertSee($secrets[$key]);
     }
 
     foreach ($hidden as $key) {
-        $component->assertDontSee($secrets[$key])->call('selectConversation', $setup[$key]->id)->assertNotFound();
+        $component->assertDontSee($secrets[$key])->call('selectConversation', $setup[$key]->ulid)->assertNotFound();
     }
 })->with([
     'admin' => ['admin', ['adminHod', 'adminDean'], ['hodDean']],
@@ -124,8 +124,8 @@ test('the inbox lists only my conversations and counts unread per conversation',
 
     Livewire::actingAs($setup['dean'])
         ->test(Thread::class, ['application' => $setup['application']])
-        ->call('selectConversation', $setup['hodDean']->id)
-        ->call('selectConversation', $setup['adminDean']->id);
+        ->call('selectConversation', $setup['hodDean']->ulid)
+        ->call('selectConversation', $setup['adminDean']->ulid);
 
     expect($inbox->unreadCount($setup['dean']))->toBe(0);
 });

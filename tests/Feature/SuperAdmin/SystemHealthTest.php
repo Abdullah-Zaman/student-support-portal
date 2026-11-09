@@ -32,7 +32,7 @@ test('the tabs and the severity and type filters narrow the list and an alert ca
         ->set('group', '')->set('tab', 'resolved')->assertSee('Old resolved one')->assertDontSee('Critical server error')
         ->set('tab', 'open');
 
-    $component->call('resolve', SystemAlert::query()->where('summary', 'Many failed logins')->value('id'))->assertDontSee('Many failed logins');
+    $component->call('resolve', SystemAlert::query()->where('summary', 'Many failed logins')->value('ulid'))->assertDontSee('Many failed logins');
 
     expect(SystemAlert::query()->where('summary', 'Many failed logins')->value('resolved_at'))->not->toBeNull();
 });

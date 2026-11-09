@@ -68,7 +68,7 @@ test('editing an announcement updates the event and turning it off removes it', 
     $announcement = eventFor($department, ['created_by' => $admin->id]);
 
     Livewire::actingAs($admin)->test(Index::class)
-        ->call('startEdit', $announcement->id)
+        ->call('startEdit', $announcement->ulid)
         ->set('event_venue', 'Room 12')
         ->call('save')
         ->assertHasNoErrors();
@@ -76,7 +76,7 @@ test('editing an announcement updates the event and turning it off removes it', 
     Livewire::actingAs($student)->test(Timetable::class)->assertSee('Room 12')->assertDontSee('Main Auditorium');
 
     Livewire::actingAs($admin)->test(Index::class)
-        ->call('startEdit', $announcement->id)
+        ->call('startEdit', $announcement->ulid)
         ->set('is_event', false)
         ->call('save')
         ->assertHasNoErrors();

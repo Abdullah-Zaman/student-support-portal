@@ -167,7 +167,7 @@ test('a forward is a personal-looking email with the sender\'s note, signature, 
             'Subject: '.$application->subject,
             $application->body,
             'Ref: SE-2026-000124',
-            'Reply on the portal: '.route('dean.applications.show', $application).'?conversation='.$forward->conversation_id.'#correspondence',
+            'Reply on the portal: '.route('dean.applications.show', $application).'?conversation='.$forward->conversation->ulid.'#correspondence',
         )
         ->and($messages[0])->not->toContain('Private note from the Admin Office.')
         ->and($raw)->toContain('Content-Disposition: attachment; name=fee-slip.pdf')

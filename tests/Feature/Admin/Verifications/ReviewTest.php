@@ -71,7 +71,7 @@ test('approving a card verifies the student, deletes the image, logs it and noti
     [$student, $verification] = studentWithCardToReview($department);
 
     Livewire::actingAs($admin)->test(Index::class)
-        ->call('startVerificationAction', 'approve', $student->student->id)
+        ->call('startVerificationAction', 'approve', $student->student->ulid)
         ->call('confirmVerificationAction')
         ->assertHasNoErrors();
 
@@ -92,14 +92,14 @@ test('rejecting needs a reason, shows it to the student and lets them upload aga
     [$student, $verification] = studentWithCardToReview($department);
 
     Livewire::actingAs($admin)->test(Index::class)
-        ->call('startVerificationAction', 'reject', $student->student->id)
+        ->call('startVerificationAction', 'reject', $student->student->ulid)
         ->call('confirmVerificationAction')
         ->assertHasErrors(['verificationReason']);
 
     expect($verification->refresh()->status)->toBe(VerificationStatus::NeedsReview);
 
     Livewire::actingAs($admin)->test(Index::class)
-        ->call('startVerificationAction', 'reject', $student->student->id)
+        ->call('startVerificationAction', 'reject', $student->student->ulid)
         ->set('verificationReason', 'The photo is too blurry.')
         ->call('confirmVerificationAction')
         ->assertHasNoErrors();
@@ -119,12 +119,12 @@ test('staff can verify a student without a card, with a reason', function () {
     $profile = $student->student;
 
     Livewire::actingAs($admin)->test(Show::class, ['student' => $profile])
-        ->call('startVerificationAction', 'without_card', $profile->id)
+        ->call('startVerificationAction', 'without_card', $profile->ulid)
         ->call('confirmVerificationAction')
         ->assertHasErrors(['verificationReason']);
 
     Livewire::actingAs($admin)->test(Show::class, ['student' => $profile])
-        ->call('startVerificationAction', 'without_card', $profile->id)
+        ->call('startVerificationAction', 'without_card', $profile->ulid)
         ->set('verificationReason', 'Card lost; identity checked in person.')
         ->call('confirmVerificationAction')
         ->assertHasNoErrors();
@@ -154,7 +154,7 @@ test('the staff profile page shows the verification and its actions', function (
 
 test('an admin officer cannot review a card from another department', function () {
     [$student, $verification] = studentWithCardToReview(Department::factory()->create());
-    $studentId = $student->student->id;
+    $studentId = $student->student->ulid;
     $admin = createAdminOfficer(Department::factory()->create());
 
     Livewire::actingAs($admin)->test(Index::class)

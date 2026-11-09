@@ -407,7 +407,7 @@ test('the To and CC lines show names for known addresses and the raw address onl
 
     Livewire::actingAs($s['hod'])
         ->test(Thread::class, ['application' => $s['application']])
-        ->call('selectConversation', $imported->conversation_id)
+        ->call('selectConversation', $imported->conversation->ulid)
         ->assertSeeText('From Exam Controller (Examination) to HOD, CC Dean, '.$studentUser->name.', outsider@example.com')
         ->assertDontSeeText($s['dean']->email)
         ->assertDontSeeText($studentUser->email);
@@ -463,7 +463,7 @@ test('every message shows its To line with all To recipients, then its CC line, 
 
     Livewire::actingAs($s['dean'])
         ->test(Thread::class, ['application' => $s['application']])
-        ->call('selectConversation', $row->conversation_id)
+        ->call('selectConversation', $row->conversation->ulid)
         ->assertSeeHtmlInOrder(['data-test="to-line-'.$row->id.'"', 'To HOD, HR Manager (HR)', 'data-test="cc-line-'.$row->id.'"', 'CC Dean'])
         ->assertDontSeeText($s['dean']->email)
         ->assertDontSeeText('hr.manager@superior.edu.pk');

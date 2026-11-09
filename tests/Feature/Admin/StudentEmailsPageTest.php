@@ -63,11 +63,11 @@ test('an admin can stop and resume emails for a student found by name or registr
     $page = Livewire::actingAs($this->admin)->test(Index::class)
         ->set('search', 'zainab')
         ->assertSee('SU92-BSSEM-F22-171')
-        ->call('stopStudent', $student->student->id);
+        ->call('stopStudent', $student->student->ulid);
 
     expect($student->student->fresh()->emails_stopped_at)->not->toBeNull();
 
-    $page->assertSee('Zainab Rauf')->call('resumeStudent', $student->student->id);
+    $page->assertSee('Zainab Rauf')->call('resumeStudent', $student->student->ulid);
 
     expect($student->student->fresh()->emails_stopped_at)->toBeNull();
 
@@ -75,13 +75,13 @@ test('an admin can stop and resume emails for a student found by name or registr
 });
 
 test('an admin cannot stop emails for a student of another department', function () {
-    $outsiderStudentId = createStudentUser()->student->id;
+    $outsiderStudentId = createStudentUser()->student->ulid;
 
     Livewire::actingAs($this->admin)->test(Index::class)
         ->call('stopStudent', $outsiderStudentId)
         ->assertNotFound();
 
-    expect(Student::withoutGlobalScopes()->find($outsiderStudentId)->emails_stopped_at)->toBeNull();
+    expect(Student::withoutGlobalScopes()->where('ulid', $outsiderStudentId)->first()->emails_stopped_at)->toBeNull();
 });
 
 test('a sender can be made inactive, given a limit and removed, and the token is revoked', function () {

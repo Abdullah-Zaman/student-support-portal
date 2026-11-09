@@ -125,7 +125,7 @@ test('Keep visible only changes the window of the person who chose it', function
     $application = finishedApplication(createApplicationForStudent(createStudentUser($department)), daysAgo: 8);
 
     Livewire::actingAs($first)->test(Index::class)
-        ->call('chooseKeepVisible', $application->id, ClosedVisibilityPeriod::Months2->value)
+        ->call('chooseKeepVisible', $application->ulid, ClosedVisibilityPeriod::Months2->value)
         ->call('saveKeepVisible')
         ->assertHasNoErrors();
 
@@ -145,12 +145,12 @@ test('Keep visible counts from now and Default removes the personal choice', fun
     $application = finishedApplication(createApplicationForStudent(createStudentUser($department)));
 
     $component = Livewire::actingAs($admin)->test(Index::class)
-        ->call('chooseKeepVisible', $application->id, ClosedVisibilityPeriod::Days5->value)
+        ->call('chooseKeepVisible', $application->ulid, ClosedVisibilityPeriod::Days5->value)
         ->call('saveKeepVisible');
 
     expect(ApplicationClosedVisibility::query()->firstOrFail()->visible_until->isSameDay(now()->addDays(5)))->toBeTrue();
 
-    $component->call('chooseKeepVisible', $application->id, ClosedVisibilityPeriod::Default->value)->call('saveKeepVisible');
+    $component->call('chooseKeepVisible', $application->ulid, ClosedVisibilityPeriod::Default->value)->call('saveKeepVisible');
 
     expect(ApplicationClosedVisibility::query()->count())->toBe(0);
 });
@@ -161,7 +161,7 @@ test('Keep visible rejects a period outside the allowed values', function () {
     $application = finishedApplication(createApplicationForStudent(createStudentUser($department)));
 
     Livewire::actingAs($admin)->test(Index::class)
-        ->call('chooseKeepVisible', $application->id, 'forever')
+        ->call('chooseKeepVisible', $application->ulid, 'forever')
         ->assertHasErrors('period');
 
     expect(ApplicationClosedVisibility::query()->count())->toBe(0);
@@ -173,7 +173,7 @@ test('another department cannot change visibility of an application', function (
 
     Livewire::actingAs($outsider)->test(Index::class)
         ->assertDontSee($application->application_no)
-        ->call('chooseKeepVisible', $application->id, ClosedVisibilityPeriod::Days5->value)
+        ->call('chooseKeepVisible', $application->ulid, ClosedVisibilityPeriod::Days5->value)
         ->assertNotFound();
 
     expect(ApplicationClosedVisibility::query()->count())->toBe(0);
@@ -185,7 +185,7 @@ test('an open application cannot be given a visibility window', function () {
     $application = createApplicationForStudent(createStudentUser($department));
 
     Livewire::actingAs($admin)->test(Index::class)
-        ->call('chooseKeepVisible', $application->id, ClosedVisibilityPeriod::Days5->value)
+        ->call('chooseKeepVisible', $application->ulid, ClosedVisibilityPeriod::Days5->value)
         ->assertForbidden();
 });
 
@@ -249,7 +249,7 @@ test('an HOD and a Dean only see applications forwarded to them', function () {
     }
 
     Livewire::actingAs($hod)->test(Index::class)
-        ->call('chooseKeepVisible', $unforwarded->id, ClosedVisibilityPeriod::Days5->value)
+        ->call('chooseKeepVisible', $unforwarded->ulid, ClosedVisibilityPeriod::Days5->value)
         ->assertNotFound();
 });
 

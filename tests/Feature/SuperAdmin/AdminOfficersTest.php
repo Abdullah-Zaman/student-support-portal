@@ -74,7 +74,7 @@ test('an admin officer can be edited, suspended and reactivated, with no delete 
 
     $component = Livewire::actingAs($superAdmin)
         ->test(Index::class)
-        ->call('startEdit', $admin->id)
+        ->call('startEdit', $admin->ulid)
         ->set('name', 'Updated Name')
         ->set('email', 'updated.officer@superior.edu.pk')
         ->call('save')
@@ -82,9 +82,9 @@ test('an admin officer can be edited, suspended and reactivated, with no delete 
 
     expect($admin->refresh()->name)->toBe('Updated Name');
 
-    $component->call('suspend', $admin->id)->assertHasNoErrors();
+    $component->call('suspend', $admin->ulid)->assertHasNoErrors();
     expect($admin->refresh()->status)->toBe(UserStatus::Suspended);
 
-    $component->call('reactivate', $admin->id)->assertHasNoErrors();
+    $component->call('reactivate', $admin->ulid)->assertHasNoErrors();
     expect($admin->refresh()->status)->toBe(UserStatus::Active);
 });

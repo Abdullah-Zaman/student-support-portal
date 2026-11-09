@@ -140,7 +140,7 @@ test('resending cancels the old link and logs it', function () {
 
     Livewire\Livewire::actingAs(createSuperAdmin())
         ->test(AdminOfficersIndex::class)
-        ->call('resendInvitation', $officer->id)
+        ->call('resendInvitation', $officer->ulid)
         ->assertHasNoErrors();
 
     $newToken = null;
@@ -175,7 +175,7 @@ test('resending is not possible for existing accounts that were never invited, a
 
     Livewire\Livewire::actingAs(createSuperAdmin())
         ->test(AdminOfficersIndex::class)
-        ->call('resendInvitation', $existing->id);
+        ->call('resendInvitation', $existing->ulid);
 
     Notification::assertNothingSent();
     expect($existing->refresh()->invitationStatus())->toBeNull();

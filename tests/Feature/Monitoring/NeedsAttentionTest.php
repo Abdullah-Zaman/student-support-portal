@@ -33,7 +33,7 @@ test('the super admin can mark an alert as resolved by hand', function () {
 
     Livewire::withoutLazyLoading()->actingAs(createSuperAdmin())
         ->test(NeedsAttention::class)
-        ->call('resolve', $alert->id)
+        ->call('resolve', $alert->ulid)
         ->assertDontSee('Needs attention');
 
     expect($alert->fresh()->resolution)->toBe('manual');
@@ -44,8 +44,8 @@ test('undo after a manual resolve opens the alert again', function () {
 
     Livewire::withoutLazyLoading()->actingAs(createSuperAdmin())
         ->test(NeedsAttention::class)
-        ->call('resolve', $alert->id)
-        ->call('reopen', $alert->id)
+        ->call('resolve', $alert->ulid)
+        ->call('reopen', $alert->ulid)
         ->assertSee('Needs attention');
 
     expect($alert->fresh()->resolved_at)->toBeNull();

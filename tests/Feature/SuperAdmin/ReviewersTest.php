@@ -76,7 +76,7 @@ test('a suspended HOD cannot be reactivated while another HOD is active', functi
 
     Livewire::actingAs(createSuperAdmin())
         ->test(Index::class)
-        ->call('reactivate', $oldHod->id);
+        ->call('reactivate', $oldHod->ulid);
 
     expect($oldHod->refresh()->status->value)->toBe('suspended');
 });
@@ -128,7 +128,7 @@ test('changing a reviewer\'s email ends their sessions and unlinks their Gmail',
 
     Livewire::actingAs(createSuperAdmin())
         ->test(Index::class)
-        ->call('startEdit', $hod->id)
+        ->call('startEdit', $hod->ulid)
         ->set('email', 'new.hod@superior.edu.pk')
         ->call('save')
         ->assertHasNoErrors();

@@ -81,13 +81,13 @@ test('the super admin turns a mailbox on and off from the HODs page', function (
 
     Livewire::actingAs(createSuperAdmin())
         ->test(Index::class)
-        ->call('setMailbox', $hod->id, true);
+        ->call('setMailbox', $hod->ulid, true);
 
     expect($hod->refresh()->mailbox_enabled)->toBeTrue();
 
     Livewire::actingAs(createSuperAdmin())
         ->test(Index::class)
-        ->call('setMailbox', $hod->id, false);
+        ->call('setMailbox', $hod->ulid, false);
 
     expect($hod->refresh()->mailbox_enabled)->toBeFalse();
 });
@@ -97,7 +97,7 @@ test('a tampered request cannot enable the mailbox of an admin officer', functio
 
     Livewire::actingAs(createSuperAdmin())
         ->test(Index::class)
-        ->call('setMailbox', $admin->id, true)
+        ->call('setMailbox', $admin->ulid, true)
         ->assertNotFound();
 
     expect($admin->refresh()->mailbox_enabled)->toBeFalse();
@@ -153,7 +153,7 @@ test('suspending a user with the mailbox on switches it off and revokes the toke
     $hod = enableMailbox(createHod());
     $account = connectGmail($hod);
 
-    Livewire::actingAs(createSuperAdmin())->test(Index::class)->call('suspend', $hod->id);
+    Livewire::actingAs(createSuperAdmin())->test(Index::class)->call('suspend', $hod->ulid);
 
     Http::assertSent(fn (Request $request) => $request->url() === GmailSender::REVOKE_URL
         && $request['token'] === $account->refresh_token);
@@ -170,7 +170,7 @@ test('changing an HOD to a Dean switches the mailbox off and revokes the token',
 
     Livewire::actingAs(createSuperAdmin())
         ->test(Index::class)
-        ->call('startEdit', $hod->id)
+        ->call('startEdit', $hod->ulid)
         ->set('role', 'dean')
         ->set('faculty_id', (string) $faculty->id)
         ->call('save')
@@ -201,7 +201,7 @@ test('the kill switch still works for a flagged user who is no longer an HOD or 
     connectGmail($hod);
     $hod->syncRoles(['student']);
 
-    Livewire::actingAs(createSuperAdmin())->test(Index::class)->call('setMailbox', $hod->id, false);
+    Livewire::actingAs(createSuperAdmin())->test(Index::class)->call('setMailbox', $hod->ulid, false);
 
     expect($hod->refresh()->mailbox_enabled)->toBeFalse()
         ->and(GoogleAccount::query()->count())->toBe(0);

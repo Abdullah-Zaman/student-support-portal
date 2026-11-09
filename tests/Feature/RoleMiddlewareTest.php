@@ -132,10 +132,10 @@ test('an admin officer gets 403 on every super admin page, including ones in the
     $admin = createAdminOfficer($department);
     $student = createStudentUser($department);
     $parameters = [
-        'student' => $student->student->id,
-        'application' => createApplicationInDepartment($department, $student)->id,
+        'student' => $student->student->ulid,
+        'application' => createApplicationInDepartment($department, $student)->ulid,
         'version' => TimetableVersion::factory()->create(['department_id' => $department->id])->id,
-        'supportRequest' => SupportRequest::factory()->create(['reporter_id' => $admin->id])->id,
+        'supportRequest' => SupportRequest::factory()->create(['reporter_id' => $admin->id])->ulid,
     ];
 
     $superAdminPages = collect(Route::getRoutes()->getRoutes())

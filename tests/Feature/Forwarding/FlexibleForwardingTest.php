@@ -150,7 +150,7 @@ test('only the two participants read a conversation; the Admin Officer cannot re
     }
 
     Livewire::actingAs($staff['admin'])->test(Thread::class, ['application' => $application])
-        ->call('selectConversation', $hodRegistrar->id)->assertNotFound();
+        ->call('selectConversation', $hodRegistrar->ulid)->assertNotFound();
 });
 
 test('the Admin Officer sees a neutral line for every forward between the HOD, Dean and Registrar, never its content', function () {

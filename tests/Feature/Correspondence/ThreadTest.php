@@ -84,7 +84,7 @@ test('a conversation of someone else cannot be opened by changing its id', funct
     Livewire::actingAs($hod)
         ->test(Thread::class, ['application' => $application])
         ->assertDontSee('Secret for the Dean.')
-        ->call('selectConversation', $deanConversation->id)
+        ->call('selectConversation', $deanConversation->ulid)
         ->assertNotFound();
 });
 
@@ -248,7 +248,7 @@ test('the HOD logs the Registrar\'s emailed reply in their private conversation 
 
     Livewire::actingAs($hod)
         ->test(Thread::class, ['application' => $application])
-        ->call('selectConversation', $registrarConversation->id)
+        ->call('selectConversation', $registrarConversation->ulid)
         ->assertSee('Log external reply')
         ->set('external_body', 'Approved. Two instalments allowed.')
         ->call('logExternalReply')

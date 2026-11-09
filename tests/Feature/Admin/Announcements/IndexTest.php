@@ -70,7 +70,7 @@ test('a super admin is view only and sees deleted and edited labels', function (
     $edited = Announcement::factory()->create(['department_id' => $department->id, 'created_by' => $author->id, 'title' => 'Edited one', 'edited_at' => now()]);
     $gone = Announcement::factory()->create(['department_id' => $department->id, 'created_by' => $author->id, 'title' => 'Removed one']);
 
-    Livewire::actingAs($author)->test(Index::class)->call('delete', $gone->id)->assertHasNoErrors();
+    Livewire::actingAs($author)->test(Index::class)->call('delete', $gone->ulid)->assertHasNoErrors();
 
     Livewire::actingAs($author)->test(Index::class)->assertSee('Edited one')->assertDontSee('Removed one');
     Livewire::actingAs(createSuperAdmin())->test(Index::class)
@@ -97,7 +97,7 @@ test('an admin officer cannot edit an announcement from another department', fun
 
     Livewire::actingAs($admin)
         ->test(Index::class)
-        ->call('startEdit', $announcement->id)
+        ->call('startEdit', $announcement->ulid)
         ->assertForbidden();
 });
 
@@ -108,7 +108,7 @@ test('toggling active status flips it and is logged in the activity log', functi
 
     Livewire::actingAs($admin)
         ->test(Index::class)
-        ->call('toggleActive', $announcement->id)
+        ->call('toggleActive', $announcement->ulid)
         ->assertHasNoErrors();
 
     expect($announcement->refresh()->is_active)->toBeFalse();
@@ -247,9 +247,9 @@ test('a staff member can delete their own announcement but not a colleague one',
     $mine = Announcement::factory()->create(['department_id' => $department->id, 'created_by' => $hod->id]);
     $theirs = Announcement::factory()->create(['department_id' => $department->id, 'created_by' => $admin->id]);
 
-    Livewire::actingAs($hod)->test(Index::class)->call('delete', $theirs->id)->assertForbidden();
-    Livewire::actingAs($hod)->test(Index::class)->call('startEdit', $theirs->id)->assertForbidden();
-    Livewire::actingAs($hod)->test(Index::class)->call('delete', $mine->id)->assertHasNoErrors();
+    Livewire::actingAs($hod)->test(Index::class)->call('delete', $theirs->ulid)->assertForbidden();
+    Livewire::actingAs($hod)->test(Index::class)->call('startEdit', $theirs->ulid)->assertForbidden();
+    Livewire::actingAs($hod)->test(Index::class)->call('delete', $mine->ulid)->assertHasNoErrors();
 
     expect(Announcement::withoutGlobalScope(AdminDepartmentScope::class)->find($mine->id))->toBeNull();
     expect(Announcement::withTrashed()->withoutGlobalScope(AdminDepartmentScope::class)->find($mine->id)->deleted_by)->toBe($hod->id);
@@ -314,18 +314,18 @@ test('an announcement opens in a read-only detail view from a dashboard link', f
     $hod = createHod($department);
     $announcement = Announcement::factory()->create(['department_id' => $department->id, 'created_by' => $hod->id, 'title' => 'Detail title', 'body' => 'Full message body text']);
 
-    Livewire::withQueryParams(['open' => $announcement->id])
+    Livewire::withQueryParams(['open' => $announcement->ulid])
         ->actingAs(createAdminOfficer($department))
         ->test(Index::class)
-        ->assertSet('detail_id', $announcement->id)
+        ->assertSet('detail_id', $announcement->ulid)
         ->assertSee('Full message body text')
         ->assertSee($hod->name);
 
     $this->actingAs(createAdminOfficer($department))->get(route('admin.dashboard'))
         ->assertSee('Full message body text')
-        ->assertSee('?open='.$announcement->id, false);
+        ->assertSee('?open='.$announcement->ulid, false);
 
-    Livewire::withQueryParams(['open' => $announcement->id])
+    Livewire::withQueryParams(['open' => $announcement->ulid])
         ->actingAs(createHod())
         ->test(Index::class)
         ->assertForbidden();
