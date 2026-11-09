@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * tokens or addresses.
  *
  * @property int $id
+ * @property string $ulid
  * @property AlertType $type
  * @property string $fingerprint
  * @property AlertSeverity $severity

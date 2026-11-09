@@ -25,6 +25,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int|null $department_id
  * @property int|null $faculty_id
  * @property string $name

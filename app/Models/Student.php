@@ -20,6 +20,7 @@ use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
+ * @property string $ulid
  * @property int|null $current_semester Computed from the batch, today's date and the staff offset.
  * @property int $semester_offset
  * @property string|null $semester_override_reason

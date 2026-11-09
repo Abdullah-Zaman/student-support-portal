@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * under a random name and served only through the authorized controller
  * to the request's reporter and the Super Admin.
  *
+ * @property string $ulid
  * @property int $support_request_id
  * @property string $original_name
  * @property string $file_path

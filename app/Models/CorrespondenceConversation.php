@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Auth;
  * or Dean Ã¢â€ â€ Registrar. Only the two parties' portal users can read it;
  * the Registrar is email-only. Every read goes through visibleTo().
  *
+ * @property string $ulid
  * @property int $application_id
  * @property CorrespondenceParty $party_a
  * @property CorrespondenceParty $party_b

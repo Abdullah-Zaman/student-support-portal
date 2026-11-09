@@ -30,6 +30,7 @@ use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
+ * @property string $ulid
  * @property ApplicationStatus $status
  * @property ApplicationPriority $priority
  * @property ForwardTarget|null $forwarded_to

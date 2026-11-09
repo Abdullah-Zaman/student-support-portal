@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * Visible only to its reporter and the Super Admin; never to students or
  * other staff. Separate from applications and staff conversations.
  *
+ * @property string $ulid
  * @property int $reporter_id
  * @property SupportRequestCategory $category
  * @property string $subject

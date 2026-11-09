@@ -17,6 +17,7 @@ use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
+ * @property string $ulid
  * @property int $department_id
  * @property bool $is_active
  * @property bool $requires_acknowledgement

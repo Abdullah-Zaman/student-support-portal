@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * random name and served only through the authorized controller, to
  * staff who may view the application's correspondence.
  *
+ * @property string $ulid
  * @property int $correspondence_message_id
  * @property int $application_id
  * @property int $uploaded_by
