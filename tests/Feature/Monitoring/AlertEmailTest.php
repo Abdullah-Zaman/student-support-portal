@@ -1,0 +1,86 @@
+<?php
+
+use App\Enums\AlertType;
+use App\Models\SystemAlert;
+use App\Notifications\SystemAlertEmail;
+use Illuminate\Support\Facades\Notification;
+
+beforeEach(function () {
+    createRoles();
+    Notification::fake();
+});
+
+test('a critical alert is emailed at once and then at most once an hour', function () {
+    $superAdmin = createSuperAdmin();
+    $alert = SystemAlert::factory()->critical()->create(['type' => AlertType::QueueAge, 'summary' => 'The queue is stuck.']);
+
+    $this->artisan('monitoring:notify')->assertSuccessful();
+    Notification::assertSentToTimes($superAdmin, SystemAlertEmail::class, 1);
+
+    $this->artisan('monitoring:notify');
+    Notification::assertSentToTimes($superAdmin, SystemAlertEmail::class, 1);
+
+    $alert->update(['last_emailed_at' => now()->subMinutes(61)]);
+    $this->artisan('monitoring:notify');
+    Notification::assertSentToTimes($superAdmin, SystemAlertEmail::class, 2);
+});
+
+test('a warning is emailed at most once a day', function () {
+    $superAdmin = createSuperAdmin();
+    $alert = SystemAlert::factory()->create(['type' => AlertType::Disk]);
+
+    $this->artisan('monitoring:notify');
+    $alert->update(['last_emailed_at' => now()->subHours(23)]);
+    $this->artisan('monitoring:notify');
+
+    Notification::assertSentToTimes($superAdmin, SystemAlertEmail::class, 1);
+
+    $alert->update(['last_emailed_at' => now()->subHours(25)]);
+    $this->artisan('monitoring:notify');
+
+    Notification::assertSentToTimes($superAdmin, SystemAlertEmail::class, 2);
+});
+
+test('summary only alerts and resolved alerts are never emailed on their own', function () {
+    $superAdmin = createSuperAdmin();
+    SystemAlert::factory()->critical()->create(['type' => AlertType::CspViolation]);
+    SystemAlert::factory()->create(['type' => AlertType::InsightsRebuild]);
+    SystemAlert::factory()->critical()->resolved()->create(['type' => AlertType::Disk]);
+
+    $this->artisan('monitoring:notify');
+
+    Notification::assertNothingSent();
+    expect($superAdmin)->not->toBeNull();
+});
+
+test('the 8 AM summary lists everything open, including summary only alerts', function () {
+    $superAdmin = createSuperAdmin();
+    SystemAlert::factory()->create(['type' => AlertType::CspViolation, 'summary' => 'Blocked script-src from evil.example on /login.']);
+    SystemAlert::factory()->create(['type' => AlertType::InsightsRebuild, 'summary' => 'The nightly Insights rebuild fixed 3 differing row(s).']);
+
+    $this->artisan('monitoring:notify --summary')->assertSuccessful();
+
+    Notification::assertSentTo($superAdmin, SystemAlertEmail::class, fn (SystemAlertEmail $email) => $email->kind === 'summary' && count($email->alerts) === 2);
+});
+
+test('no summary is sent when nothing is open or recently resolved', function () {
+    createSuperAdmin();
+
+    $this->artisan('monitoring:notify --summary')->assertSuccessful();
+
+    Notification::assertNothingSent();
+});
+
+test('the email text carries only the label, the sanitized summary and a dashboard link', function () {
+    $superAdmin = createSuperAdmin();
+    SystemAlert::factory()->critical()->create(['type' => AlertType::ServerError, 'summary' => 'RuntimeException at Foo.php:10 on student.dashboard.']);
+
+    Notification::fake();
+    $this->artisan('monitoring:notify');
+
+    Notification::assertSentTo($superAdmin, SystemAlertEmail::class, function (SystemAlertEmail $email) use ($superAdmin) {
+        $text = collect($email->toMail($superAdmin)->introLines)->implode(' ');
+
+        return str_contains($text, 'RuntimeException') && ! str_contains($text, '@');
+    });
+});
