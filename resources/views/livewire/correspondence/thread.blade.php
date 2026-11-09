@@ -48,8 +48,8 @@
                         <li wire:key="conversation-{{ $conversation->id }}">
                             <button
                                 type="button"
-                                wire:click="selectConversation({{ $conversation->id }})"
-                                class="flex w-full cursor-pointer items-start gap-3 border-0 border-b border-border-soft px-4 py-3 text-left {{ $conversation->id === $selectedId ? 'bg-page' : 'bg-white hover:bg-page' }}"
+                                wire:click="selectConversation('{{ $conversation->ulid }}')"
+                                class="flex w-full cursor-pointer items-start gap-3 border-0 border-b border-border-soft px-4 py-3 text-left {{ $conversation->ulid === $selectedId ? 'bg-page' : 'bg-white hover:bg-page' }}"
                                 data-test="conversation-{{ $conversation->id }}"
                             >
                                 <span class="flex min-w-0 flex-1 flex-col gap-0.5">

@@ -49,7 +49,7 @@ class CorrespondenceReplyImported extends Notification implements ShouldQueue
                 'name' => $this->message->senderName(),
             ]),
             'url' => $routeName !== null
-                ? route($routeName, $this->application).'?conversation='.$this->message->conversation_id.'#correspondence'
+                ? route($routeName, $this->application).'?conversation='.$this->message->conversation->ulid.'#correspondence'
                 : null,
         ];
     }

@@ -74,7 +74,7 @@ class Thread extends Component
     public Application $application;
 
     #[Locked]
-    public ?int $selectedId = null;
+    public ?string $selectedId = null;
 
     /**
      * On small screens: the chat instead of the conversation list.
@@ -134,13 +134,13 @@ class Thread extends Component
         $this->reply_key = (string) Str::uuid();
         $this->external_key = (string) Str::uuid();
 
-        $requested = request()->integer('conversation');
+        $requested = (string) request()->query('conversation', '');
         $conversations = $this->conversations;
 
-        $this->showChat = $requested > 0 && $conversations->contains('id', $requested);
+        $this->showChat = $requested !== '' && $conversations->contains('ulid', $requested);
         $this->selectedId = $this->showChat
             ? $requested
-            : ($conversations->sortByDesc('unread_count')->first() ?? $conversations->first())?->id;
+            : ($conversations->sortByDesc('unread_count')->first() ?? $conversations->first())?->ulid;
 
         $this->markSeen();
     }
@@ -175,7 +175,7 @@ class Thread extends Component
     #[Computed]
     public function selected(): ?CorrespondenceConversation
     {
-        return $this->conversations->firstWhere('id', $this->selectedId);
+        return $this->conversations->firstWhere('ulid', $this->selectedId);
     }
 
     /**
@@ -441,14 +441,14 @@ class Thread extends Component
         };
     }
 
-    public function selectConversation(int $conversationId): void
+    public function selectConversation(string $conversationId): void
     {
-        $conversation = $this->conversations->firstWhere('id', $conversationId);
+        $conversation = $this->conversations->firstWhere('ulid', $conversationId);
 
         abort_if($conversation === null, 404);
         $this->authorize('view', $conversation);
 
-        $this->selectedId = $conversation->id;
+        $this->selectedId = $conversation->ulid;
         $this->showChat = true;
         $this->cancelReply();
         $this->reset('reply_body', 'reply_attachments');
@@ -470,7 +470,7 @@ class Thread extends Component
         $this->forgetComputed();
 
         if ($this->selectedId === null && $this->conversations->isNotEmpty()) {
-            $this->selectedId = $this->conversations->first()->id;
+            $this->selectedId = $this->conversations->first()->ulid;
             unset($this->selected);
         }
 

@@ -238,7 +238,7 @@ class CorrespondenceEmailBuilder
         $routeName = $message->to_party->applicationRouteName();
 
         return $routeName !== null
-            ? route($routeName, $message->application).'?conversation='.$message->conversation_id.'#correspondence'
+            ? route($routeName, $message->application).'?conversation='.$message->conversation->ulid.'#correspondence'
             : null;
     }
 }

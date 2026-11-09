@@ -96,7 +96,7 @@ class Inbox extends Component
 
     public function conversationUrl(CorrespondenceConversation $conversation): string
     {
-        return route((string) $this->party()?->applicationRouteName(), $conversation->application).'?conversation='.$conversation->id.'#correspondence';
+        return route((string) $this->party()?->applicationRouteName(), $conversation->application).'?conversation='.$conversation->ulid.'#correspondence';
     }
 
     public function render(): View
