@@ -34,6 +34,19 @@ test('a Super Admin reply reaches the staff member as a bell entry, a sidebar ba
     Livewire::actingAs($reporter)->test(ReplyPopup::class)->assertSee('Try again now.')->assertSee('Mark as read');
 });
 
+test('reply boxes are emptied after a send and keep the text when sending fails', function () {
+    $superAdmin = createSuperAdmin();
+    $reporter = createAdminOfficer(Department::factory()->create());
+    $request = SupportRequest::factory()->create(['reporter_id' => $reporter->id]);
+
+    Livewire::actingAs($superAdmin)->test(AdminShow::class, ['supportRequest' => $request])
+        ->set('note', 'On it.')->call('reply')->assertSet('note', '')->assertSee('On it.');
+
+    Livewire::actingAs($reporter)->test(StaffShow::class, ['supportRequest' => $request])
+        ->set('reply', str_repeat('a', 2001))->call('sendReply')->assertHasErrors('reply')->assertSet('reply', str_repeat('a', 2001))
+        ->set('reply', 'Thanks.')->call('sendReply')->assertSet('reply', '')->assertSee('Thanks.');
+});
+
 test('marking as read clears the badge and the bell and shows Seen to the sender', function () {
     $superAdmin = createSuperAdmin();
     $reporter = createHod(Department::factory()->create());

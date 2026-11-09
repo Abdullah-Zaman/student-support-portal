@@ -55,6 +55,7 @@ class Show extends Component
         ]);
 
         $updateSupportRequest->reply($this->supportRequest, Auth::user(), $validated['note']);
+        $this->note = '';
         $this->supportRequest->load('messages.sender');
 
         Flux::toast(variant: 'success', text: __('Reply saved. The reporter was told.'));
