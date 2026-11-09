@@ -11,3 +11,5 @@ Artisan::command('inspire', function () {
 Schedule::command('gmail:sync-replies')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('insights:rebuild')->dailyAt('03:00')->withoutOverlapping();
 Schedule::command('monitoring:housekeeping')->hourly()->withoutOverlapping();
+Schedule::command('monitoring:heartbeat')->everyMinute();
+Schedule::command('monitoring:check')->everyFiveMinutes()->withoutOverlapping();

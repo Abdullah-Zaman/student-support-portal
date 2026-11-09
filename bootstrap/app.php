@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\MonitorRequests;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\Monitoring\ServerErrorReporter;
 use Illuminate\Foundation\Application;
@@ -24,7 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => RoleOrPermissionMiddleware::class,
         ]);
 
-        $middleware->web(append: [SecurityHeaders::class, EnsureAccountIsActive::class]);
+        $middleware->web(append: [SecurityHeaders::class, EnsureAccountIsActive::class, MonitorRequests::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->reportable(function (Throwable $exception): void {
