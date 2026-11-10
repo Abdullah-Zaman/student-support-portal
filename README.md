@@ -202,10 +202,39 @@ This matches the local Herd `php.ini` the application was built against. Files a
 - [ ] Google OAuth client configured with the production redirect URI, `GOOGLE_ALLOW_EMAIL_MISMATCH=false` (see [Google sign-in](#google-sign-in-and-connected-gmail-staff))
 - [ ] `upload_max_filesize` / `post_max_size` raised per [File uploads](#file-uploads)
 - [ ] A persistent queue worker running (e.g. `php artisan queue:work` under Supervisor, see `deploy/student-support-portal-worker.conf`) — `queue:listen` is for local development only
-- [ ] Scheduler cron installed (`deploy/student-support-portal.cron`); deploys run via `deploy/deploy.sh`
+- [ ] Scheduler cron installed (`deploy/student-support-portal.cron`); deploys run via Deployer (see [Deployment](#deployment))
 - [ ] `php artisan migrate --force` run against the production database
 - [ ] HTTPS enforced at the web server / load balancer
 - [ ] Database backups configured
+
+## Deployment
+
+Zero-downtime deploys use [Deployer](https://deployer.org) (`deploy/deploy.php`) to a DigitalOcean Ubuntu droplet. Layout under `/var/www/student-support-portal`: `releases/` (last 5 kept), `shared/` (`.env` and `storage/`), `backups/` (database dumps) and a `current` symlink.
+
+One-time server setup:
+
+- Create `/var/www/student-support-portal`, owned by the deploy user, which must be in the `www-data` group and have SSH access plus Git access to the repository, with PHP, Composer, Node/npm and `mysqldump` installed.
+- Put the production `.env` at `shared/.env`.
+- Nginx: `root /var/www/student-support-portal/current/public;` and use `$realpath_root` in `fastcgi_param SCRIPT_FILENAME` and `DOCUMENT_ROOT` so PHP-FPM follows the symlink.
+- Install `deploy/student-support-portal.cron` and `deploy/student-support-portal-worker.conf` (both point at `current`).
+- Optional: set `DEPLOY_PHP_FPM_SERVICE=php8.4-fpm` and allow the deploy user passwordless `sudo systemctl reload php8.4-fpm`.
+
+Deploy (from your machine, after `composer install`):
+
+```bash
+export DEPLOY_HOST=your.server.ip DEPLOY_USER=deploy
+vendor/bin/dep deploy -f deploy/deploy.php
+```
+
+Steps: new release, shared `.env`/`storage`, `composer install --no-dev`, `npm ci` and `npm run build`, **database backup**, `migrate --force`, `optimize`, switch the `current` symlink, `queue:restart`. Any failing step stops the deploy and the live site keeps running the previous release. Optional variables: `DEPLOY_BRANCH` (default `main`), `DEPLOY_REPOSITORY`.
+
+Rollback to the previous release (one command):
+
+```bash
+vendor/bin/dep rollback -f deploy/deploy.php
+```
+
+Rollback switches the symlink back and restarts the queue; it does **not** undo migrations. If a migration must be reverted, restore the latest dump from `backups/` by hand.
 
 ## Testing
 
