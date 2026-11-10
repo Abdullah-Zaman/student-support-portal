@@ -159,7 +159,7 @@ class Register extends Component
             'program' => $this->programRules(),
             'registration_no' => $this->registrationNoRules($this->program ?: null),
             'email' => $this->emailRules($this->registration_no ?: null, null, $this->program ?: null),
-            'password' => $this->viaGoogle && $this->password === '' ? null : $this->passwordRules(),
+            'password' => $this->viaGoogle && $this->password === '' ? null : $this->passwordRules($this->name, $this->email),
             default => null,
         };
     }

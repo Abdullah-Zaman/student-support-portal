@@ -3,16 +3,16 @@
         @if ($valid)
             <x-auth-header :title="__('Set your password')" :description="__('Choose a password for your account. You will be signed in right after.')" />
 
-            <form method="POST" action="{{ route('staff-invitation.store', $token) }}" class="flex flex-col gap-4">
+            <form method="POST" action="{{ route('staff-invitation.store', $token) }}" class="flex flex-col gap-4" x-data="passwordGuard({ name: @js($staffName), email: @js($staffEmail) })" x-on:input="read()" x-on:change="read()">
                 @csrf
 
                 <flux:input
                     name="password"
+                    data-pw-password
                     :label="__('New password')"
                     type="password"
                     required
                     autocomplete="new-password"
-                    :description="__('At least 10 characters. Common or breached passwords are not accepted.')"
                     passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                     viewable
                 />
@@ -27,7 +27,9 @@
                     viewable
                 />
 
-                <flux:button type="submit" variant="primary" class="w-full">{{ __('Set password and sign in') }}</flux:button>
+                <x-password-checklist />
+
+                <flux:button type="submit" variant="primary" class="w-full" x-bind:disabled="! canSubmit">{{ __('Set password and sign in') }}</flux:button>
             </form>
         @else
             <x-auth-header :title="__('Invitation link not valid')" :description="__('This link has expired, was already used, or was replaced by a newer one. Ask the Super Admin to send a new invitation.')" />

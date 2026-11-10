@@ -21,11 +21,12 @@
         </div>
     @endif
 
-    <form wire:submit="register" class="flex flex-col gap-3.5">
+    <form wire:submit="register" class="flex flex-col gap-3.5" x-data="passwordGuard({ optional: @js($viaGoogle) })" x-on:input="read()" x-on:change="read()">
         <!-- Name -->
         <x-validated-field>
             <flux:input
                 wire:model.live="name"
+                data-pw-name
                 wire:blur="blurred('name')"
                 :label="__('Full name')"
                 type="text"
@@ -68,6 +69,7 @@
         <x-validated-field>
             <flux:input
                 wire:model.live="email"
+                data-pw-email
                 wire:blur="blurred('email')"
                 :label="__('University email')"
                 type="email"
@@ -83,13 +85,13 @@
         <x-validated-field>
             <flux:input
                 wire:model.live="password"
+                data-pw-password
                 wire:blur="blurred('password')"
                 :label="$viaGoogle ? __('Password (optional)') : __('Password')"
                 type="password"
                 :required="! $viaGoogle"
                 autocomplete="new-password"
                 :placeholder="__('Password')"
-                :description="__('At least 10 characters. Common or breached passwords are not accepted.')"
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                 viewable
             />
@@ -111,8 +113,10 @@
         </x-validated-field>
         </div>
 
+        <x-password-checklist />
+
         <div class="flex items-center justify-end">
-            <flux:button type="submit" variant="primary" class="w-full" data-test="register-user-button">
+            <flux:button type="submit" variant="primary" class="w-full" x-bind:disabled="! canSubmit" data-test="register-user-button">
                 {{ __('Create account') }}
             </flux:button>
         </div>

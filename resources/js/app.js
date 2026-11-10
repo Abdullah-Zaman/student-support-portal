@@ -110,3 +110,77 @@ function restoreBackLinks() {
 document.addEventListener('livewire:navigate', rememberListState);
 document.addEventListener('livewire:navigated', restoreBackLinks);
 document.addEventListener('DOMContentLoaded', restoreBackLinks);
+
+// Live password checklist and strength meter for every form that sets a
+// password. The two checks mirror the server rules (length and no name or
+// email inside the password); the strength meter is only guidance. The
+// "breached password" check can only run on the server.
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('passwordGuard', (config = {}) => ({
+        password: '',
+        name: config.name ?? '',
+        email: config.email ?? '',
+        optional: config.optional ?? false,
+        minimumLength: 10,
+
+        init() {
+            this.read();
+        },
+
+        read() {
+            const value = (selector) => this.$root.querySelector(selector)?.value;
+
+            this.password = value('[data-pw-password]') ?? this.password;
+            this.name = value('[data-pw-name]') ?? this.name;
+            this.email = value('[data-pw-email]') ?? this.email;
+        },
+
+        get hasPassword() {
+            return this.password !== '';
+        },
+
+        get lengthOk() {
+            return this.password.length >= this.minimumLength;
+        },
+
+        get identityOk() {
+            if (!this.hasPassword) {
+                return false;
+            }
+
+            const password = this.password.toLowerCase();
+            const email = this.email.trim().toLowerCase();
+            const parts = [email, email.split('@')[0], ...this.name.trim().toLowerCase().split(/\s+/)];
+
+            return !parts.some((part) => part.length >= 3 && password.includes(part));
+        },
+
+        get canSubmit() {
+            return (this.lengthOk && this.identityOk) || (this.optional && !this.hasPassword);
+        },
+
+        get score() {
+            const password = this.password;
+
+            return [
+                password.length >= this.minimumLength,
+                password.length >= 14,
+                /[a-z]/.test(password) && /[A-Z]/.test(password),
+                /\d/.test(password),
+                /[^A-Za-z0-9]/.test(password),
+            ].filter(Boolean).length;
+        },
+
+        get strengthLabel() {
+            return this.score >= 4 ? 'Strong' : this.score === 3 ? 'Fair' : 'Weak';
+        },
+
+        get strengthColor() {
+            return this.score >= 4 ? 'bg-green-600' : this.score === 3 ? 'bg-amber-500' : 'bg-red-500';
+        },
+
+        get strengthBars() {
+            return this.score >= 4 ? 3 : this.score === 3 ? 2 : 1;
+        },
+    }));
+});

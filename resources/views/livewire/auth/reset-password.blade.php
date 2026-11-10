@@ -4,12 +4,13 @@
 
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        <form method="POST" action="{{ route('password.update') }}" class="flex flex-col gap-4">
+        <form method="POST" action="{{ route('password.update') }}" class="flex flex-col gap-4" x-data="passwordGuard()" x-on:input="read()" x-on:change="read()">
             @csrf
             <input type="hidden" name="token" value="{{ request()->route('token') }}">
 
             <flux:input
                 name="email"
+                data-pw-email
                 value="{{ request('email') }}"
                 :label="__('University email')"
                 type="email"
@@ -20,12 +21,12 @@
 
             <flux:input
                 name="password"
+                data-pw-password
                 :label="__('New password')"
                 type="password"
                 required
                 autocomplete="new-password"
                 :placeholder="__('New password')"
-                :description="__('At least 10 characters. Common or breached passwords are not accepted.')"
                 passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                 viewable
             />
@@ -41,7 +42,9 @@
                 viewable
             />
 
-            <flux:button type="submit" variant="primary" class="w-full" data-test="reset-password-button">
+            <x-password-checklist />
+
+            <flux:button type="submit" variant="primary" class="w-full" x-bind:disabled="! canSubmit" data-test="reset-password-button">
                 {{ __('Reset password') }}
             </flux:button>
         </form>

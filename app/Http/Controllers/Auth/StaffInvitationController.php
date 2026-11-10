@@ -16,9 +16,13 @@ class StaffInvitationController extends Controller
 
     public function show(string $token): View
     {
+        $staff = AcceptStaffInvitation::findByToken($token);
+
         return view('livewire.auth.accept-invitation', [
             'token' => $token,
-            'valid' => AcceptStaffInvitation::findByToken($token) !== null,
+            'valid' => $staff !== null,
+            'staffName' => $staff?->name,
+            'staffEmail' => $staff?->email,
         ]);
     }
 
@@ -30,7 +34,7 @@ class StaffInvitationController extends Controller
             return redirect()->route('staff-invitation.show', $token);
         }
 
-        $validated = $request->validate(['password' => $this->passwordRules()]);
+        $validated = $request->validate(['password' => $this->passwordRules($staff->name, $staff->email)]);
 
         $accept->handle($staff, $validated['password']);
 

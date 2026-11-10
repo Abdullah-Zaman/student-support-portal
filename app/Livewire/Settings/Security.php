@@ -30,7 +30,7 @@ class Security extends Component
         try {
             $validated = $this->validate([
                 'current_password' => $hasPassword ? $this->currentPasswordRules() : ['nullable'],
-                'password' => $this->passwordRules(),
+                'password' => $this->passwordRules(Auth::user()->name, Auth::user()->email),
             ]);
         } catch (ValidationException $e) {
             $this->reset('current_password', 'password', 'password_confirmation');

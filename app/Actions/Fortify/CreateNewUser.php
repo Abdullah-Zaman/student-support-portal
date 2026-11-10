@@ -61,7 +61,7 @@ class CreateNewUser implements CreatesNewUsers
             'program' => $this->programRules(),
             'registration_no' => $this->registrationNoRules($program),
             'email' => $this->emailRules($input['registration_no'], null, $program),
-            'password' => $hasPassword ? $this->passwordRules() : ['nullable'],
+            'password' => $hasPassword ? $this->passwordRules($input['name'] ?? null, $input['email']) : ['nullable'],
         ], $this->registrationMessages())->validate();
 
         $isAlumni = $format['is_alumni'] ?? false;
