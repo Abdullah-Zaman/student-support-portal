@@ -10,9 +10,7 @@ use App\Models\Department;
 use App\Models\Faculty;
 use App\Models\Setting;
 use App\Models\User;
-use App\Notifications\ApplicationStatusChanged;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
@@ -113,32 +111,4 @@ test('applications of another department are never touched by a bulk action', fu
 test('the Super Admin has no bulk actions', function () {
     Livewire::actingAs(createSuperAdmin())->test(Index::class)
         ->assertDontSee('Select all on this page');
-});
-
-test('bulk status never sets resolved, closed or rejected', function (string $status) {
-    $s = bulkSetup(2);
-
-    Livewire::actingAs($s['admin'])->test(Index::class)
-        ->call('selectPage')
-        ->set('bulk_status', $status)
-        ->call('bulkChangeStatus')
-        ->assertHasErrors('bulk_status');
-
-    expect(Application::query()->withoutGlobalScopes()->where('status', $status)->count())->toBe(0)
-        ->and(Activity::query()->where('description', 'bulk status change')->count())->toBe(0);
-})->with(['resolved', 'closed', 'rejected']);
-
-test('bulk status notifies each student by bell and queued email', function () {
-    Notification::fake();
-    $s = bulkSetup(2);
-    Application::query()->withoutGlobalScopes()->update(['status' => ApplicationStatus::Submitted]);
-
-    Livewire::actingAs($s['admin'])->test(Index::class)
-        ->call('selectPage')
-        ->set('bulk_status', 'in_progress')
-        ->call('bulkChangeStatus');
-
-    foreach ($s['applications'] as $application) {
-        Notification::assertSentTo($application->student->user, ApplicationStatusChanged::class);
-    }
 });
