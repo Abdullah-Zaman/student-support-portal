@@ -184,3 +184,74 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 });
+
+// Mobile drawer (the Flux sidebar below the lg breakpoint): focus moves into
+// the drawer when it opens, Escape closes it, and focus returns to the menu
+// button that opened it. Flux reflects its state in data attributes.
+let drawerWasOpen = false;
+let drawerOpener = null;
+let leavingPage = false;
+
+const openDrawerSelector = 'ui-sidebar[data-flux-sidebar-on-mobile]:not([data-flux-sidebar-collapsed-mobile])';
+
+document.addEventListener(
+    'click',
+    (event) => {
+        const toggle = event.target instanceof Element ? event.target.closest('[data-flux-sidebar-toggle]') : null;
+
+        if (toggle) {
+            drawerOpener = toggle;
+        }
+    },
+    true,
+);
+
+document.addEventListener('livewire:navigate', () => {
+    leavingPage = true;
+});
+
+document.addEventListener('livewire:navigated', () => {
+    leavingPage = false;
+    drawerWasOpen = false;
+});
+
+function syncDrawerFocus() {
+    const drawer = document.querySelector(openDrawerSelector);
+    const isOpen = drawer !== null;
+
+    if (isOpen === drawerWasOpen) {
+        return;
+    }
+
+    drawerWasOpen = isOpen;
+
+    if (isOpen) {
+        drawerOpener = drawerOpener ?? document.activeElement;
+        const target = drawer.querySelector('a[href], button:not([disabled]), input:not([disabled])');
+
+        (target ?? drawer).focus?.({ preventScroll: true });
+
+        return;
+    }
+
+    if (leavingPage) {
+        return;
+    }
+
+    const opener = drawerOpener?.isConnected ? drawerOpener : document.querySelector('[data-flux-sidebar-toggle]');
+
+    opener?.focus?.({ preventScroll: true });
+}
+
+new MutationObserver(syncDrawerFocus).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-flux-sidebar-collapsed-mobile', 'data-flux-sidebar-on-mobile'],
+    subtree: true,
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.querySelector(openDrawerSelector)) {
+        event.preventDefault();
+        document.dispatchEvent(new CustomEvent('flux-sidebar-toggle'));
+    }
+});

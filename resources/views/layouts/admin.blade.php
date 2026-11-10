@@ -36,6 +36,7 @@
     </head>
     <body class="min-h-screen bg-page">
         <x-request-status />
+        <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-plum-link focus:shadow-lg focus:outline-2 focus:outline-plum">{{ __('Skip to main content') }}</a>
         <flux:sidebar collapsible="mobile" sticky class="flex w-64 flex-col gap-4 border-e-0 bg-plum-dark p-4 text-white">
             <div class="flex items-center justify-between gap-2 px-2">
                 <a href="{{ route($dashboardRoute) }}" wire:navigate class="flex items-center">
@@ -400,7 +401,7 @@
             <livewire:notifications.bell variant="light" />
         </flux:header>
 
-        <flux:main container>
+        <flux:main container id="main-content" tabindex="-1">
             @if (auth()->user()?->googleAccount?->needs_reconnect)
                 <div class="mb-5 flex flex-wrap items-center gap-3 rounded-[14px] border border-[#F2D49B] bg-[#FFF1D6] px-4 py-3 text-sm text-[#7A4A00]" role="alert" data-test="gmail-reconnect-banner">
                     <flux:icon icon="exclamation-triangle" variant="mini" class="size-5 shrink-0" />

@@ -19,6 +19,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -33,6 +34,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
+use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 
 use function Livewire\on;
 
@@ -47,12 +49,31 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
+     * Trust forwarded client IP, port and scheme headers only from the proxies
+     * listed in TRUSTED_PROXIES. A wildcard is never accepted.
+     */
+    public function configureTrustedProxies(): void
+    {
+        $proxies = array_values(array_diff((array) config('app.trusted_proxies', []), ['*', '**']));
+
+        if ($proxies === []) {
+            return;
+        }
+
+        TrustProxies::at($proxies);
+        TrustProxies::withHeaders(
+            SymfonyRequest::HEADER_X_FORWARDED_FOR | SymfonyRequest::HEADER_X_FORWARDED_PORT | SymfonyRequest::HEADER_X_FORWARDED_PROTO,
+        );
+    }
+
+    /**
      * Bootstrap any application services.
      */
     public function boot(): void
     {
         $this->configureDefaults();
         $this->configureMailSafety();
+        $this->configureTrustedProxies();
 
         Mail::extend('student-gmail', fn (): StudentGmailTransport => new StudentGmailTransport);
 

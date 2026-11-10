@@ -7,6 +7,7 @@
     </head>
     <body class="min-h-screen bg-page">
         <x-request-status />
+        <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-plum-link focus:shadow-lg focus:outline-2 focus:outline-plum">{{ __('Skip to main content') }}</a>
         <flux:header container class="border-b-0 bg-plum">
             <flux:sidebar.toggle class="text-white lg:hidden" icon="bars-2" inset="left" />
 
@@ -150,7 +151,7 @@
             </flux:sidebar.nav>
         </flux:sidebar>
 
-        <flux:main container>
+        <flux:main container id="main-content" tabindex="-1">
             {{ $slot }}
         </flux:main>
 
