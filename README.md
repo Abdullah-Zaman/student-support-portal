@@ -205,11 +205,12 @@ This matches the local Herd `php.ini` the application was built against. Files a
 - [ ] Scheduler cron installed (`deploy/student-support-portal.cron`); deploys run via Deployer (see [Deployment](#deployment))
 - [ ] `php artisan migrate --force` run against the production database
 - [ ] HTTPS enforced at the web server / load balancer
-- [ ] Database backups configured
+- [ ] **Required:** `BACKUP_ARCHIVE_PASSWORD` (16+ characters) set in `shared/.env`, and that password plus a copy of the production `.env` stored **outside the server** (password manager). Backups are encrypted with it; if the server is lost they cannot be decrypted without it
+- [ ] Restore tested once from `backups/` (see [Deployment](#deployment))
 
 ## Deployment
 
-Zero-downtime deploys use [Deployer](https://deployer.org) (`deploy/deploy.php`) to a DigitalOcean Ubuntu droplet. Layout under `/var/www/student-support-portal`: `releases/` (last 5 kept), `shared/` (`.env` and `storage/`), `backups/` (database dumps) and a `current` symlink.
+Zero-downtime deploys use [Deployer](https://deployer.org) (`deploy/deploy.php`) to a DigitalOcean Ubuntu droplet. Layout under `/var/www/student-support-portal`: `releases/` (last 5 kept), `shared/` (`.env` and `storage/`), `backups/` (encrypted database and uploaded-file backups) and a `current` symlink.
 
 One-time server setup:
 
@@ -226,7 +227,7 @@ export DEPLOY_HOST=your.server.ip DEPLOY_USER=deploy
 vendor/bin/dep deploy -f deploy/deploy.php
 ```
 
-Steps: new release, shared `.env`/`storage`, `composer install --no-dev`, `npm ci` and `npm run build`, **database backup**, `migrate --force`, `optimize`, switch the `current` symlink, `queue:restart`. Any failing step stops the deploy and the live site keeps running the previous release. Optional variables: `DEPLOY_BRANCH` (default `main`), `DEPLOY_REPOSITORY`.
+Steps: new release, shared `.env`/`storage`, `composer install --no-dev`, `npm ci` and `npm run build`, **encrypted backup of the database and of every upload disk** (private attachments and public files such as profile photos, all under `storage/app`), `migrate --force`, `optimize`, switch the `current` symlink, `queue:restart`. Any failing step stops the deploy and the live site keeps running the previous release. Optional variables: `DEPLOY_BRANCH` (default `main`), `DEPLOY_REPOSITORY`.
 
 Rollback to the previous release (one command):
 
@@ -234,7 +235,13 @@ Rollback to the previous release (one command):
 vendor/bin/dep rollback -f deploy/deploy.php
 ```
 
-Rollback switches the symlink back and restarts the queue; it does **not** undo migrations. If a migration must be reverted, restore the latest dump from `backups/` by hand.
+Rollback switches the symlink back and restarts the queue; it does **not** undo migrations. If a migration must be reverted, restore the latest backup from `backups/` by hand:
+
+```bash
+read -rs BACKUP_ARCHIVE_PASSWORD && export BACKUP_ARCHIVE_PASSWORD
+openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ARCHIVE_PASSWORD -in db-<time>.sql.gz.enc | gunzip | mysql ...
+openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ARCHIVE_PASSWORD -in files-<time>.tar.gz.enc | tar -xz -C shared/storage/app
+```
 
 ## Testing
 
