@@ -95,7 +95,7 @@ If you run these processes separately instead (e.g. in production), make sure a 
 
 ### Scheduler
 
-This application does not currently register any scheduled (`Schedule::`) tasks — `php artisan schedule:list` reports none. If a scheduled task is added later, point a single cron entry at Laravel's scheduler rather than cron-ing individual commands:
+This application registers 7 scheduled tasks in `routes/console.php` (Gmail reply sync, insights rebuild, and monitoring jobs) — `php artisan schedule:list` shows them. In production a single cron entry must run Laravel's scheduler every minute; a ready file is in `deploy/student-support-portal.cron` (install into `/etc/cron.d/`). The equivalent crontab line is:
 
 ```cron
 * * * * * cd /path-to-project && php artisan schedule:run >> /dev/null 2>&1
@@ -201,7 +201,8 @@ This matches the local Herd `php.ini` the application was built against. Files a
 - [ ] Gmail/Google Workspace SMTP configured with a real App Password (see [Mail](#mail))
 - [ ] Google OAuth client configured with the production redirect URI, `GOOGLE_ALLOW_EMAIL_MISMATCH=false` (see [Google sign-in](#google-sign-in-and-connected-gmail-staff))
 - [ ] `upload_max_filesize` / `post_max_size` raised per [File uploads](#file-uploads)
-- [ ] A persistent queue worker running (e.g. `php artisan queue:work` under Supervisor) — `queue:listen` is for local development only
+- [ ] A persistent queue worker running (e.g. `php artisan queue:work` under Supervisor, see `deploy/student-support-portal-worker.conf`) — `queue:listen` is for local development only
+- [ ] Scheduler cron installed (`deploy/student-support-portal.cron`); deploys run via `deploy/deploy.sh`
 - [ ] `php artisan migrate --force` run against the production database
 - [ ] HTTPS enforced at the web server / load balancer
 - [ ] Database backups configured

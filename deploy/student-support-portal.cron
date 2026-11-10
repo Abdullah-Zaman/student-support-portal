@@ -1,0 +1,6 @@
+# Install: sudo cp deploy/student-support-portal.cron /etc/cron.d/student-support-portal
+# Then: sudo chmod 644 /etc/cron.d/student-support-portal
+# Adjust the path below if the app is not in /var/www/student-support-portal.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+* * * * * www-data cd /var/www/student-support-portal && php artisan schedule:run >> /dev/null 2>&1
