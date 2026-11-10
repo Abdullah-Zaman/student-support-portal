@@ -205,12 +205,13 @@ This matches the local Herd `php.ini` the application was built against. Files a
 - [ ] Scheduler cron installed (`deploy/student-support-portal.cron`); deploys run via Deployer (see [Deployment](#deployment))
 - [ ] `php artisan migrate --force` run against the production database
 - [ ] HTTPS enforced at the web server / load balancer
-- [ ] **Required:** `BACKUP_ARCHIVE_PASSWORD` (16+ characters) set in `shared/.env`, and that password plus a copy of the production `.env` stored **outside the server** (password manager). Backups are encrypted with it; if the server is lost they cannot be decrypted without it
-- [ ] Restore tested once from `backups/` (see [Deployment](#deployment))
+- [ ] **Required:** `BACKUP_ARCHIVE_PASSWORD` (16+ characters) and the `BACKUP_S3_*` keys set in `shared/.env`, and that password plus a copy of the production `.env` stored **outside the server** (password manager). Backups are encrypted with it; if the server is lost they cannot be decrypted without it
+- [ ] Off-site bucket created and a first `php artisan backup:run` succeeded (see [Backups](#backups))
+- [ ] Restore tested once (see [Restore test](#restore-test))
 
 ## Deployment
 
-Zero-downtime deploys use [Deployer](https://deployer.org) (`deploy/deploy.php`) to a DigitalOcean Ubuntu droplet. Layout under `/var/www/student-support-portal`: `releases/` (last 5 kept), `shared/` (`.env` and `storage/`), `backups/` (encrypted database and uploaded-file backups) and a `current` symlink.
+Zero-downtime deploys use [Deployer](https://deployer.org) (`deploy/deploy.php`) to a DigitalOcean Ubuntu droplet. Layout under `/var/www/student-support-portal`: `releases/` (last 5 kept), `shared/` (`.env` and `storage/`), and a `current` symlink. Backups are not kept on the server; they go off-site (see [Backups](#backups)).
 
 One-time server setup:
 
@@ -227,7 +228,7 @@ export DEPLOY_HOST=your.server.ip DEPLOY_USER=deploy
 vendor/bin/dep deploy -f deploy/deploy.php
 ```
 
-Steps: new release, shared `.env`/`storage`, `composer install --no-dev`, `npm ci` and `npm run build`, **encrypted backup of the database and of every upload disk** (private attachments and public files such as profile photos, all under `storage/app`), `migrate --force`, `optimize`, switch the `current` symlink, `queue:restart`. Any failing step stops the deploy and the live site keeps running the previous release. Optional variables: `DEPLOY_BRANCH` (default `main`), `DEPLOY_REPOSITORY`.
+Steps: new release, shared `.env`/`storage`, `composer install --no-dev`, `npm ci` and `npm run build`, **encrypted database-only backup to the off-site bucket** (`backup:run --only-db`), `migrate --force`, `optimize`, switch the `current` symlink, `queue:restart`. Any failing step stops the deploy and the live site keeps running the previous release. Optional variables: `DEPLOY_BRANCH` (default `main`), `DEPLOY_REPOSITORY`.
 
 Rollback to the previous release (one command):
 
@@ -235,13 +236,57 @@ Rollback to the previous release (one command):
 vendor/bin/dep rollback -f deploy/deploy.php
 ```
 
-Rollback switches the symlink back and restarts the queue; it does **not** undo migrations. If a migration must be reverted, restore the latest backup from `backups/` by hand:
+Rollback switches the symlink back and restarts the queue; it does **not** undo migrations. If a migration must be reverted, restore the pre-migrate database backup (see [Restore](#restore)).
 
-```bash
-read -rs BACKUP_ARCHIVE_PASSWORD && export BACKUP_ARCHIVE_PASSWORD
-openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ARCHIVE_PASSWORD -in db-<time>.sql.gz.enc | gunzip | mysql ...
-openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_ARCHIVE_PASSWORD -in files-<time>.tar.gz.enc | tar -xz -C shared/storage/app
-```
+## Backups
+
+`spatie/laravel-backup` runs **every day at 02:00 (Asia/Karachi)** from the scheduler: `backup:run`, then `backup:clean` (only after a successful backup), then `backup:monitor`. Each backup is one zip that holds the database dump and everything under `storage/app`, which covers every upload disk (private attachments in `app/private` and public files such as profile photos in `app/public`). The zip is encrypted with AES-256 using `BACKUP_ARCHIVE_PASSWORD` and uploaded **only** to the off-site disk `backup_offsite`; nothing is kept on the server.
+
+Retention: every backup for 7 days (one per day), then 4 weekly and 3 monthly backups.
+
+A failed backup, failed cleanup or a missing/old backup (older than 1 day) raises a **critical** alert in Super Admin, System health (filter: Backup) and is emailed through the existing alert email (`MONITORING_ALERT_EMAIL` or the Super Admin addresses). It clears itself after the next successful backup.
+
+### Set up the bucket
+
+1. Create a **private** bucket at an S3-compatible provider (Backblaze B2 or DigitalOcean Spaces). Do not enable public access or a CDN.
+2. Create an access key limited to that bucket (read, write, list, delete). Do not reuse an account-wide key.
+3. Set in `shared/.env`:
+
+   | Key | Backblaze B2 example | DigitalOcean Spaces example |
+   |---|---|---|
+   | `BACKUP_S3_ENDPOINT` | `https://s3.us-west-004.backblazeb2.com` | `https://sgp1.digitaloceanspaces.com` |
+   | `BACKUP_S3_REGION` | `us-west-004` | `sgp1` |
+   | `BACKUP_S3_BUCKET` | your bucket name | your Space name |
+   | `BACKUP_S3_KEY` / `BACKUP_S3_SECRET` | application key ID / key | Spaces access key / secret |
+   | `BACKUP_S3_PATH_STYLE` | `true` | `true` |
+   | `BACKUP_ARCHIVE_PASSWORD` | 16+ random characters, also stored in the password manager | same |
+
+4. The server needs `mysqldump` (set `DB_DUMP_PATH` to its folder if it is not on `PATH`) and the scheduler cron from `deploy/student-support-portal.cron`.
+5. Run once by hand and confirm the file appears in the bucket: `php artisan backup:run && php artisan backup:list`.
+
+### Restore
+
+Do this on a clean machine or the server; you need the password from the password manager.
+
+1. Download the newest zip from the bucket (provider console or any S3 client). It is named like `2026-11-10-02-00-00.zip`.
+2. Extract it with a tool that supports AES zips (7-Zip; the plain Info-ZIP `unzip` does not): `7z x 2026-11-10-02-00-00.zip -oextracted` and type the password when asked (do not put it on the command line).
+3. The database dump is `extracted/db-dumps/mysql-<database>.sql`; the uploads are under `extracted/app/`.
+4. Put the site in maintenance mode: `php artisan down`.
+5. Restore the database: `mysql -u <user> -p <database> < extracted/db-dumps/mysql-<database>.sql` (use an empty database for a full disaster restore).
+6. Restore the uploads: copy `extracted/app/private` and `extracted/app/public` into `shared/storage/app/`, then `php artisan storage:link` if the link is missing.
+7. `php artisan migrate --force`, `php artisan up`, then log in and open an application with an attachment to check it.
+
+The pre-migrate backup made by every deploy is database-only; use it the same way and skip step 6.
+
+### Restore test
+
+Do this once before go-live and then every quarter, on a **separate** machine or database, never on production:
+
+1. Create an empty database `restore_test`.
+2. Follow steps 1 to 3 of [Restore](#restore) with the latest backup, then load the dump into `restore_test` (step 5).
+3. Check that the table row counts are plausible (`select count(*) from applications;`, `users`, `students`) and that the newest application is from the last day.
+4. Open three files from `extracted/app/private` and confirm they are valid PDFs or images.
+5. Delete `extracted/` and the test database, and write the date and result in your operations notes.
 
 ## Testing
 

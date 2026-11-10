@@ -33,6 +33,7 @@ enum AlertType: string
     case QueueAge = 'queue_age';
     case SlowPages = 'slow_pages';
     case ErrorRate = 'error_rate';
+    case Backup = 'backup';
 
     public function label(): string
     {
@@ -59,6 +60,7 @@ enum AlertType: string
             self::QueueAge => 'Queue backlog',
             self::SlowPages => 'Slow pages',
             self::ErrorRate => 'Error rate',
+            self::Backup => 'Backup',
         };
     }
 
@@ -92,6 +94,7 @@ enum AlertType: string
             self::Scheduler, self::QueueAge, self::Disk => 'scheduler',
             self::CspViolation => 'csp',
             self::InsightsRebuild => 'insights',
+            self::Backup => 'backup',
             self::SupportOpen => null,
         };
     }

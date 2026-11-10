@@ -34,6 +34,7 @@ class SystemHealth extends Component
         'security' => 'Security',
         'gmail' => 'Gmail',
         'scheduler' => 'Scheduler',
+        'backup' => 'Backup',
         'csp' => 'CSP',
         'insights' => 'Insights',
     ];

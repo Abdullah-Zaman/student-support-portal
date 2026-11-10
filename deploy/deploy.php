@@ -32,7 +32,7 @@ task('build:frontend', function () {
 });
 
 task('db:backup', function () {
-    run('bash {{release_path}}/deploy/backup-db.sh {{deploy_path}}/shared/.env {{deploy_path}}/backups');
+    run('cd {{release_path}} && php artisan backup:run --only-db --no-interaction');
 });
 
 task('php-fpm:reload', function () {
