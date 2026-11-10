@@ -25,7 +25,7 @@ test('a Super Admin reply reaches the staff member as a bell entry, a sidebar ba
     $request = SupportRequest::factory()->create(['reporter_id' => $reporter->id, 'subject' => 'Printer']);
 
     Livewire::actingAs($superAdmin)->test(AdminShow::class, ['supportRequest' => $request])
-        ->set('note', 'Try again now.')->call('reply');
+        ->set('reply', 'Try again now.')->call('reply');
 
     expect($reporter->unreadNotifications()->count())->toBe(1);
     Livewire::actingAs($reporter)->test(Bell::class)->assertSet('variant', 'dark')->assertSee('1');
@@ -40,7 +40,7 @@ test('reply boxes are emptied after a send and keep the text when sending fails'
     $request = SupportRequest::factory()->create(['reporter_id' => $reporter->id]);
 
     Livewire::actingAs($superAdmin)->test(AdminShow::class, ['supportRequest' => $request])
-        ->set('note', 'On it.')->call('reply')->assertSet('note', '')->assertSee('On it.');
+        ->set('reply', 'On it.')->call('reply')->assertSet('reply', '')->assertSee('On it.');
 
     Livewire::actingAs($reporter)->test(StaffShow::class, ['supportRequest' => $request])
         ->set('reply', str_repeat('a', 2001))->call('sendReply')->assertHasErrors('reply')->assertSet('reply', str_repeat('a', 2001))
@@ -51,7 +51,7 @@ test('marking as read clears the badge and the bell and shows Seen to the sender
     $superAdmin = createSuperAdmin();
     $reporter = createHod(Department::factory()->create());
     $request = SupportRequest::factory()->create(['reporter_id' => $reporter->id]);
-    Livewire::actingAs($superAdmin)->test(AdminShow::class, ['supportRequest' => $request])->set('note', 'Hello')->call('reply');
+    Livewire::actingAs($superAdmin)->test(AdminShow::class, ['supportRequest' => $request])->set('reply', 'Hello')->call('reply');
 
     Livewire::actingAs($reporter)->test(ReplyPopup::class)->call('markAsRead')->assertDontSee('Mark as read');
 

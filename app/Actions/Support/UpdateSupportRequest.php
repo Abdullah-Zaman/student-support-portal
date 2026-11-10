@@ -9,22 +9,19 @@ use App\Notifications\SupportRequestUpdated;
 
 /**
  * The Super Admin's actions on a support request: set it in progress,
- * reply with a note, or resolve it with a resolution note. Each one is
- * logged (metadata only) and tells the reporter. The caller authorizes
- * first; a resolved request is final.
+ * reply in the conversation, or resolve it with an optional resolution
+ * note. Each one is logged (metadata only) and tells the reporter. The
+ * caller authorizes first; a resolved request is final.
  */
 class UpdateSupportRequest
 {
-    public function markInProgress(SupportRequest $supportRequest, User $actor, ?string $note = null): SupportRequest
+    public function markInProgress(SupportRequest $supportRequest, User $actor): SupportRequest
     {
         if ($supportRequest->status !== SupportRequestStatus::Open) {
             return $supportRequest;
         }
 
-        $supportRequest->update([
-            'status' => SupportRequestStatus::InProgress,
-            'resolution_note' => $this->clean($note) ?? $supportRequest->resolution_note,
-        ]);
+        $supportRequest->update(['status' => SupportRequestStatus::InProgress]);
 
         $this->logStatusChange($supportRequest, $actor, SupportRequestStatus::Open, SupportRequestStatus::InProgress);
         $supportRequest->reporter->notify(new SupportRequestUpdated($supportRequest, SupportRequestUpdated::IN_PROGRESS));
@@ -34,8 +31,9 @@ class UpdateSupportRequest
 
     public function reply(SupportRequest $supportRequest, User $actor, string $note): SupportRequest
     {
-        $supportRequest->update(['resolution_note' => trim($note)]);
-        $supportRequest->messages()->create(['sender_id' => $actor->id, 'body' => trim($note)]);
+        $body = trim($note);
+
+        $supportRequest->messages()->create(['sender_id' => $actor->id, 'body' => $body]);
 
         activity()
             ->causedBy($actor)
@@ -43,18 +41,19 @@ class UpdateSupportRequest
             ->withProperties(['status' => $supportRequest->status->value])
             ->log('support request replied');
 
-        $supportRequest->reporter->notify(new SupportRequestUpdated($supportRequest, SupportRequestUpdated::REPLIED));
+        $supportRequest->reporter->notify(new SupportRequestUpdated($supportRequest, SupportRequestUpdated::REPLIED, $body));
 
         return $supportRequest;
     }
 
-    public function resolve(SupportRequest $supportRequest, User $actor, string $note): SupportRequest
+    public function resolve(SupportRequest $supportRequest, User $actor, ?string $note = null): SupportRequest
     {
         $from = $supportRequest->status;
+        $resolutionNote = $this->clean($note);
 
         $supportRequest->update([
             'status' => SupportRequestStatus::Resolved,
-            'resolution_note' => trim($note),
+            'resolution_note' => $resolutionNote,
             'resolved_by' => $actor->id,
             'resolved_at' => now(),
         ]);
@@ -65,7 +64,7 @@ class UpdateSupportRequest
             ->withProperties(['from' => $from->value, 'to' => SupportRequestStatus::Resolved->value])
             ->log('support request resolved');
 
-        $supportRequest->reporter->notify(new SupportRequestUpdated($supportRequest, SupportRequestUpdated::RESOLVED));
+        $supportRequest->reporter->notify(new SupportRequestUpdated($supportRequest, SupportRequestUpdated::RESOLVED, $resolutionNote));
 
         return $supportRequest;
     }

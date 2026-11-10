@@ -103,7 +103,8 @@ test('a reporter sees only their own requests, with status and note', function (
     $department = Department::factory()->create();
     $admin = createAdminOfficer($department);
     $hod = createHod($department);
-    $mine = SupportRequest::factory()->create(['reporter_id' => $admin->id, 'subject' => 'My own problem', 'status' => SupportRequestStatus::InProgress, 'resolution_note' => 'Looking into it.']);
+    $mine = SupportRequest::factory()->create(['reporter_id' => $admin->id, 'subject' => 'My own problem', 'status' => SupportRequestStatus::InProgress]);
+    $mine->messages()->create(['sender_id' => createSuperAdmin()->id, 'body' => 'Looking into it.']);
     SupportRequest::factory()->create(['reporter_id' => $hod->id, 'subject' => 'Someone else problem']);
 
     Livewire::actingAs($admin)->test(StaffIndex::class)
@@ -166,15 +167,13 @@ test('the Super Admin lists, filters, sets in progress, replies and resolves, an
     expect($open->refresh()->status)->toBe(SupportRequestStatus::InProgress);
     Notification::assertSentTo($reporter, SupportRequestUpdated::class, fn ($n, array $channels) => $n->event === SupportRequestUpdated::IN_PROGRESS && $channels === ['database', 'mail']);
 
-    $component->set('note', 'Please clear your cache.')->call('reply')->assertHasNoErrors();
-    expect($open->refresh()->resolution_note)->toBe('Please clear your cache.')
+    $component->set('reply', 'Please clear your cache.')->call('reply')->assertHasNoErrors()->assertSet('reply', '');
+    expect($open->refresh()->resolution_note)->toBeNull()
+        ->and($open->messages()->sole()->body)->toBe('Please clear your cache.')
         ->and($open->status)->toBe(SupportRequestStatus::InProgress);
     Notification::assertSentTo($reporter, SupportRequestUpdated::class, fn ($n) => $n->event === SupportRequestUpdated::REPLIED);
 
-    $component->set('note', '')->call('resolve')->assertHasErrors(['note' => 'required']);
-    expect($open->refresh()->status)->toBe(SupportRequestStatus::InProgress);
-
-    $component->set('note', 'Fixed the account.')->call('resolve')->assertHasNoErrors();
+    $component->set('resolutionNote', 'Fixed the account.')->call('resolve')->assertHasNoErrors();
     $open->refresh();
     expect($open->status)->toBe(SupportRequestStatus::Resolved)
         ->and($open->resolution_note)->toBe('Fixed the account.')
@@ -317,4 +316,14 @@ test('the sidebar links Help & Support for staff and shows the open count to the
         ->assertDontSee('Help & Support');
 
     expect(SupportRequest::query()->where('status', SupportRequestStatus::Open)->count())->toBe(2);
+});
+
+test('the Super Admin can resolve without a resolution note', function () {
+    $request = sendSupportRequest(createAdminOfficer(Department::factory()->create()));
+
+    Livewire::actingAs(createSuperAdmin())->test(AdminShow::class, ['supportRequest' => $request])
+        ->call('resolve')->assertHasNoErrors();
+
+    expect($request->refresh()->status)->toBe(SupportRequestStatus::Resolved)
+        ->and($request->resolution_note)->toBeNull();
 });

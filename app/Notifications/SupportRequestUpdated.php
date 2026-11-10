@@ -28,7 +28,7 @@ class SupportRequestUpdated extends Notification implements ShouldQueue
 
     public const RESOLVED = 'resolved';
 
-    public function __construct(public SupportRequest $supportRequest, public string $event) {}
+    public function __construct(public SupportRequest $supportRequest, public string $event, public ?string $note = null) {}
 
     /**
      * @return array<int, string>
@@ -44,8 +44,8 @@ class SupportRequestUpdated extends Notification implements ShouldQueue
             ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
             ->line($this->message());
 
-        if (filled($this->supportRequest->resolution_note)) {
-            $message->line(__('Note from the Super Admin:'))->line($this->supportRequest->resolution_note);
+        if (filled($this->note)) {
+            $message->line(__('Note from the Super Admin:'))->line($this->note);
         }
 
         $message->action(__('View your request'), $this->url());
