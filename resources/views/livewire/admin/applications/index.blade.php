@@ -85,14 +85,103 @@
         </div>
     </div>
 
+    @if ($bulkBatchId !== '')
+        <div wire:poll.2s="checkBulkResult" class="sr-only" aria-live="polite">{{ __('Working on your bulk action...') }}</div>
+    @endif
+
     @if ($this->applications->isEmpty())
         <x-empty-state icon="inbox" :title="__('No applications found')" :description="__('Try a different search or filter.')" />
     @else
+        @if ($this->canBulkAct)
+            <div class="flex flex-wrap items-center gap-3 rounded-[14px] border border-border bg-white px-6 py-3" data-test="bulk-bar">
+                <flux:button size="sm" variant="ghost" wire:click="selectPage" data-test="select-page">{{ __('Select all on this page') }}</flux:button>
+
+                @if (count($selected) > 0)
+                    <span class="text-sm font-medium text-ink" data-test="bulk-count">{{ trans_choice(':count selected|:count selected', count($selected), ['count' => count($selected)]) }}</span>
+                    <flux:button size="sm" variant="ghost" wire:click="clearSelection">{{ __('Clear') }}</flux:button>
+                    <flux:spacer />
+                    <flux:modal.trigger name="bulk-status"><flux:button size="sm">{{ __('Change status') }}</flux:button></flux:modal.trigger>
+                    <flux:modal.trigger name="bulk-priority"><flux:button size="sm">{{ __('Set priority') }}</flux:button></flux:modal.trigger>
+                    <flux:modal.trigger name="bulk-forward"><flux:button size="sm" variant="primary" icon="arrow-uturn-right">{{ __('Forward') }}</flux:button></flux:modal.trigger>
+                @else
+                    <span class="text-sm text-subtle">{{ __('Tick applications to change their status, priority or forward them (up to :max at once).', ['max' => \App\Jobs\RunBulkApplicationAction::MAX_APPLICATIONS]) }}</span>
+                @endif
+            </div>
+
+            <flux:modal name="bulk-status" class="md:w-96">
+                <div class="space-y-6">
+                    <div>
+                        <flux:heading size="lg">{{ __('Change status?') }}</flux:heading>
+                        <flux:subheading>{{ __('This changes :count applications and notifies each student.', ['count' => count($selected)]) }}</flux:subheading>
+                    </div>
+                    <flux:select wire:model="bulk_status" :label="__('New status')">
+                        <flux:select.option value="">{{ __('Choose a status') }}</flux:select.option>
+                        @foreach (\App\Jobs\RunBulkApplicationAction::SELECTABLE_STATUSES as $value)
+                            <flux:select.option :value="$value">{{ $this->statuses[$value] }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:error name="bulk_status" />
+                    <div class="flex gap-2">
+                        <flux:spacer />
+                        <flux:modal.close><flux:button variant="ghost">{{ __('Cancel') }}</flux:button></flux:modal.close>
+                        <flux:button variant="primary" wire:click="bulkChangeStatus" wire:loading.attr="disabled" wire:target="bulkChangeStatus">{{ __('Change status') }}</flux:button>
+                    </div>
+                </div>
+            </flux:modal>
+
+            <flux:modal name="bulk-priority" class="md:w-96">
+                <div class="space-y-6">
+                    <div>
+                        <flux:heading size="lg">{{ __('Set priority?') }}</flux:heading>
+                        <flux:subheading>{{ __('This changes :count applications.', ['count' => count($selected)]) }}</flux:subheading>
+                    </div>
+                    <flux:select wire:model="bulk_priority" :label="__('New priority')">
+                        <flux:select.option value="">{{ __('Choose a priority') }}</flux:select.option>
+                        @foreach ($this->priorities as $value => $label)
+                            <flux:select.option :value="$value">{{ $label }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:error name="bulk_priority" />
+                    <div class="flex gap-2">
+                        <flux:spacer />
+                        <flux:modal.close><flux:button variant="ghost">{{ __('Cancel') }}</flux:button></flux:modal.close>
+                        <flux:button variant="primary" wire:click="bulkSetPriority" wire:loading.attr="disabled" wire:target="bulkSetPriority">{{ __('Set priority') }}</flux:button>
+                    </div>
+                </div>
+            </flux:modal>
+
+            <flux:modal name="bulk-forward" class="md:w-[28rem]">
+                <div class="space-y-6">
+                    <div>
+                        <flux:heading size="lg">{{ __('Forward :count applications?', ['count' => count($selected)]) }}</flux:heading>
+                        <flux:subheading>{{ __('Each application is sent as its own email thread with the same note. Students only see where it was forwarded, never your note.') }}</flux:subheading>
+                    </div>
+                    <flux:select wire:model="bulk_recipient" :label="__('Forward to')">
+                        <flux:select.option value="">{{ __('Choose an office or person') }}</flux:select.option>
+                        @foreach ($this->bulkRecipients as $recipient)
+                            <flux:select.option :value="$recipient['token']" :disabled="$recipient['unavailable']">{{ $recipient['label'] }}{{ $recipient['unavailable'] ? ' ('.__('unavailable').')' : '' }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:error name="bulk_recipient" />
+                    <flux:textarea wire:model="bulk_note" :label="__('Note (optional)')" rows="3" maxlength="1000" :placeholder="__('Why you are forwarding them and what you need.')" />
+                    <flux:error name="bulk_note" />
+                    <div class="flex gap-2">
+                        <flux:spacer />
+                        <flux:modal.close><flux:button variant="ghost">{{ __('Cancel') }}</flux:button></flux:modal.close>
+                        <flux:button variant="primary" wire:click="bulkForward" wire:loading.attr="disabled" wire:target="bulkForward">{{ __('Forward') }}</flux:button>
+                    </div>
+                </div>
+            </flux:modal>
+        @endif
+
         <x-panel :title="__('Applications')">
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[820px] border-collapse text-sm">
                     <thead>
                         <tr class="text-left text-xs tracking-[0.06em] text-subtle uppercase">
+                            @if ($this->canBulkAct)
+                                <th class="w-10 py-3 pr-0 pl-[22px]"><span class="sr-only">{{ __('Select') }}</span></th>
+                            @endif
                             <th class="px-[22px] py-3 font-semibold">{{ __('Application') }}</th>
                             <th class="px-3 py-3 font-semibold">{{ __('Student') }}</th>
                             <th class="px-3 py-3 font-semibold">{{ __('Sem.') }}</th>
@@ -118,7 +207,12 @@
                     </thead>
                     <tbody>
                         @foreach ($this->applications as $application)
-                            <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
+                            <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]" wire:key="application-{{ $application->id }}">
+                                @if ($this->canBulkAct)
+                                    <td class="w-10 py-3.5 pr-0 pl-[22px]">
+                                        <flux:checkbox wire:model.live="selected" value="{{ $application->id }}" :aria-label="__('Select :number', ['number' => $application->application_no])" />
+                                    </td>
+                                @endif
                                 <td class="px-[22px] py-3.5">
                                     <a href="{{ route($routePrefix.'applications.show', $application) }}" wire:navigate class="flex flex-col gap-0.5 no-underline">
                                         <span class="flex items-center gap-2">
