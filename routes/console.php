@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Monitoring\OffsiteBackup;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -17,5 +18,7 @@ Schedule::command('monitoring:notify')->everyMinute()->withoutOverlapping();
 Schedule::command('monitoring:notify --summary')->dailyAt((string) config('monitoring.email.summary_time', '08:00'))->withoutOverlapping();
 
 Schedule::command('backup:run')->dailyAt('02:00')->timezone('Asia/Karachi')->withoutOverlapping()
+    ->when(fn () => OffsiteBackup::isConfigured())
     ->onSuccess(fn () => Artisan::call('backup:clean'))
     ->after(fn () => Artisan::call('backup:monitor'));
+Schedule::call(fn () => OffsiteBackup::reportIfNotConfigured())->name('backup-config-check')->dailyAt('02:00')->timezone('Asia/Karachi');

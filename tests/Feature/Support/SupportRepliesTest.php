@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Support\CreateSupportRequest;
+use App\Enums\SupportRequestStatus;
 use App\Livewire\Notifications\Bell;
 use App\Livewire\SuperAdmin\Support\Show as AdminShow;
 use App\Livewire\Support\ReplyPopup;
@@ -12,6 +13,7 @@ use App\Models\SupportRequestMessage;
 use App\Notifications\SupportRequestCreated;
 use App\Notifications\SupportRequestReplied;
 use App\Notifications\SupportRequestUpdated;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -111,4 +113,21 @@ test('the new request email names no subject or message and the notification sti
             && ! str_contains($text, 'Private detail');
     });
     expect(SupportRequestUpdated::REPLIED)->toBe('replied');
+});
+
+test('resolving a request that already has replies works with lazy loading prevented', function () {
+    Model::preventLazyLoading();
+    $superAdmin = createSuperAdmin();
+    $reporter = createAdminOfficer(Department::factory()->create());
+    $request = SupportRequest::factory()->create(['reporter_id' => $reporter->id]);
+    $request->messages()->create(['sender_id' => $reporter->id, 'body' => 'Still broken.']);
+
+    Livewire::actingAs($superAdmin)->test(AdminShow::class, ['supportRequest' => $request])
+        ->call('markInProgress')
+        ->set('resolutionNote', 'Fixed.')
+        ->call('resolve')
+        ->assertHasNoErrors()
+        ->assertSee('Still broken.');
+
+    expect($request->refresh()->status)->toBe(SupportRequestStatus::Resolved);
 });

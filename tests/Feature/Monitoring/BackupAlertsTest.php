@@ -3,6 +3,7 @@
 use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
 use App\Models\SystemAlert;
+use App\Support\Monitoring\OffsiteBackup;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Spatie\Backup\Events\BackupHasFailed;
@@ -41,4 +42,27 @@ test('the daily backup is scheduled at 02:00 Karachi time and backs up the datab
         ->and(config('backup.cleanup.default_strategy.keep_weekly_backups_for_weeks'))->toBe(4)
         ->and(config('backup.cleanup.default_strategy.keep_monthly_backups_for_months'))->toBe(3)
         ->and(config('backup.backup.password'))->toBe(env('BACKUP_ARCHIVE_PASSWORD'));
+});
+
+test('backup tasks are skipped with one warning while the off-site settings are missing', function () {
+    config(['filesystems.disks.backup_offsite.key' => null, 'backup.backup.password' => null]);
+
+    $event = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains($e->command, 'backup:run'));
+    OffsiteBackup::reportIfNotConfigured();
+    OffsiteBackup::reportIfNotConfigured();
+
+    $alert = SystemAlert::sole();
+
+    expect($event->filtersPass(app()))->toBeFalse()
+        ->and($alert->severity)->toBe(AlertSeverity::Warning)
+        ->and($alert->summary)->toContain('BACKUP_S3');
+
+    config([
+        'filesystems.disks.backup_offsite' => ['key' => 'k', 'secret' => 's', 'region' => 'r', 'bucket' => 'b'],
+        'backup.backup.password' => 'p',
+    ]);
+    OffsiteBackup::reportIfNotConfigured();
+
+    expect($event->filtersPass(app()))->toBeTrue()
+        ->and(SystemAlert::whereNull('resolved_at')->count())->toBe(0);
 });

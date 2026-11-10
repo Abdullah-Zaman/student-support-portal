@@ -57,6 +57,8 @@ class Show extends Component
 
     public function render(): View
     {
+        $this->supportRequest->loadMissing(['attachments', 'application', 'student.user', 'messages.sender']);
+
         return view('livewire.support.show');
     }
 }

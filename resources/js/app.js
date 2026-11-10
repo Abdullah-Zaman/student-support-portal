@@ -57,14 +57,14 @@ document.addEventListener('livewire:init', () => {
             if (response?.status === 419) {
                 window.dispatchEvent(new CustomEvent('request-expired'));
             } else {
-                window.dispatchEvent(new CustomEvent('request-failed'));
+                window.dispatchEvent(new CustomEvent('request-failed', { detail: { kind: navigator.onLine ? 'server' : 'offline' } }));
             }
 
             preventDefault();
         });
         onFailure(() => {
             sendReport({ kind: 'livewire', status: 0 });
-            window.dispatchEvent(new CustomEvent('request-failed'));
+            window.dispatchEvent(new CustomEvent('request-failed', { detail: { kind: 'offline' } }));
         });
     });
 });
