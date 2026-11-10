@@ -167,7 +167,7 @@ test('the Super Admin lists, filters, sets in progress, replies and resolves, an
     expect($open->refresh()->status)->toBe(SupportRequestStatus::InProgress);
     Notification::assertSentTo($reporter, SupportRequestUpdated::class, fn ($n, array $channels) => $n->event === SupportRequestUpdated::IN_PROGRESS && $channels === ['database', 'mail']);
 
-    $component->set('reply', 'Please clear your cache.')->call('reply')->assertHasNoErrors()->assertSet('reply', '');
+    $component->set('reply', 'Please clear your cache.')->call('sendReply')->assertHasNoErrors()->assertSet('reply', '');
     expect($open->refresh()->resolution_note)->toBeNull()
         ->and($open->messages()->sole()->body)->toBe('Please clear your cache.')
         ->and($open->status)->toBe(SupportRequestStatus::InProgress);

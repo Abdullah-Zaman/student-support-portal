@@ -42,7 +42,7 @@
                                 <flux:button wire:click="markInProgress" wire:loading.attr="disabled" wire:target="markInProgress" icon="arrow-path" data-test="support-in-progress">{{ __('Set in progress') }}</flux:button>
                             @endif
 
-                            <flux:button wire:click="reply" wire:loading.attr="disabled" wire:target="reply" icon="chat-bubble-left" data-test="support-reply">{{ __('Send reply') }}</flux:button>
+                            <flux:button wire:click="sendReply" wire:loading.attr="disabled" wire:target="sendReply" icon="chat-bubble-left" data-test="support-reply">{{ __('Send reply') }}</flux:button>
 
                             <flux:modal.trigger name="confirm-resolve">
                                 <flux:button variant="primary" icon="check-circle" data-test="support-resolve">{{ __('Resolve') }}</flux:button>

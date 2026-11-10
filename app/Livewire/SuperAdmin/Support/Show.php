@@ -53,7 +53,7 @@ class Show extends Component
     }
 
     #[IgnoreRepeatedSubmit]
-    public function reply(UpdateSupportRequest $updateSupportRequest): void
+    public function sendReply(UpdateSupportRequest $updateSupportRequest): void
     {
         $this->authorize('update', $this->supportRequest);
 
