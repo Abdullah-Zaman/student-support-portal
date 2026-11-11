@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
 use App\Models\SystemAlert;
 use App\Notifications\SystemAlertEmail;
+use App\Support\Monitoring\Alerts;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
@@ -83,4 +85,36 @@ test('the email text carries only the label, the sanitized summary and a dashboa
 
         return str_contains($text, 'RuntimeException') && ! str_contains($text, '@');
     });
+});
+
+test('a resolved alert that happens again is reopened, counted and emailed at once even as a warning', function () {
+    $superAdmin = createSuperAdmin();
+
+    Alerts::raise(AlertType::ServerError, AlertSeverity::Warning, 'a', 'Broke');
+    Alerts::clear(AlertType::ServerError, 'a');
+    Notification::assertNothingSent();
+
+    Alerts::raise(AlertType::ServerError, AlertSeverity::Warning, 'a', 'Broke again');
+
+    $alert = SystemAlert::sole();
+
+    expect($alert->resolved_at)->toBeNull()
+        ->and($alert->reopened_count)->toBe(1)
+        ->and($alert->isReopened())->toBeTrue();
+
+    Notification::assertSentTo($superAdmin, SystemAlertEmail::class, fn (SystemAlertEmail $mail) => $mail->kind === 'regression');
+
+    Alerts::raise(AlertType::ServerError, AlertSeverity::Warning, 'a', 'Broke a third time');
+    Notification::assertSentToTimes($superAdmin, SystemAlertEmail::class, 1);
+});
+
+test('a manual undo is not counted as a regression', function () {
+    $superAdmin = createSuperAdmin();
+    $alert = SystemAlert::factory()->create();
+
+    Alerts::resolveManually($alert);
+    Alerts::reopenManually($alert);
+
+    expect($alert->fresh()->reopened_count)->toBe(0);
+    Notification::assertNothingSent();
 });

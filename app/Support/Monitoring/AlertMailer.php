@@ -72,6 +72,26 @@ class AlertMailer
     }
 
     /**
+     * Emails straight away that an alert marked as fixed has happened again,
+     * whatever its severity or normal schedule.
+     */
+    public static function sendRegression(SystemAlert $alert): void
+    {
+        try {
+            $recipients = self::recipients();
+
+            if ($recipients === null) {
+                return;
+            }
+
+            Notification::send($recipients, new SystemAlertEmail('regression', self::rows(collect([$alert]))));
+            $alert->forceFill(['last_emailed_at' => now()])->save();
+        } catch (Throwable) {
+            // Never let monitoring break what it watches.
+        }
+    }
+
+    /**
      * Emails the daily summary of everything open. Returns false when there
      * was nothing to say or nobody to tell.
      */

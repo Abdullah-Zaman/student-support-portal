@@ -16,7 +16,7 @@ use Illuminate\Notifications\Notification;
 class SystemAlertEmail extends Notification
 {
     /**
-     * @param  'urgent'|'warning'|'summary'  $kind
+     * @param  'urgent'|'warning'|'summary'|'regression'  $kind
      * @param  list<array{label: string, summary: string, occurrences: int, critical: bool}>  $alerts
      * @param  int  $resolvedCount  alerts that cleared since the last summary (summary only)
      */
@@ -37,6 +37,7 @@ class SystemAlertEmail extends Notification
         [$subject, $intro] = match ($this->kind) {
             'urgent' => [trans_choice('{1} Urgent: 1 critical alert|[2,*] Urgent: :count critical alerts', $count), __('The portal needs attention now.')],
             'warning' => [trans_choice('{1} Warning: 1 alert|[2,*] Warning: :count alerts', $count), __('The portal has raised a warning.')],
+            'regression' => [__('An issue marked as fixed happened again'), __('An issue that was marked as fixed has happened again.')],
             default => [__('Daily summary: :count open alert(s)', ['count' => $count]), __('Here is what is open as of this morning.')],
         };
 

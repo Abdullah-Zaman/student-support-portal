@@ -6,6 +6,7 @@ use App\Enums\AlertSeverity;
 use App\Enums\AlertType;
 use App\Models\SystemAlert;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -52,7 +53,14 @@ class Alerts
                     'last_seen_at' => now(),
                     'resolved_at' => null,
                     'resolution' => null,
+                    'resolved_by' => null,
+                    'reopened_count' => $reopened ? $alert->reopened_count + 1 : $alert->reopened_count,
+                    'reopened_at' => $reopened ? now() : $alert->reopened_at,
                 ])->save();
+
+                if ($reopened) {
+                    AlertMailer::sendRegression($alert);
+                }
             }
 
             Cache::forget(self::DASHBOARD_CACHE_KEY);
@@ -83,17 +91,17 @@ class Alerts
      */
     public static function clearQuietEvents(): void
     {
-        $eventTypes = collect(AlertType::cases())
-            ->reject(fn (AlertType $type) => $type->isChecked())
-            ->map(fn (AlertType $type) => $type->value)
-            ->all();
+        $quietBefore = now()->subHours((int) config('monitoring.retention.event_quiet_hours'));
+        $types = collect(AlertType::cases())->reject(fn (AlertType $type) => $type->isChecked());
 
-        self::resolveWhere(
-            SystemAlert::query()
-                ->whereIn('type', $eventTypes)
-                ->where('last_seen_at', '<', now()->subHours((int) config('monitoring.retention.event_quiet_hours'))),
-            'auto',
-        );
+        foreach ([[true, 'quiet'], [false, 'auto']] as [$quietResolving, $resolution]) {
+            self::resolveWhere(
+                SystemAlert::query()
+                    ->whereIn('type', $types->filter(fn (AlertType $type) => $type->isQuietResolving() === $quietResolving)->map(fn (AlertType $type) => $type->value)->all())
+                    ->where('last_seen_at', '<', $quietBefore),
+                $resolution,
+            );
+        }
     }
 
     /**
@@ -101,7 +109,7 @@ class Alerts
      */
     public static function resolveManually(SystemAlert $alert): void
     {
-        self::resolveWhere(SystemAlert::query()->whereKey($alert->id), 'manual');
+        self::resolveWhere(SystemAlert::query()->whereKey($alert->id), 'manual', Auth::id());
     }
 
     /**
@@ -112,7 +120,7 @@ class Alerts
         $reopened = SystemAlert::query()
             ->whereKey($alert->id)
             ->where('resolution', 'manual')
-            ->update(['resolved_at' => null, 'resolution' => null, 'updated_at' => now()]);
+            ->update(['resolved_at' => null, 'resolution' => null, 'resolved_by' => null, 'updated_at' => now()]);
 
         if ($reopened > 0) {
             Cache::forget(self::DASHBOARD_CACHE_KEY);
@@ -152,12 +160,13 @@ class Alerts
     /**
      * @param  Builder<SystemAlert>  $query
      */
-    private static function resolveWhere(Builder $query, string $resolution): void
+    private static function resolveWhere(Builder $query, string $resolution, int|string|null $resolvedBy = null): void
     {
         try {
             $updated = $query->whereNull('resolved_at')->update([
                 'resolved_at' => now(),
                 'resolution' => $resolution,
+                'resolved_by' => $resolvedBy,
                 'updated_at' => now(),
             ]);
 

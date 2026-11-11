@@ -9,6 +9,7 @@ use Database\Factories\SystemAlertFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -29,6 +30,10 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_emailed_at
  * @property Carbon|null $resolved_at
  * @property string|null $resolution
+ * @property int|null $resolved_by
+ * @property int $reopened_count
+ * @property Carbon|null $reopened_at
+ * @property-read User|null $resolver
  */
 class SystemAlert extends Model
 {
@@ -46,6 +51,9 @@ class SystemAlert extends Model
         'last_emailed_at',
         'resolved_at',
         'resolution',
+        'resolved_by',
+        'reopened_count',
+        'reopened_at',
     ];
 
     protected function casts(): array
@@ -58,6 +66,8 @@ class SystemAlert extends Model
             'last_seen_at' => 'datetime',
             'last_emailed_at' => 'datetime',
             'resolved_at' => 'datetime',
+            'reopened_at' => 'datetime',
+            'reopened_count' => 'integer',
         ];
     }
 
@@ -68,6 +78,22 @@ class SystemAlert extends Model
     public function scopeUnresolved(Builder $query): Builder
     {
         return $query->whereNull('resolved_at');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function resolver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resolved_by');
+    }
+
+    /**
+     * True while the alert is open again after having been marked fixed.
+     */
+    public function isReopened(): bool
+    {
+        return $this->resolved_at === null && $this->reopened_count > 0;
     }
 
     public function isCritical(): bool

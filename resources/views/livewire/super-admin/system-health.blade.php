@@ -46,6 +46,9 @@
                                 @else
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFF1D6] px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap text-[#7A4A00]"><flux:icon icon="exclamation-circle" variant="micro" class="size-3.5" />{{ __('Warning') }}</span>
                                 @endif
+                                @if ($alert->isReopened())
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#B42318] px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap text-white" data-test="health-reopened"><flux:icon icon="arrow-path" variant="micro" class="size-3.5" />{{ __('Reopened') }}</span>
+                                @endif
                                 <span class="text-sm font-semibold text-ink">{{ __($alert->type->label()) }}</span>
                             </div>
                             <p class="m-0 text-sm leading-relaxed text-ink-soft">{{ $alert->summary }}</p>
@@ -55,6 +58,18 @@
                                 &middot; {{ trans_choice('{1} Seen once|[2,*] Seen :count times', $alert->occurrences) }}
                                 @if ($alert->resolved_at)
                                     &middot; {{ __('Resolved :time', ['time' => $alert->resolved_at->timezone(config('app.timezone'))->format('j M Y, g:i A')]) }}
+                                    &middot; <span data-test="health-resolution">
+                                        @if ($alert->resolution === 'manual')
+                                            {{ $alert->resolver ? __('Resolved manually by :name', ['name' => $alert->resolver->name]) : __('Resolved manually') }}
+                                        @elseif ($alert->resolution === 'quiet')
+                                            {{ __('Resolved automatically, not seen for :hours hours', ['hours' => config('monitoring.retention.event_quiet_hours')]) }}
+                                        @else
+                                            {{ __('Resolved automatically') }}
+                                        @endif
+                                    </span>
+                                @endif
+                                @if ($alert->reopened_count > 0)
+                                    &middot; <span data-test="health-reopen-count">{{ trans_choice('{1} Reopened once|[2,*] Reopened :count times', $alert->reopened_count) }}</span>
                                 @endif
                             </p>
                         </div>

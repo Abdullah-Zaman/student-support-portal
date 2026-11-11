@@ -72,6 +72,18 @@ enum AlertType: string
         ], true);
     }
 
+    /**
+     * Event alerts resolve themselves once they have not been seen for the
+     * quiet period (server, browser, CSP and security events).
+     */
+    public function isQuietResolving(): bool
+    {
+        return in_array($this, [
+            self::ServerError, self::JsError, self::LivewireError, self::CspViolation,
+            self::FailedLogins, self::RateLimited, self::RepeatedForbidden, self::MailboxSendSpike,
+        ], true);
+    }
+
     public function isSummaryOnly(): bool
     {
         return in_array($this, [

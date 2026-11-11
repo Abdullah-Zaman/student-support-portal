@@ -117,7 +117,7 @@ class SystemHealth extends Component
     #[Computed]
     public function alerts(): LengthAwarePaginator
     {
-        $query = $this->filtered();
+        $query = $this->filtered()->with('resolver:id,name');
 
         if ($this->tab === 'resolved') {
             return $query->whereNotNull('resolved_at')->latest('resolved_at')->paginate(20);

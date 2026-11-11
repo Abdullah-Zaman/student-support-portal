@@ -76,3 +76,28 @@ test('the Super Admin support badge counts unread messages only', function () {
     SupportRequestMessage::factory()->create(['support_request_id' => $request->id, 'sender_id' => $request->reporter_id]);
     $this->actingAs($superAdmin)->get(route('super-admin.dashboard'))->assertSeeHtml('data-sidebar-count');
 });
+
+test('resolved alerts show how they were resolved and how often they reopened', function () {
+    $admin = createSuperAdmin();
+    $admin->forceFill(['name' => 'Sana Khan'])->save();
+
+    SystemAlert::factory()->create(['summary' => 'Quiet event', 'resolved_at' => now(), 'resolution' => 'quiet']);
+    SystemAlert::factory()->create(['summary' => 'By hand', 'resolved_at' => now(), 'resolution' => 'manual', 'resolved_by' => $admin->id, 'reopened_count' => 2]);
+    SystemAlert::factory()->create(['summary' => 'Back again', 'reopened_count' => 1, 'reopened_at' => now()]);
+
+    Livewire::actingAs($admin)->test(SystemHealth::class)
+        ->assertSee('Reopened')->assertSee('Back again')
+        ->set('tab', 'resolved')
+        ->assertSee('Resolved automatically, not seen for 24 hours')
+        ->assertSee('Resolved manually by Sana Khan')
+        ->assertSee('Reopened 2 times');
+});
+
+test('housekeeping labels quiet event alerts differently from condition alerts', function () {
+    $event = SystemAlert::factory()->create(['type' => AlertType::CspViolation, 'last_seen_at' => now()->subHours(30)]);
+    $condition = SystemAlert::factory()->create(['type' => AlertType::Backup, 'last_seen_at' => now()->subHours(30)]);
+
+    $this->artisan('monitoring:housekeeping')->assertSuccessful();
+
+    expect($event->fresh()->resolution)->toBe('quiet')->and($condition->fresh()->resolution)->toBe('auto');
+});
