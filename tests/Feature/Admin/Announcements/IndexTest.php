@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\StudentEmailType;
 use App\Livewire\Admin\Announcements\Index;
 use App\Livewire\Reviewer\Dashboard as ReviewerDashboard;
 use App\Models\Announcement;
@@ -8,7 +7,6 @@ use App\Models\Department;
 use App\Models\Faculty;
 use App\Models\Scopes\AdminDepartmentScope;
 use App\Notifications\AnnouncementPublished;
-use App\Support\StudentEmailSettings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -228,16 +226,23 @@ test('creating an announcement sends students of the department a bell notificat
     Notification::assertNotSentTo($otherStudent, AnnouncementPublished::class);
 });
 
-test('the announcement email follows the student emails switch but the bell is always kept', function () {
+test('an announcement notifies students through the bell only and never by email', function () {
     $department = Department::factory()->create();
     $student = createStudentUser($department);
     $announcement = Announcement::factory()->create(['department_id' => $department->id]);
 
-    expect((new AnnouncementPublished($announcement))->via($student))->toBe(['database', 'mail']);
+    expect((new AnnouncementPublished($announcement))->via($student))->toBe(['database']);
 
-    StudentEmailSettings::setType($department->id, StudentEmailType::Announcement, false);
+    Notification::fake();
+    Livewire::actingAs(createHod($department))
+        ->test(Index::class)
+        ->call('startCreate')
+        ->set('title', 'No email please')
+        ->set('body', 'Bell only.')
+        ->call('save')
+        ->assertHasNoErrors();
 
-    expect((new AnnouncementPublished($announcement))->via($student->fresh()))->toBe(['database']);
+    Notification::assertSentTo($student, AnnouncementPublished::class, fn (AnnouncementPublished $n, array $channels) => $channels === ['database']);
 });
 
 test('a staff member can delete their own announcement but not a colleague one', function () {
