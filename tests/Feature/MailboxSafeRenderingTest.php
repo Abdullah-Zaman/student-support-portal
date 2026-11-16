@@ -89,7 +89,7 @@ test('css url() is dropped until images are loaded and only http(s) is then kept
 
     $loaded = (new EmailHtmlSanitizer)->sanitize($mail, loadImages: true);
 
-    expect($loaded->html)->toContain('url("https://tracker.test/bg.png")')->toContain('url("https://tracker.test/i.png")')
+    expect(html_entity_decode($loaded->html))->toContain('url("https://tracker.test/bg.png")')->toContain('url("https://tracker.test/i.png")')
         ->and($loaded->blockedImages)->toBe(0);
 });
 
