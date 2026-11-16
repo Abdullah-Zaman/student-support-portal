@@ -81,6 +81,36 @@ test('an application with an unread student response appears in needs attention'
     });
 });
 
+test('an urgent application still appears in needs attention when five older stale ones exist', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $student = createStudentUser($department);
+    $category = ApplicationCategory::factory()->create(['department_id' => $department->id]);
+
+    Application::factory()->count(5)->create([
+        'student_id' => $student->student->id,
+        'department_id' => $department->id,
+        'category_id' => $category->id,
+        'status' => ApplicationStatus::UnderReview,
+        'priority' => ApplicationPriority::Normal,
+        'updated_at' => now()->subDays(30),
+    ]);
+
+    $urgent = Application::factory()->create([
+        'student_id' => $student->student->id,
+        'department_id' => $department->id,
+        'category_id' => $category->id,
+        'status' => ApplicationStatus::UnderReview,
+        'priority' => ApplicationPriority::Urgent,
+        'updated_at' => now(),
+    ]);
+
+    $response = $this->actingAs($admin)->get(route('admin.dashboard'));
+
+    $response->assertOk();
+    $response->assertViewHas('needsAttention', fn ($list) => $list->count() === 5 && $list->first()->is($urgent));
+});
+
 test('the dashboard shows a greeting', function () {
     $admin = createAdminOfficer();
     $admin->update(['name' => 'SE Admin Officer']);

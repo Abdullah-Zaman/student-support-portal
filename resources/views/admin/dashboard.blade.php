@@ -72,7 +72,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6"class="px-[22px] py-8 text-center text-sm text-subtle">{{ __('No open applications.') }}</td>
+                                    <td colspan="6" class="px-[22px] py-8 text-center text-sm text-subtle">{{ __('No open applications.') }}</td>
                                 </tr>
                             @endforelse
                         </tbody>

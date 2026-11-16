@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\ApplicationPriority;
 use App\Enums\ApplicationStatus;
+use App\Enums\MessageType;
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use App\Models\Application;
@@ -64,6 +65,13 @@ class DashboardController extends Controller
 
         $needsAttention = $needsAttentionQuery()
             ->with(['category', 'student.user', 'unreadStudentResponses'])
+            ->orderByRaw(
+                'case when applications.priority = ? or exists ('
+                .'select 1 from application_messages where application_messages.application_id = applications.id '
+                .'and application_messages.type = ? and application_messages.read_at is null'
+                .') then 0 else 1 end',
+                [ApplicationPriority::Urgent->value, MessageType::StudentResponse->value],
+            )
             ->orderBy('updated_at')
             ->take(5)
             ->get();
