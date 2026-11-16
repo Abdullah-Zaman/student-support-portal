@@ -64,7 +64,6 @@ class DashboardController extends Controller
 
         $needsAttention = $needsAttentionQuery()
             ->with(['category', 'student.user', 'unreadStudentResponses'])
-            ->orderByPrioritySeverity('desc')
             ->orderBy('updated_at')
             ->take(5)
             ->get();
