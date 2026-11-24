@@ -116,7 +116,8 @@
         <x-password-checklist />
 
         <div class="flex items-center justify-end">
-            <flux:button type="submit" variant="primary" class="w-full" x-bind:disabled="! canSubmit" data-test="register-user-button">
+            <flux:button type="submit" variant="primary" class="w-full" :loading="false" x-bind:disabled="! canSubmit" data-test="register-user-button">
+                <flux:icon icon="loading" class="size-4" wire:loading wire:target="register" data-test="register-spinner" />
                 {{ __('Create account') }}
             </flux:button>
         </div>

@@ -35,6 +35,19 @@ test('registration screen can be rendered', function () {
     $response->assertOk();
 });
 
+test('the submit button has no always-on spinner and shows one only while registering', function () {
+    $html = (string) $this->get(route('register'))->getContent();
+
+    preg_match('/<button[^>]*data-test="register-user-button".*?<\/button>/s', $html, $button);
+
+    expect($button[0] ?? '')->not->toContain('data-flux-loading-indicator')
+        ->and($button[0])->not->toContain('[&[disabled]>[data-flux-loading-indicator]]:opacity-100');
+
+    Livewire::test(Register::class)
+        ->assertSeeHtml('data-test="register-spinner"')
+        ->assertSeeHtml('wire:target="register"');
+});
+
 test('a student can register with valid data', function () {
     $this->travelTo('2026-11-04');
 
