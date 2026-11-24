@@ -9,6 +9,12 @@ test('login screen can be rendered', function () {
     $response->assertOk();
 });
 
+test('the login form does not autofocus a field, so the mobile keyboard stays closed until tapped', function () {
+    $html = (string) $this->get(route('login'))->getContent();
+
+    expect($html)->not->toMatch('/<input[^>]*\sautofocus[\s>=]/i');
+});
+
 test('users can authenticate using the login screen', function () {
     $user = User::factory()->create();
 

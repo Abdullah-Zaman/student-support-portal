@@ -24,7 +24,6 @@
                     :value="old('email')"
                     type="email"
                     required
-                    autofocus
                     autocomplete="email"
                     placeholder="name@superior.edu.pk"
                     x-on:blur="touched = true; check($event.target.value)"

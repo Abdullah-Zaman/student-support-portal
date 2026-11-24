@@ -35,6 +35,12 @@ test('registration screen can be rendered', function () {
     $response->assertOk();
 });
 
+test('the registration form does not autofocus a field, so the mobile keyboard stays closed until tapped', function () {
+    $html = (string) $this->get(route('register'))->getContent();
+
+    expect($html)->not->toMatch('/<input[^>]*\sautofocus[\s>=]/i');
+});
+
 test('the submit button has no always-on spinner and shows one only while registering', function () {
     $html = (string) $this->get(route('register'))->getContent();
 

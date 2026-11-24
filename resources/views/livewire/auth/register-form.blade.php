@@ -31,7 +31,6 @@
                 :label="__('Full name')"
                 type="text"
                 required
-                autofocus
                 autocomplete="name"
                 :placeholder="__('Full name')"
             />
