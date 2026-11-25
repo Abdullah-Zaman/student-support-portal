@@ -6,8 +6,9 @@ name: deploy
 # assets, extracted over /var/www/portal. .env, storage, bootstrap/cache
 # and the database are never touched.
 #
-# The build job runs npm with no secrets; only the deploy job, which runs
-# no third-party build code, receives the SSH key.
+# The build job runs composer and npm with no secrets (vendor/ is needed
+# for the Flux CSS the Vite build imports, but is not shipped); only the
+# deploy job, which runs no third-party build code, receives the SSH key.
 
 on:
   workflow_run:
@@ -40,6 +41,16 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-dev --no-interaction --no-progress
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
