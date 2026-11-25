@@ -20,19 +20,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Staff password login
-    |--------------------------------------------------------------------------
-    |
-    | When false, Admin Officers, HODs and Deans can only sign in with
-    | Google. The Super Admin always keeps password login as a fallback.
-    | Defaults to true everywhere except production.
-    |
-    */
-
-    'staff_password_login' => (bool) env('STAFF_PASSWORD_LOGIN', env('APP_ENV') !== 'production'),
-
-    /*
-    |--------------------------------------------------------------------------
     | Email mismatch (local testing only)
     |--------------------------------------------------------------------------
     |

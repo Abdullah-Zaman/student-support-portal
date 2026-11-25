@@ -65,31 +65,24 @@ test('a staff member is matched by their connected Google email only when mismat
     $allowMismatch ? $this->assertAuthenticatedAs($dean) : $this->assertGuest();
 })->with(['mismatch allowed' => true, 'mismatch not allowed' => false]);
 
-test('with staff password login off, only the Super Admin and students may use a password', function (Closure $makeUser, bool $allowed) {
-    config(['google.staff_password_login' => false]);
-    $user = $makeUser();
-
-    $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
-
-    if ($allowed) {
-        $this->assertAuthenticatedAs($user);
-    } else {
-        $response->assertSessionHasErrors(['email' => 'Staff sign in with Google. Use the "Continue with Google" button.']);
-        $this->assertGuest();
-    }
-})->with([
-    'admin officer' => [fn () => createAdminOfficer(), false],
-    'HOD' => [fn () => createHod(), false],
-    'Dean' => [fn () => createDean(), false],
-    'super admin' => [fn () => createSuperAdmin(), true],
-    'student' => [fn () => createStudentUser(), true],
-]);
-
-test('staff keep password login while staff password login is on', function () {
-    config(['google.staff_password_login' => true]);
+test('an admin officer can log in with email and password', function () {
     $admin = createAdminOfficer();
 
-    $this->post(route('login.store'), ['email' => $admin->email, 'password' => 'password']);
+    $this->post(route('login.store'), ['email' => $admin->email, 'password' => 'password'])
+        ->assertSessionHasNoErrors();
 
     $this->assertAuthenticatedAs($admin);
 });
+
+test('every role can log in with a password alongside Google sign-in', function (Closure $makeUser) {
+    $user = $makeUser();
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+
+    $this->assertAuthenticatedAs($user);
+})->with([
+    'HOD' => [fn () => createHod()],
+    'Dean' => [fn () => createDean()],
+    'super admin' => [fn () => createSuperAdmin()],
+    'student' => [fn () => createStudentUser()],
+]);

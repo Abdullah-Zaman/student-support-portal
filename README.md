@@ -162,7 +162,6 @@ Staff (Admin Officer, HOD, Dean, Super Admin) can sign in with Google, and each 
 | Variable | Default | Meaning |
 |---|---|---|
 | `STAFF_GOOGLE_DOMAINS` | `superior.edu.pk` | Comma-separated domains whose Google accounts may sign in as staff. Google sign-in never creates users: the account must match an active staff user by portal email or by connected Google email. Students always use their password login. |
-| `STAFF_PASSWORD_LOGIN` | `true` locally, `false` in production | When `false`, Admin Officers, HODs and Deans can only sign in with Google. The Super Admin always keeps password login as a fallback. |
 | `GOOGLE_ALLOW_EMAIL_MISMATCH` | `false` | Local testing only: allows connecting a Google account whose address differs from the portal email (e.g. a personal Gmail). Ignored in production. |
 
 ### Local testing

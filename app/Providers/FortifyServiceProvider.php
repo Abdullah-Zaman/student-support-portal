@@ -105,10 +105,8 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Block suspended accounts at login, and — when STAFF_PASSWORD_LOGIN
-     * is off — Admin Officers, HODs and Deans, who then sign in with
-     * Google (the Super Admin keeps password login as a fallback).
-     * Unverified accounts are allowed to authenticate — the "verified"
+     * Block suspended accounts at login. Every role may use a password;
+     * staff may also use "Continue with Google". Unverified accounts are allowed to authenticate — the "verified"
      * middleware is what confines them to the verification-notice page
      * until they verify.
      */
@@ -124,12 +122,6 @@ class FortifyServiceProvider extends ServiceProvider
             if ($user->status === UserStatus::Suspended) {
                 throw ValidationException::withMessages([
                     Fortify::username() => 'Your account has been suspended. Contact the SE Department Admin Office.',
-                ]);
-            }
-
-            if (! config('google.staff_password_login') && $user->isGoogleOnlyStaff()) {
-                throw ValidationException::withMessages([
-                    Fortify::username() => 'Staff sign in with Google. Use the "Continue with Google" button.',
                 ]);
             }
 

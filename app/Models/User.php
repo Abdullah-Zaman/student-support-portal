@@ -220,10 +220,6 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Admin Officer, HOD or Dean: the staff who lose password login when
-     * STAFF_PASSWORD_LOGIN is false. The Super Admin always keeps it.
-     */
-    /**
      * 'invited' while an emailed link is still valid, 'expired' when it ran
      * out or was cancelled before being used, null for accounts that were
      * never invited or already accepted.
@@ -237,12 +233,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->invitation_token_hash !== null && $this->invitation_expires_at?->isFuture()
             ? 'invited'
             : 'expired';
-    }
-
-    public function isGoogleOnlyStaff(): bool
-    {
-        return ! $this->hasRole(RoleName::SuperAdmin->value)
-            && $this->hasAnyRole([RoleName::AdminOfficer->value, RoleName::Hod->value, RoleName::Dean->value]);
     }
 
     /**
