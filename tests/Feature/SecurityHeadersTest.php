@@ -53,16 +53,30 @@ it('sends HSTS only over HTTPS or in production', function () {
     expect($secure->headers->get('Strict-Transport-Security'))->toContain('max-age=31536000');
 });
 
-it('allows no external hosts and only inline styles, keeping scripts on the nonce', function () {
+it('allows Google Fonts as the only external hosts, keeping scripts on the nonce', function () {
     $policy = $this->get(route('login'))->headers->get('Content-Security-Policy');
 
     expect($policy)
-        ->toContain("style-src 'self' 'unsafe-inline';")
-        ->toContain("font-src 'self';")
+        ->toContain("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;")
+        ->toContain("font-src 'self' https://fonts.gstatic.com;")
         ->not->toContain('bunny')
-        ->not->toContain('https://')
         ->not->toMatch("/script-src[^;]*'unsafe-inline'/")
+        ->not->toMatch('/(script-src|connect-src|img-src|frame-src|default-src)[^;]*https:/')
         ->not->toContain('ws://');
+
+    preg_match_all('#https://[^\s;]+#', $policy, $hosts);
+    expect(array_unique($hosts[0]))->toEqualCanonicalizing(['https://fonts.googleapis.com', 'https://fonts.gstatic.com']);
+});
+
+it('allows Google Fonts on mailbox pages too', function () {
+    Route::middleware(['web'])->get('/mailbox/probe', fn () => 'ok');
+
+    $policy = $this->get('/mailbox/probe')->headers->get('Content-Security-Policy');
+
+    expect($policy)
+        ->toContain("default-src 'none'")
+        ->toContain("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;")
+        ->toContain("font-src 'self' https://fonts.gstatic.com;");
 });
 
 it('sends no-store on authenticated responses including Livewire updates', function () {

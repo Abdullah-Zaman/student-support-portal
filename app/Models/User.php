@@ -5,6 +5,9 @@ namespace App\Models;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\Concerns\HasUlid;
+use App\Notifications\QueuedResetPassword;
+use App\Notifications\QueuedVerifyEmail;
+use App\Support\Mail\MailFailure;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,6 +25,7 @@ use LogicException;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\Permission\Traits\HasRoles;
+use Throwable;
 
 /**
  * @property int $id
@@ -233,6 +237,34 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->invitation_token_hash !== null && $this->invitation_expires_at?->isFuture()
             ? 'invited'
             : 'expired';
+    }
+
+    /**
+     * Queued, and never fails the registration or resend request: if the
+     * email cannot be handed over, the failure is logged instead.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        try {
+            $this->notify(new QueuedVerifyEmail);
+        } catch (Throwable $exception) {
+            MailFailure::report('email verification', $exception);
+        }
+    }
+
+    /**
+     * Queued, and never fails the forgot-password request: if the email
+     * cannot be handed over, the failure is logged instead.
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        try {
+            $this->notify(new QueuedResetPassword($token));
+        } catch (Throwable $exception) {
+            MailFailure::report('password reset', $exception);
+        }
     }
 
     /**

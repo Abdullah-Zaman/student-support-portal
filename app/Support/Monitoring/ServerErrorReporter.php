@@ -21,16 +21,48 @@ class ServerErrorReporter
 
             $class = class_basename($exception);
             $location = basename($exception->getFile()).':'.$exception->getLine();
-            $route = Route::currentRouteName() ?? 'unknown route';
+            $where = self::where();
 
             Alerts::raise(
                 AlertType::ServerError,
                 AlertSeverity::Critical,
                 get_class($exception).'@'.$exception->getFile().':'.$exception->getLine(),
-                "{$class} at {$location} on {$route}.",
+                "{$class} at {$location} on {$where}.",
             );
         } catch (Throwable) {
             // Never let monitoring break the error handler.
         }
+    }
+
+    /**
+     * The route name for a web request, or the artisan command for console
+     * work such as scheduled jobs, which never have a route. Only the
+     * command name and its --options are kept, never argument values.
+     */
+    public static function where(): string
+    {
+        $route = Route::currentRouteName();
+
+        if ($route !== null) {
+            return $route;
+        }
+
+        if (! app()->runningInConsole()) {
+            return 'an unnamed route';
+        }
+
+        $argv = $_SERVER['argv'] ?? [];
+        $command = is_string($argv[1] ?? null) ? $argv[1] : null;
+
+        if ($command === null || ! preg_match('/^[a-z][\w:-]*$/i', $command)) {
+            return 'a console command';
+        }
+
+        $options = array_filter(
+            array_slice($argv, 2),
+            fn (mixed $part): bool => is_string($part) && preg_match('/^--[a-z][\w-]*$/i', $part) === 1,
+        );
+
+        return trim("command {$command} ".implode(' ', $options));
     }
 }

@@ -9,6 +9,7 @@ use App\Enums\UserStatus;
 use App\Models\SystemAlert;
 use App\Models\User;
 use App\Notifications\SystemAlertEmail;
+use App\Support\Mail\MailFailure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Collection;
@@ -27,9 +28,20 @@ class AlertMailer
 {
     /**
      * Emails every critical and warning alert that is due. Returns how many
-     * alerts were sent.
+     * alerts were sent; a mail failure is logged and counts as none sent.
      */
     public static function sendDue(): int
+    {
+        try {
+            return self::attemptDue();
+        } catch (Throwable $exception) {
+            MailFailure::report('monitoring alerts', $exception);
+
+            return 0;
+        }
+    }
+
+    private static function attemptDue(): int
     {
         $recipients = self::recipients();
 
@@ -60,7 +72,9 @@ class AlertMailer
 
             try {
                 Notification::send($recipients, new SystemAlertEmail($kind, self::rows($alerts)));
-            } catch (Throwable) {
+            } catch (Throwable $exception) {
+                MailFailure::report("{$kind} monitoring alert", $exception);
+
                 continue;
             }
 
@@ -86,16 +100,29 @@ class AlertMailer
 
             Notification::send($recipients, new SystemAlertEmail('regression', self::rows(collect([$alert]))));
             $alert->forceFill(['last_emailed_at' => now()])->save();
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
             // Never let monitoring break what it watches.
+            MailFailure::report('monitoring regression alert', $exception);
         }
     }
 
     /**
      * Emails the daily summary of everything open. Returns false when there
-     * was nothing to say or nobody to tell.
+     * was nothing to say, nobody to tell, or the email could not be sent
+     * (logged, so the scheduled command itself never fails on mail).
      */
     public static function sendDailySummary(): bool
+    {
+        try {
+            return self::attemptDailySummary();
+        } catch (Throwable $exception) {
+            MailFailure::report('monitoring daily summary', $exception);
+
+            return false;
+        }
+    }
+
+    private static function attemptDailySummary(): bool
     {
         $recipients = self::recipients();
 

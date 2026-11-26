@@ -9,9 +9,9 @@ use App\Models\ApplicationCategory;
 use App\Models\RegistrationFormat;
 use App\Models\Student;
 use App\Models\User;
+use App\Notifications\QueuedVerifyEmail;
 use App\Support\Registration\FormatTemplate;
 use App\Support\Registration\StudentEmailDomain;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
@@ -132,7 +132,7 @@ test('a student registers with an old email and registration number, with no cur
         ->and($student->program->code)->toBe('BSSE')
         ->and($student->semesterLabel())->toBe('Alumni');
 
-    Notification::assertSentTo($user, VerifyEmail::class);
+    Notification::assertSentTo($user, QueuedVerifyEmail::class);
 });
 
 test('the current program-based format keeps working without asking for a semester', function () {

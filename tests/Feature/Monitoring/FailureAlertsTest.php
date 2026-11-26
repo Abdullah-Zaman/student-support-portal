@@ -6,6 +6,7 @@ use App\Jobs\DeliverStudentEmail;
 use App\Jobs\SendCorrespondenceEmail;
 use App\Jobs\SyncGmailRepliesForAccount;
 use App\Models\SystemAlert;
+use App\Support\Monitoring\ServerErrorReporter;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Support\Facades\Cache;
@@ -34,6 +35,21 @@ test('an unhandled exception is recorded without its message', function () {
     expect($alert->type)->toBe(AlertType::ServerError)
         ->and($alert->severity)->toBe(AlertSeverity::Critical)
         ->and($alert->summary)->toContain('RuntimeException')->not->toContain('secret')->not->toContain('ali@');
+});
+
+test('an exception in a scheduled command names the command and its options, not "unknown route"', function () {
+    $exception = new RuntimeException('secret');
+    $originalArgv = $_SERVER['argv'];
+    $_SERVER['argv'] = ['artisan', 'monitoring:notify', '--summary', 'ali@superior.edu.pk'];
+
+    try {
+        ServerErrorReporter::report($exception);
+    } finally {
+        $_SERVER['argv'] = $originalArgv;
+    }
+
+    expect(SystemAlert::sole()->summary)
+        ->toBe("RuntimeException at FailureAlertsTest.php:{$exception->getLine()} on command monitoring:notify --summary.");
 });
 
 test('a failed staff Gmail send is critical straight away', function () {
