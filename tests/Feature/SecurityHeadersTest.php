@@ -68,15 +68,16 @@ it('allows Google Fonts as the only external hosts, keeping scripts on the nonce
     expect(array_unique($hosts[0]))->toEqualCanonicalizing(['https://fonts.googleapis.com', 'https://fonts.gstatic.com']);
 });
 
-it('allows Google Fonts on mailbox pages too', function () {
+it('keeps Google Fonts and every other external host out of the mailbox policy', function () {
     Route::middleware(['web'])->get('/mailbox/probe', fn () => 'ok');
 
     $policy = $this->get('/mailbox/probe')->headers->get('Content-Security-Policy');
 
     expect($policy)
         ->toContain("default-src 'none'")
-        ->toContain("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;")
-        ->toContain("font-src 'self' https://fonts.gstatic.com;");
+        ->toContain("style-src 'self' 'unsafe-inline';")
+        ->toContain("font-src 'self';")
+        ->not->toContain('https://');
 });
 
 it('sends no-store on authenticated responses including Livewire updates', function () {

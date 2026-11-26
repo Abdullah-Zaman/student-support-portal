@@ -25,7 +25,9 @@ class SecurityHeaders
      * tools do inject Google Fonts stylesheets into pages, though, and each
      * blocked one was reported as a CSP violation. Google's stylesheet and
      * font hosts are allowed so those reports stop; they can serve only
-     * fonts and font CSS, never script.
+     * fonts and font CSS, never script. They are left out of the mailbox
+     * policy, which allows no remote loads, so an email open in the
+     * mailbox never makes the reader's browser contact Google.
      */
     public const GOOGLE_FONTS_STYLES = 'https://fonts.googleapis.com';
 
@@ -123,9 +125,9 @@ class SecurityHeaders
         return implode('; ', [
             "default-src 'none'",
             $this->withDevServer("script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'"),
-            $this->withDevServer("style-src 'self' 'unsafe-inline' ".self::GOOGLE_FONTS_STYLES),
+            $this->withDevServer("style-src 'self' 'unsafe-inline'"),
             "img-src 'self' data:",
-            $this->withDevServer("font-src 'self' ".self::GOOGLE_FONTS_FILES),
+            $this->withDevServer("font-src 'self'"),
             $this->withDevServer("connect-src 'self'", websocket: true),
             "object-src 'none'",
             "frame-src 'self'",
