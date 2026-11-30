@@ -41,7 +41,10 @@
             <x-password-checklist />
 
             <div class="flex items-center gap-4">
-                <flux:button variant="primary" type="submit" x-bind:disabled="! canSubmit" data-test="update-password-button">{{ __('Save') }}</flux:button>
+                <flux:button variant="primary" type="submit" :loading="false" x-bind:disabled="! canSubmit" data-test="update-password-button">
+                    <flux:icon icon="loading" class="size-4" wire:loading wire:target="updatePassword" />
+                    {{ __('Save') }}
+                </flux:button>
             </div>
         </form>
 

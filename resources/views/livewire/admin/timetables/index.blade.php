@@ -43,7 +43,7 @@
                 </p>
             </div>
 
-            <flux:button type="submit" variant="primary" icon="arrow-up-tray" wire:loading.attr="disabled" wire:target="file,uploadTimetable" x-bind:disabled="uploading">
+            <flux:button type="submit" variant="primary" icon="arrow-up-tray" :loading="false" wire:loading.attr="disabled" wire:target="file,uploadTimetable" x-bind:disabled="uploading">
                 <span wire:loading.remove wire:target="file,uploadTimetable">{{ __('Upload and preview') }}</span>
                 <span wire:loading wire:target="file">{{ __('Uploading…') }}</span>
                 <span wire:loading wire:target="uploadTimetable">{{ __('Reading file…') }}</span>

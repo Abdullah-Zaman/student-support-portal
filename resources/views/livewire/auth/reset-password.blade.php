@@ -44,7 +44,7 @@
 
             <x-password-checklist />
 
-            <flux:button type="submit" variant="primary" class="w-full" x-bind:disabled="! canSubmit" data-test="reset-password-button">
+            <flux:button type="submit" variant="primary" class="w-full" :loading="false" x-bind:disabled="! canSubmit" data-test="reset-password-button">
                 {{ __('Reset password') }}
             </flux:button>
         </form>

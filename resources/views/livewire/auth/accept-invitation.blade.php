@@ -29,7 +29,7 @@
 
                 <x-password-checklist />
 
-                <flux:button type="submit" variant="primary" class="w-full" x-bind:disabled="! canSubmit">{{ __('Set password and sign in') }}</flux:button>
+                <flux:button type="submit" variant="primary" class="w-full" :loading="false" x-bind:disabled="! canSubmit">{{ __('Set password and sign in') }}</flux:button>
             </form>
         @else
             <x-auth-header :title="__('Invitation link not valid')" :description="__('This link has expired, was already used, or was replaced by a newer one. Ask the Super Admin to send a new invitation.')" />
