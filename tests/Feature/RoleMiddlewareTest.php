@@ -116,7 +116,6 @@ test('an admin officer and a student cannot reach any super admin only route', f
 
     $superAdminOnlyRoutes = [
         route('super-admin.admins.index'),
-        route('super-admin.categories.index'),
         route('super-admin.audit-log.index'),
         route('super-admin.settings.edit'),
     ];

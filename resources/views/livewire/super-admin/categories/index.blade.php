@@ -5,15 +5,17 @@
         </x-slot:actions>
     </x-page-header>
 
-    <div class="flex flex-wrap items-end gap-4 rounded-[14px] border border-border bg-white px-6 py-5">
-        <div class="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-            <flux:select wire:model.live="department_id" :label="__('Department')">
-                @foreach ($this->departments as $department)
-                    <flux:select.option :value="(string) $department->id">{{ $department->name }}</flux:select.option>
-                @endforeach
-            </flux:select>
+    @if ($this->departments->count() > 1)
+        <div class="flex flex-wrap items-end gap-4 rounded-[14px] border border-border bg-white px-6 py-5">
+            <div class="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+                <flux:select wire:model.live="department_id" :label="__('Department')">
+                    @foreach ($this->departments as $department)
+                        <flux:select.option :value="(string) $department->id">{{ $department->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
         </div>
-    </div>
+    @endif
 
     @if ($this->categories->isEmpty())
         <x-empty-state icon="tag" :title="__('No categories yet')" :description="__('Create the first category for this department.')" />

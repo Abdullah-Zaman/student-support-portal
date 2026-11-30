@@ -7,6 +7,7 @@ use App\Models\Department;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -27,7 +28,7 @@ class Index extends Component
     {
         $this->authorize('viewAny', ApplicationCategory::class);
 
-        $this->department_id = (string) (Department::query()->orderBy('name')->value('id') ?? '');
+        $this->department_id = (string) (Auth::user()->department_id ?? Department::query()->orderBy('name')->value('id') ?? '');
     }
 
     public function updatedDepartmentId(): void

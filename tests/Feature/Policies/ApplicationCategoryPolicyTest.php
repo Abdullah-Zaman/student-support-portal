@@ -7,22 +7,22 @@ beforeEach(function () {
     createRoles();
 });
 
-test('only a super admin may manage categories', function () {
+test('only an admin officer may manage categories', function () {
     $department = Department::factory()->create();
     $superAdmin = createSuperAdmin();
     $admin = createAdminOfficer($department);
     $student = createStudentUser($department);
     $category = ApplicationCategory::factory()->create(['department_id' => $department->id]);
 
-    expect($superAdmin->can('viewAny', ApplicationCategory::class))->toBeTrue();
-    expect($admin->can('viewAny', ApplicationCategory::class))->toBeFalse();
+    expect($admin->can('viewAny', ApplicationCategory::class))->toBeTrue();
+    expect($superAdmin->can('viewAny', ApplicationCategory::class))->toBeFalse();
     expect($student->can('viewAny', ApplicationCategory::class))->toBeFalse();
 
-    expect($superAdmin->can('create', ApplicationCategory::class))->toBeTrue();
-    expect($admin->can('create', ApplicationCategory::class))->toBeFalse();
+    expect($admin->can('create', ApplicationCategory::class))->toBeTrue();
+    expect($superAdmin->can('create', ApplicationCategory::class))->toBeFalse();
 
-    expect($superAdmin->can('update', $category))->toBeTrue();
-    expect($admin->can('update', $category))->toBeFalse();
+    expect($admin->can('update', $category))->toBeTrue();
+    expect($superAdmin->can('update', $category))->toBeFalse();
 });
 
 test('categories can never be deleted, by anyone', function () {

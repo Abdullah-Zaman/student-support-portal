@@ -11,20 +11,20 @@ beforeEach(function () {
     createRoles();
 });
 
-test('an admin officer and a student get a 403 from the categories page', function () {
+test('a super admin and a student get a 403 from the categories page', function () {
     $department = Department::factory()->create();
-    $admin = createAdminOfficer($department);
+    $superAdmin = createSuperAdmin();
     $student = createStudentUser($department);
 
-    Livewire::actingAs($admin)->test(Index::class)->assertForbidden();
+    Livewire::actingAs($superAdmin)->test(Index::class)->assertForbidden();
     Livewire::actingAs($student)->test(Index::class)->assertForbidden();
 });
 
-test('a super admin can create, edit and deactivate a category for a chosen department', function () {
+test('an admin officer can create, edit and deactivate a category for a chosen department', function () {
     $department = Department::factory()->create();
-    $superAdmin = createSuperAdmin();
+    $admin = createAdminOfficer($department);
 
-    Livewire::actingAs($superAdmin)
+    Livewire::actingAs($admin)
         ->test(Index::class)
         ->set('department_id', (string) $department->id)
         ->call('startCreate')
@@ -37,7 +37,7 @@ test('a super admin can create, edit and deactivate a category for a chosen depa
     expect($category->department_id)->toBe($department->id);
     expect($category->is_active)->toBeTrue();
 
-    Livewire::actingAs($superAdmin)
+    Livewire::actingAs($admin)
         ->test(Index::class)
         ->set('department_id', (string) $department->id)
         ->call('toggleActive', $category->id)
@@ -48,10 +48,10 @@ test('a super admin can create, edit and deactivate a category for a chosen depa
 
 test('category names must be unique within the same department', function () {
     $department = Department::factory()->create();
-    $superAdmin = createSuperAdmin();
+    $admin = createAdminOfficer($department);
     ApplicationCategory::factory()->create(['department_id' => $department->id, 'name' => 'Fee Issue']);
 
-    Livewire::actingAs($superAdmin)
+    Livewire::actingAs($admin)
         ->test(Index::class)
         ->set('department_id', (string) $department->id)
         ->call('startCreate')
@@ -63,10 +63,10 @@ test('category names must be unique within the same department', function () {
 test('the same category name is allowed in a different department', function () {
     $departmentA = Department::factory()->create();
     $departmentB = Department::factory()->create();
-    $superAdmin = createSuperAdmin();
+    $admin = createAdminOfficer($departmentA);
     ApplicationCategory::factory()->create(['department_id' => $departmentA->id, 'name' => 'Fee Issue']);
 
-    Livewire::actingAs($superAdmin)
+    Livewire::actingAs($admin)
         ->test(Index::class)
         ->set('department_id', (string) $departmentB->id)
         ->call('startCreate')
@@ -77,7 +77,7 @@ test('the same category name is allowed in a different department', function () 
 
 test('deactivating a category keeps existing applications untouched and hides it from the student form', function () {
     $department = Department::factory()->create();
-    $superAdmin = createSuperAdmin();
+    $admin = createAdminOfficer($department);
     $student = createStudentUser($department);
     $category = ApplicationCategory::factory()->create(['department_id' => $department->id, 'is_active' => true]);
     $application = Application::factory()->create([
@@ -86,7 +86,7 @@ test('deactivating a category keeps existing applications untouched and hides it
         'category_id' => $category->id,
     ]);
 
-    Livewire::actingAs($superAdmin)
+    Livewire::actingAs($admin)
         ->test(Index::class)
         ->set('department_id', (string) $department->id)
         ->call('toggleActive', $category->id)
@@ -101,11 +101,11 @@ test('deactivating a category keeps existing applications untouched and hides it
 
 test('categories can be reordered', function () {
     $department = Department::factory()->create();
-    $superAdmin = createSuperAdmin();
+    $admin = createAdminOfficer($department);
     $first = ApplicationCategory::factory()->create(['department_id' => $department->id, 'sort_order' => 1]);
     $second = ApplicationCategory::factory()->create(['department_id' => $department->id, 'sort_order' => 2]);
 
-    Livewire::actingAs($superAdmin)
+    Livewire::actingAs($admin)
         ->test(Index::class)
         ->set('department_id', (string) $department->id)
         ->call('moveDown', $first->id)

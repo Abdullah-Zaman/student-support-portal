@@ -1,8 +1,8 @@
 <?php
 
 use App\Actions\Forwarding\ForwardApplication;
+use App\Livewire\Admin\RegistrarSettings;
 use App\Livewire\SuperAdmin\Reviewers\Index;
-use App\Livewire\SuperAdmin\Settings\Edit;
 use App\Models\Department;
 use App\Models\Faculty;
 use App\Models\GoogleAccount;
@@ -87,9 +87,9 @@ test('an admin officer cannot manage HODs and Deans', function () {
         ->assertForbidden();
 });
 
-test('a super admin sets the Registrar email', function () {
-    Livewire::actingAs(createSuperAdmin())
-        ->test(Edit::class)
+test('an admin officer sets the Registrar email', function () {
+    Livewire::actingAs(createAdminOfficer())
+        ->test(RegistrarSettings::class)
         ->set('registrar_email', 'Registrar@Superior.edu.pk')
         ->set('registrar_name', '  Mr. Kamran ')
         ->call('save')
@@ -100,8 +100,8 @@ test('a super admin sets the Registrar email', function () {
 });
 
 test('the Registrar name is required whenever the Registrar email is set, and both may be cleared together', function () {
-    $component = Livewire::actingAs(createSuperAdmin())
-        ->test(Edit::class)
+    $component = Livewire::actingAs(createAdminOfficer())
+        ->test(RegistrarSettings::class)
         ->set('registrar_email', 'registrar@superior.edu.pk')
         ->set('registrar_name', '   ')
         ->call('save')

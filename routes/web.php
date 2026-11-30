@@ -27,6 +27,7 @@ use App\Livewire\Admin\Announcements\Index as AdminAnnouncementsIndex;
 use App\Livewire\Admin\Applications\Index as AdminApplicationsIndex;
 use App\Livewire\Admin\Applications\Show as AdminApplicationsShow;
 use App\Livewire\Admin\Offices\Index as AdminOfficesIndex;
+use App\Livewire\Admin\RegistrarSettings;
 use App\Livewire\Admin\StudentEmails\Index as AdminStudentEmailsIndex;
 use App\Livewire\Admin\Students\Index as AdminStudentsIndex;
 use App\Livewire\Admin\Students\Show as AdminStudentsShow;
@@ -216,6 +217,8 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value])
 
         Route::livewire('offices', AdminOfficesIndex::class)->name('offices.index');
         Route::livewire('student-emails', AdminStudentEmailsIndex::class)->name('student-emails');
+        Route::livewire('categories', SuperAdminCategoriesIndex::class)->name('categories.index');
+        Route::livewire('registrar-settings', RegistrarSettings::class)->name('registrar-settings');
     });
 
 Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value.'|'.RoleName::Hod->value.'|'.RoleName::Dean->value])
@@ -252,8 +255,6 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
         Route::livewire('students', AdminStudentsIndex::class)->name('students.index');
         Route::livewire('students/{student}', AdminStudentsShow::class)->name('students.show');
         Route::livewire('verifications', AdminVerificationsIndex::class)->name('verifications.index');
-
-        Route::livewire('categories', SuperAdminCategoriesIndex::class)->name('categories.index');
 
         Route::livewire('faculties', SuperAdminFacultiesIndex::class)->name('faculties.index');
         Route::livewire('departments', SuperAdminDepartmentsIndex::class)->name('departments.index');

@@ -10,17 +10,17 @@ class ApplicationCategoryPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasRole(RoleName::SuperAdmin->value);
+        return $user->hasRole(RoleName::AdminOfficer->value);
     }
 
     public function create(User $user): bool
     {
-        return $user->hasRole(RoleName::SuperAdmin->value);
+        return $user->hasRole(RoleName::AdminOfficer->value);
     }
 
     public function update(User $user, ApplicationCategory $category): bool
     {
-        return $user->hasRole(RoleName::SuperAdmin->value);
+        return $user->hasRole(RoleName::AdminOfficer->value);
     }
 
     /**

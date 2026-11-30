@@ -210,17 +210,20 @@
                     </flux:sidebar.item>
                 @endunless
 
-                @if ($isSuperAdmin)
+                @if (! $isSuperAdmin && ! $isReviewer)
                     <flux:sidebar.item
                         icon="tag"
-                        :href="Route::has('super-admin.categories.index') ? route('super-admin.categories.index') : '#'"
-                        :current="request()->routeIs('super-admin.categories.*')"
+                        :href="route('admin.categories.index')"
+                        :current="request()->routeIs('admin.categories.*')"
                         wire:navigate
                         :class="$navItemClass"
+                        data-test="sidebar-categories"
                     >
                         {{ __('Categories') }}
                     </flux:sidebar.item>
+                @endif
 
+                @if ($isSuperAdmin)
                     <flux:sidebar.item
                         icon="building-library"
                         :href="Route::has('super-admin.faculties.index') ? route('super-admin.faculties.index') : '#'"
@@ -308,6 +311,17 @@
                         {{ __('Student emails') }}
                     </flux:sidebar.item>
                 @endcan
+
+                    <flux:sidebar.item
+                        icon="arrow-top-right-on-square"
+                        :href="route('admin.registrar-settings')"
+                        :current="request()->routeIs('admin.registrar-settings')"
+                        wire:navigate
+                        :class="$navItemClass"
+                        data-test="sidebar-registrar-settings"
+                    >
+                        {{ __('Registrar') }}
+                    </flux:sidebar.item>
 
                 @endunless
 
