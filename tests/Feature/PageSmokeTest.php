@@ -107,7 +107,8 @@ function smokeUrls(string $role, array $world): array
             route('student.applications.index'), route('student.applications.create'),
             route('student.applications.show', $application),
             route('student.notifications.index'), route('student.announcements.index'),
-            route('student.timetable'),
+            route('student.timetable'), route('student.timetable.explorer'),
+            route('student.counseling-hours'),
         ],
         'admin' => [
             route('admin.dashboard'), route('admin.applications.index'),
@@ -116,6 +117,7 @@ function smokeUrls(string $role, array $world): array
             route('admin.verifications.index'), route('admin.notifications.index'),
             route('admin.announcements.index'), route('admin.timetable.index'),
             route('admin.timetable.show', $version), route('admin.offices.index'),
+            route('admin.counseling-hours.index'),
             route('admin.categories.index'), route('admin.registrar-settings'),
             route('support.index'), route('support.create'), route('support.show', $support),
             route('profile.edit'),

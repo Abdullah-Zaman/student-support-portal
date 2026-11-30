@@ -43,11 +43,22 @@
                     wire:navigate
                     @class([
                         'rounded-lg px-3.5 py-2.5 text-sm no-underline',
-                        'bg-white/16 font-semibold text-white' => request()->routeIs('student.timetable'),
-                        'font-medium text-white/88 hover:text-white' => ! request()->routeIs('student.timetable'),
+                        'bg-white/16 font-semibold text-white' => request()->routeIs('student.timetable', 'student.timetable.explorer'),
+                        'font-medium text-white/88 hover:text-white' => ! request()->routeIs('student.timetable', 'student.timetable.explorer'),
                     ])
                 >
                     {{ __('Timetable') }}
+                </a>
+                <a
+                    href="{{ route('student.counseling-hours') }}"
+                    wire:navigate
+                    @class([
+                        'rounded-lg px-3.5 py-2.5 text-sm no-underline',
+                        'bg-white/16 font-semibold text-white' => request()->routeIs('student.counseling-hours'),
+                        'font-medium text-white/88 hover:text-white' => ! request()->routeIs('student.counseling-hours'),
+                    ])
+                >
+                    {{ __('Counseling') }}
                 </a>
                 <a
                     href="{{ Route::has('student.announcements.index') ? route('student.announcements.index') : '#' }}"
@@ -129,8 +140,11 @@
                 >
                     {{ __('My applications') }}
                 </flux:sidebar.item>
-                <flux:sidebar.item icon="calendar-days" :href="route('student.timetable')" :current="request()->routeIs('student.timetable')" wire:navigate>
+                <flux:sidebar.item icon="calendar-days" :href="route('student.timetable')" :current="request()->routeIs('student.timetable', 'student.timetable.explorer')" wire:navigate>
                     {{ __('Timetable') }}
+                </flux:sidebar.item>
+                <flux:sidebar.item icon="clock" :href="route('student.counseling-hours')" :current="request()->routeIs('student.counseling-hours')" wire:navigate>
+                    {{ __('Counseling') }}
                 </flux:sidebar.item>
                 <flux:sidebar.item
                     icon="megaphone"

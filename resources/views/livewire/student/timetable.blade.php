@@ -14,11 +14,12 @@
         :title="__('My Timetable')"
         :subtitle="$schedule->section ? __('Weekly classes for section :section.', ['section' => $schedule->section]) : __('Your weekly classes from the department timetable.')"
     >
-        @if ($schedule->section)
-            <x-slot:actions>
+        <x-slot:actions>
+            <flux:button :href="route('student.timetable.explorer')" variant="ghost" icon="magnifying-glass" wire:navigate>{{ __('Full department timetable') }}</flux:button>
+            @if ($schedule->section)
                 <flux:button :href="route('student.profile')" variant="ghost" icon="pencil-square" wire:navigate>{{ __('Change section') }}</flux:button>
-            </x-slot:actions>
-        @endif
+            @endif
+        </x-slot:actions>
     </x-page-header>
 
     @php

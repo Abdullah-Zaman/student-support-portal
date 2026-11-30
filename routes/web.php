@@ -26,6 +26,7 @@ use App\Http\Middleware\RequireOnboarding;
 use App\Livewire\Admin\Announcements\Index as AdminAnnouncementsIndex;
 use App\Livewire\Admin\Applications\Index as AdminApplicationsIndex;
 use App\Livewire\Admin\Applications\Show as AdminApplicationsShow;
+use App\Livewire\Admin\CounselingSchedules\Index as AdminCounselingSchedulesIndex;
 use App\Livewire\Admin\Offices\Index as AdminOfficesIndex;
 use App\Livewire\Admin\RegistrarSettings;
 use App\Livewire\Admin\Settings\Edit as AdminSettingsEdit;
@@ -48,9 +49,11 @@ use App\Livewire\Student\Announcements\Index as StudentAnnouncementsIndex;
 use App\Livewire\Student\Applications\Create as ApplicationsCreate;
 use App\Livewire\Student\Applications\Index as ApplicationsIndex;
 use App\Livewire\Student\Applications\Show as ApplicationsShow;
+use App\Livewire\Student\CounselingHours as StudentCounselingHours;
 use App\Livewire\Student\Onboarding as StudentOnboarding;
 use App\Livewire\Student\Profile as StudentProfile;
 use App\Livewire\Student\Timetable as StudentTimetable;
+use App\Livewire\Student\TimetableExplorer as StudentTimetableExplorer;
 use App\Livewire\SuperAdmin\AdminOfficers\Index as SuperAdminAdminOfficersIndex;
 use App\Livewire\SuperAdmin\AuditLog\Index as SuperAdminAuditLogIndex;
 use App\Livewire\SuperAdmin\Categories\Index as SuperAdminCategoriesIndex;
@@ -192,6 +195,8 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::Student->value, Require
         Route::livewire('notifications', NotificationsIndex::class)->name('notifications.index');
         Route::livewire('announcements', StudentAnnouncementsIndex::class)->name('announcements.index');
         Route::livewire('timetable', StudentTimetable::class)->name('timetable');
+        Route::livewire('timetable/explorer', StudentTimetableExplorer::class)->name('timetable.explorer');
+        Route::livewire('counseling-hours', StudentCounselingHours::class)->name('counseling-hours');
     });
 
 Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value])
@@ -216,6 +221,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value])
         Route::livewire('timetable/{version}', AdminTimetablesShow::class)->name('timetable.show');
 
         Route::livewire('offices', AdminOfficesIndex::class)->name('offices.index');
+        Route::livewire('counseling-hours', AdminCounselingSchedulesIndex::class)->name('counseling-hours.index');
         Route::livewire('student-emails', AdminStudentEmailsIndex::class)->name('student-emails');
         Route::livewire('categories', SuperAdminCategoriesIndex::class)->name('categories.index');
         Route::livewire('registrar-settings', RegistrarSettings::class)->name('registrar-settings');

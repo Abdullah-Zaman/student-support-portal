@@ -43,7 +43,7 @@ test('only admin officers of the department and super admins may explore', funct
 
     expect($user->can('explore', [TimetableVersion::class, $this->department->id]))->toBe($allowed);
 })->with([
-    ['admin', true], ['super', true], ['other_admin', false], ['hod', true], ['dean', false], ['student', false],
+    ['admin', true], ['super', true], ['other_admin', false], ['hod', true], ['dean', false], ['student', true],
 ]);
 
 test('deans and students cannot mount the explorer', function () {

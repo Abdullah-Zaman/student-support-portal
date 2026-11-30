@@ -39,7 +39,7 @@ class TimetableVersionPolicy
             return true;
         }
 
-        return $user->hasAnyRole([RoleName::AdminOfficer->value, RoleName::Hod->value])
+        return $user->hasAnyRole([RoleName::AdminOfficer->value, RoleName::Hod->value, RoleName::Student->value])
             && $departmentId !== null
             && $user->department_id === $departmentId;
     }

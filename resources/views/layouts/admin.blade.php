@@ -299,6 +299,19 @@
                     </flux:sidebar.item>
                 @endcan
 
+                @can('viewAny', \App\Models\CounselingSchedule::class)
+                    <flux:sidebar.item
+                        icon="clock"
+                        :href="route('admin.counseling-hours.index')"
+                        :current="request()->routeIs('admin.counseling-hours.*')"
+                        wire:navigate
+                        :class="$navItemClass"
+                        data-test="sidebar-counseling-hours"
+                    >
+                        {{ __('Counseling hours') }}
+                    </flux:sidebar.item>
+                @endcan
+
                 @can('manage-student-emails')
                     <flux:sidebar.item
                         icon="envelope"
