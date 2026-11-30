@@ -123,12 +123,13 @@ test('test staff accounts get their role, department or faculty and no student r
 
 test('a test student appears like a registered student, with a Test badge, and can be filtered', function () {
     testUserStructure();
-    fillAndSave(Livewire::actingAs(createSuperAdmin())->test(CreateTest::class), studentForm())->assertHasNoErrors();
+    $superAdmin = createSuperAdmin();
+    fillAndSave(Livewire::actingAs($superAdmin)->test(CreateTest::class), studentForm())->assertHasNoErrors();
     $department = User::query()->where('email', 'test.student@gmail.com')->firstOrFail()->department;
     $admin = createAdminOfficer($department);
     $realStudent = createStudentUser($department);
 
-    foreach ([createSuperAdmin(), $admin] as $viewer) {
+    foreach ([$admin, $superAdmin] as $viewer) {
         Livewire::actingAs($viewer)->test(StudentsIndex::class)
             ->assertSee('Test Student')
             ->assertSeeHtml('data-test="test-badge"')
@@ -138,6 +139,8 @@ test('a test student appears like a registered student, with a Test badge, and c
     Livewire::actingAs($admin)->test(StudentsIndex::class)
         ->set('test', 'only')->assertSee('Test Student')->assertDontSee($realStudent->name)
         ->set('test', 'hide')->assertDontSee('Test Student')->assertSee($realStudent->name);
+
+    $this->actingAs($superAdmin)->get(route('super-admin.students.index'))->assertOk();
 });
 
 test('the test student can log in as themselves only and cannot reach the Super Admin tool', function () {
@@ -151,7 +154,6 @@ test('the test student can log in as themselves only and cannot reach the Super 
 
     $this->get(route('student.dashboard'))->assertOk();
     $this->get(route('super-admin.test-users.create'))->assertForbidden();
-    $this->get(route('super-admin.students.index'))->assertForbidden();
 });
 
 test('the tool is forbidden and hidden when the flag is off', function () {

@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\RoleName;
-use App\Livewire\SuperAdmin\Settings\Edit;
+use App\Livewire\Admin\Settings\Edit;
 use App\Models\Department;
 use App\Models\Faculty;
 use App\Models\User;

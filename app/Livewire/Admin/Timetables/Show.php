@@ -97,8 +97,8 @@ class Show extends Component
     public function routePrefix(): string
     {
         return match (true) {
-            $this->isSuperAdmin() => 'super-admin.',
             $this->isReadOnly() => 'hod.',
+            $this->isSuperAdmin() => 'super-admin.',
             default => 'admin.',
         };
     }

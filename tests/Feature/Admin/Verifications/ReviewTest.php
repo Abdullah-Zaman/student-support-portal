@@ -62,7 +62,6 @@ test('students and other roles cannot open the review page', function () {
     $this->actingAs(createStudentUser())->get(route('admin.verifications.index'))->assertForbidden();
     $this->actingAs(createHod())->get(route('admin.verifications.index'))->assertForbidden();
     $this->actingAs(createAdminOfficer())->get(route('admin.verifications.index'))->assertOk();
-    $this->actingAs(createSuperAdmin())->get(route('super-admin.verifications.index'))->assertOk();
 });
 
 test('approving a card verifies the student, deletes the image, logs it and notifies the student', function () {

@@ -28,6 +28,7 @@ use App\Livewire\Admin\Applications\Index as AdminApplicationsIndex;
 use App\Livewire\Admin\Applications\Show as AdminApplicationsShow;
 use App\Livewire\Admin\Offices\Index as AdminOfficesIndex;
 use App\Livewire\Admin\RegistrarSettings;
+use App\Livewire\Admin\Settings\Edit as AdminSettingsEdit;
 use App\Livewire\Admin\StudentEmails\Index as AdminStudentEmailsIndex;
 use App\Livewire\Admin\Students\Index as AdminStudentsIndex;
 use App\Livewire\Admin\Students\Show as AdminStudentsShow;
@@ -58,7 +59,6 @@ use App\Livewire\SuperAdmin\Faculties\Index as SuperAdminFacultiesIndex;
 use App\Livewire\SuperAdmin\Programs\Index as SuperAdminProgramsIndex;
 use App\Livewire\SuperAdmin\RegistrationFormats\Index as SuperAdminRegistrationFormatsIndex;
 use App\Livewire\SuperAdmin\Reviewers\Index as SuperAdminReviewersIndex;
-use App\Livewire\SuperAdmin\Settings\Edit as SuperAdminSettingsEdit;
 use App\Livewire\SuperAdmin\Support\Index as SuperAdminSupportIndex;
 use App\Livewire\SuperAdmin\Support\Show as SuperAdminSupportShow;
 use App\Livewire\SuperAdmin\SystemHealth as SuperAdminSystemHealth;
@@ -219,6 +219,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value])
         Route::livewire('student-emails', AdminStudentEmailsIndex::class)->name('student-emails');
         Route::livewire('categories', SuperAdminCategoriesIndex::class)->name('categories.index');
         Route::livewire('registrar-settings', RegistrarSettings::class)->name('registrar-settings');
+        Route::livewire('settings', AdminSettingsEdit::class)->name('settings.edit');
     });
 
 Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value.'|'.RoleName::Hod->value.'|'.RoleName::Dean->value])
@@ -254,7 +255,6 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
 
         Route::livewire('students', AdminStudentsIndex::class)->name('students.index');
         Route::livewire('students/{student}', AdminStudentsShow::class)->name('students.show');
-        Route::livewire('verifications', AdminVerificationsIndex::class)->name('verifications.index');
 
         Route::livewire('faculties', SuperAdminFacultiesIndex::class)->name('faculties.index');
         Route::livewire('departments', SuperAdminDepartmentsIndex::class)->name('departments.index');
@@ -268,7 +268,6 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
         Route::livewire('timetable/{version}', AdminTimetablesShow::class)->name('timetable.show');
 
         Route::livewire('audit-log', SuperAdminAuditLogIndex::class)->name('audit-log.index');
-        Route::livewire('settings', SuperAdminSettingsEdit::class)->name('settings.edit');
         Route::livewire('insights-preview', InsightsIndex::class)->name('insights.preview');
     });
 

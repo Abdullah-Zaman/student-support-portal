@@ -20,7 +20,7 @@ test('HOD and Dean are forbidden from admin and super admin pages', function (st
     'admin.timetable.index',
     'super-admin.dashboard',
     'super-admin.reviewers.index',
-    'super-admin.settings.edit',
+    'admin.settings.edit',
     'student.dashboard',
 ]);
 

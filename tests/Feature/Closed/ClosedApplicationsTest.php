@@ -3,8 +3,8 @@
 use App\Enums\ApplicationStatus;
 use App\Enums\ClosedVisibilityPeriod;
 use App\Enums\ForwardTarget;
+use App\Livewire\Admin\Settings\Edit;
 use App\Livewire\Staff\Closed\Index;
-use App\Livewire\SuperAdmin\Settings\Edit;
 use App\Models\Application;
 use App\Models\ApplicationClosedVisibility;
 use App\Models\Department;

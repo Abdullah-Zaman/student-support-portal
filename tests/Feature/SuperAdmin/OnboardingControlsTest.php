@@ -2,9 +2,9 @@
 
 use App\Enums\OnboardingRequirement;
 use App\Enums\VerificationStatus;
+use App\Livewire\Admin\Settings\Edit;
 use App\Livewire\Admin\Students\Show;
 use App\Livewire\Student\Onboarding;
-use App\Livewire\SuperAdmin\Settings\Edit;
 use App\Models\Department;
 use App\Models\Setting;
 use App\Models\StudentVerification;
@@ -78,8 +78,8 @@ test('the Super Admin can switch every onboarding requirement on and off', funct
     }
 });
 
-test('an admin officer cannot open or change the onboarding settings', function () {
-    $this->actingAs(createAdminOfficer())->get(route('super-admin.settings.edit'))->assertForbidden();
+test('an admin officer can open the settings page', function () {
+    $this->actingAs(createAdminOfficer())->get(route('admin.settings.edit'))->assertOk();
 });
 
 test('with the overall gate off nobody is redirected', function () {

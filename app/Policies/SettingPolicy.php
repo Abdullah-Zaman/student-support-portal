@@ -9,6 +9,6 @@ class SettingPolicy
 {
     public function manage(User $user): bool
     {
-        return $user->hasRole(RoleName::SuperAdmin->value);
+        return $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::AdminOfficer->value]);
     }
 }

@@ -24,7 +24,7 @@
                 <x-card wire:key="verification-{{ $verification->id }}" data-test="verification-row">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="flex flex-col gap-0.5">
-                            <a href="{{ route(($this->isSuperAdmin ? 'super-admin.' : 'admin.').'students.show', $student) }}" wire:navigate class="text-[15px] font-bold text-ink no-underline">{{ $student->user->name }}</a>
+                            <a href="{{ route('admin.students.show', $student) }}" wire:navigate class="text-[15px] font-bold text-ink no-underline">{{ $student->user->name }}</a>
                             <span class="text-[13px] text-subtle tabular-nums">{{ $student->registration_no }} · {{ $student->program->name }}@if ($this->isSuperAdmin) · {{ $student->user->department?->name }}@endif</span>
                         </div>
                         <flux:badge :color="$verification->status->color()" size="sm">{{ $verification->status->label() }}</flux:badge>

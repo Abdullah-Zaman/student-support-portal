@@ -197,7 +197,7 @@
                     {{ __('Students') }}
                 </flux:sidebar.item>
 
-                @unless ($isReviewer)
+                @if (! $isSuperAdmin && ! $isReviewer)
                     <flux:sidebar.item
                         icon="identification"
                         :href="route($routePrefix.'verifications.index')"
@@ -208,7 +208,7 @@
                     >
                         <span class="flex items-center gap-2">{{ __('Student verification') }}<x-sidebar-count :count="$pendingVerificationCount" /></span>
                     </flux:sidebar.item>
-                @endunless
+                @endif
 
                 @if (! $isSuperAdmin && ! $isReviewer)
                     <flux:sidebar.item
@@ -371,15 +371,18 @@
                     >
                         {{ __('Audit Log') }}
                     </flux:sidebar.item>
+                @endif
 
+                @if (! $isSuperAdmin && ! $isReviewer)
                     <flux:sidebar.item
                         icon="cog"
-                        :href="Route::has('super-admin.settings.edit') ? route('super-admin.settings.edit') : '#'"
-                        :current="request()->routeIs('super-admin.settings.*')"
+                        :href="route('admin.settings.edit')"
+                        :current="request()->routeIs('admin.settings.*')"
                         wire:navigate
                         :class="$navItemClass"
+                        data-test="sidebar-settings"
                     >
-                        {{ __('System Settings') }}
+                        {{ __('Settings') }}
                     </flux:sidebar.item>
                 @endif
             </flux:sidebar.nav>

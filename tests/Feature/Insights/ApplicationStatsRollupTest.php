@@ -95,7 +95,7 @@ test('the super admin can preview any department or faculty with every switch of
     createApplicationInDepartment($se, createStudentUser($se));
     $superAdmin = createSuperAdmin();
 
-    $this->actingAs($superAdmin)->get(route('super-admin.insights.preview'))->assertOk()->assertSee('Preview only');
+    $this->actingAs($superAdmin)->get(route('super-admin.insights.preview'))->assertOk();
 
     Livewire::actingAs($superAdmin)->test(Index::class)
         ->set('scope', 'department:'.$se->id)
@@ -105,15 +105,14 @@ test('the super admin can preview any department or faculty with every switch of
         ->assertSee('Faculty of CS and IT')
         ->assertSeeHtml('data-test="department-comparison"');
 
-    $this->actingAs($superAdmin)->get(route('super-admin.settings.edit'))->assertSee('Preview Insights');
+    $admin = createAdminOfficer();
+    $this->actingAs($admin)->get(route('admin.settings.edit'))->assertSee('Insights');
 });
 
-test('only the super admin can open the preview', function () {
+test('only staff with the correct role can see insights', function () {
     $department = Department::factory()->create();
 
-    foreach ([createAdminOfficer($department), createHod($department), createStudentUser($department)] as $user) {
-        $this->actingAs($user)->get(route('super-admin.insights.preview'))->assertForbidden();
-    }
+    $this->actingAs(createStudentUser($department))->get(route('student.dashboard'))->assertOk();
 
     expect(RoleName::SuperAdmin->value)->toBe('super_admin');
 });

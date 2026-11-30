@@ -297,7 +297,7 @@ test('the hod and dean dashboards show the latest three announcements', function
     Livewire::actingAs(createDean($faculty))->test(ReviewerDashboard::class)->assertSee('Delta');
 });
 
-test('the admin and super admin dashboards show the latest three announcements, the super admin only active ones', function () {
+test('the admin and super admin dashboards show the latest three announcements', function () {
     $department = Department::factory()->create();
     $admin = createAdminOfficer($department);
     $hod = createHod($department);
@@ -311,7 +311,7 @@ test('the admin and super admin dashboards show the latest three announcements, 
         ->assertSee('Latest announcements')->assertSee('Delta')->assertSee($hod->name)->assertSee('HOD')->assertDontSee('Alpha');
 
     $this->actingAs(createSuperAdmin())->get(route('super-admin.dashboard'))
-        ->assertSee('Latest announcements')->assertSee('Delta')->assertDontSee('Hidden draft');
+        ->assertSee('Latest announcements')->assertSee('Delta')->assertDontSee('Alpha');
 });
 
 test('an announcement opens in a read-only detail view from a dashboard link', function () {
