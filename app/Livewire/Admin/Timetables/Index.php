@@ -138,7 +138,8 @@ class Index extends Component
         $publishTimetableVersion->handle($version, Auth::user());
 
         unset($this->versions);
-        $this->modal('publish-version-'.$id)->close();
+        $this->js("document.querySelector('dialog[data-modal=\"publish-version-{$id}\"]')?.close()");
+        $this->dispatch('modal-close', name: 'publish-version-'.$id);
         Flux::toast(variant: 'success', text: __('Version :number is now the published timetable.', ['number' => $version->version_no]));
     }
 

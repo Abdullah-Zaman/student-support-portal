@@ -52,7 +52,8 @@ class ConnectedGmail extends Component
         }
 
         unset($this->account);
-        $this->modal('confirm-disconnect-gmail')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"confirm-disconnect-gmail\"]')?.close()");
+        $this->dispatch('modal-close', name: 'confirm-disconnect-gmail');
         Flux::toast(variant: 'success', text: __('Gmail disconnected. Its access was revoked at Google.'));
     }
 

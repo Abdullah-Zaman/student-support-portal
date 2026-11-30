@@ -125,7 +125,8 @@ class Index extends Component
         }
 
         unset($this->programs);
-        $this->modal('program-form')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"program-form\"]')?.close()");
+        $this->dispatch('modal-close', name: 'program-form');
         Flux::toast(variant: 'success', text: $program ? __('Program updated.') : __('Program created.'));
     }
 

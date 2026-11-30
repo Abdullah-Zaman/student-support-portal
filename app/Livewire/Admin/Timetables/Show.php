@@ -89,7 +89,8 @@ class Show extends Component
         $publishTimetableVersion->handle($this->timetableVersion, Auth::user());
 
         $this->timetableVersion->refresh();
-        $this->modal('publish-version')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"publish-version\"]')?.close()");
+        $this->dispatch('modal-close', name: 'publish-version');
         Flux::toast(variant: 'success', text: __('Version :number is now the published timetable.', ['number' => $this->timetableVersion->version_no]));
     }
 

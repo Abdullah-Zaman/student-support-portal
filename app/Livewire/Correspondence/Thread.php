@@ -657,7 +657,8 @@ class Thread extends Component
         $this->external_key = (string) Str::uuid();
         $this->refreshThread();
 
-        $this->modal('log-external-reply')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"log-external-reply\"]')?.close()");
+        $this->dispatch('modal-close', name: 'log-external-reply');
         Flux::toast(variant: 'success', text: __('Registrar reply logged.'));
     }
 

@@ -193,7 +193,8 @@ class Index extends Component
         }
 
         unset($this->formats);
-        $this->modal('format-form')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"format-form\"]')?.close()");
+        $this->dispatch('modal-close', name: 'format-form');
         Flux::toast(variant: 'success', text: $this->editing_id ? __('Format updated.') : __('Format added.'));
     }
 

@@ -176,7 +176,8 @@ class Index extends Component
         }
 
         unset($this->reviewers);
-        $this->modal('reviewer-form')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"reviewer-form\"]')?.close()");
+        $this->dispatch('modal-close', name: 'reviewer-form');
         Flux::toast(variant: 'success', text: $this->editing_id ? __('Account updated.') : __('Account created and invitation sent.'));
     }
 

@@ -78,7 +78,8 @@ class ProfilePhoto extends Component
     {
         $profilePhoto->remove(Auth::user());
 
-        $this->modal('confirm-remove-photo')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"confirm-remove-photo\"]')?.close()");
+        $this->dispatch('modal-close', name: 'confirm-remove-photo');
         Flux::toast(variant: 'success', text: __('Profile photo removed.'));
         $this->redirect($this->returnUrl, navigate: true);
     }

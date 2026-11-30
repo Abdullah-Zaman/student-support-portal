@@ -85,7 +85,8 @@ class Index extends Component
         }
 
         unset($this->faculties);
-        $this->modal('faculty-form')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"faculty-form\"]')?.close()");
+        $this->dispatch('modal-close', name: 'faculty-form');
         Flux::toast(variant: 'success', text: $faculty ? __('Faculty updated.') : __('Faculty created.'));
     }
 

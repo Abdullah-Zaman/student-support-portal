@@ -62,7 +62,8 @@ trait ReviewsStudentVerifications
             default => $review->verifyWithoutCard($student, $reviewer, trim($this->verificationReason)),
         };
 
-        $this->modal('verification-action')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"verification-action\"]')?.close()");
+        $this->dispatch('modal-close', name: 'verification-action');
         Flux::toast(variant: 'success', text: __('Verification updated.'));
 
         $this->reset(['verificationStudentId', 'verificationAction', 'verificationReason']);

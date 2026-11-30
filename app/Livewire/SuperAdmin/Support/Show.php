@@ -78,7 +78,8 @@ class Show extends Component
         $updateSupportRequest->resolve($this->supportRequest, Auth::user(), $validated['resolutionNote']);
 
         $this->resolutionNote = '';
-        $this->modal('confirm-resolve')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"confirm-resolve\"]')?.close()");
+        $this->dispatch('modal-close', name: 'confirm-resolve');
         Flux::toast(variant: 'success', text: __('Request resolved. The reporter was told.'));
     }
 

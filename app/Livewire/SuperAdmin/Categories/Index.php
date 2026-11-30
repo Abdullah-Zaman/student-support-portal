@@ -115,7 +115,8 @@ class Index extends Component
         }
 
         unset($this->categories);
-        $this->modal('category-form')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"category-form\"]')?.close()");
+        $this->dispatch('modal-close', name: 'category-form');
         Flux::toast(variant: 'success', text: $this->editing_id ? __('Category updated.') : __('Category created.'));
     }
 

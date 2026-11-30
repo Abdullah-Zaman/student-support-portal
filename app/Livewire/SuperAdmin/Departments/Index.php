@@ -124,7 +124,8 @@ class Index extends Component
         $this->warnIfActivatedIncomplete($department, $wasActive);
 
         unset($this->departments);
-        $this->modal('department-form')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"department-form\"]')?.close()");
+        $this->dispatch('modal-close', name: 'department-form');
         Flux::toast(variant: 'success', text: $toast);
     }
 

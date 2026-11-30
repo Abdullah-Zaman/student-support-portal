@@ -134,7 +134,8 @@ class Index extends Component
         }
 
         unset($this->admins);
-        $this->modal('admin-officer-form')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"admin-officer-form\"]')?.close()");
+        $this->dispatch('modal-close', name: 'admin-officer-form');
         Flux::toast(variant: 'success', text: $this->editing_id ? __('Admin Officer updated.') : __('Admin Officer created and invitation sent.'));
     }
 

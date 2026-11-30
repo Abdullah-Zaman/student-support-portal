@@ -297,7 +297,8 @@ class Show extends Component
             ->withProperties(['registration_no' => $this->student->registration_no])
             ->log('student email marked verified');
 
-        $this->modal('confirm-mark-verified')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"confirm-mark-verified\"]')?.close()");
+        $this->dispatch('modal-close', name: 'confirm-mark-verified');
         Flux::toast(variant: 'success', text: __('Email marked as verified. The student can now log in.'));
     }
 

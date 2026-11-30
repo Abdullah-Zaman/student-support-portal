@@ -139,7 +139,8 @@ class Index extends Component
         }
 
         unset($this->offices);
-        $this->modal('office-form')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"office-form\"]')?.close()");
+        $this->dispatch('modal-close', name: 'office-form');
         Flux::toast(variant: 'success', text: $office ? __('Office updated.') : __('Office created.'));
     }
 
@@ -203,7 +204,8 @@ class Index extends Component
         }
 
         unset($this->offices);
-        $this->modal('contact-form')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"contact-form\"]')?.close()");
+        $this->dispatch('modal-close', name: 'contact-form');
         Flux::toast(variant: 'success', text: $contact ? __('Contact updated.') : __('Contact added.'));
     }
 
@@ -231,7 +233,8 @@ class Index extends Component
 
         unset($this->offices);
         $this->reset(['toggle_type', 'toggle_id']);
-        $this->modal('confirm-toggle')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"confirm-toggle\"]')?.close()");
+        $this->dispatch('modal-close', name: 'confirm-toggle');
         Flux::toast(variant: 'success', text: $record->is_active ? __('Activated.') : __('Deactivated.'));
     }
 
@@ -269,7 +272,8 @@ class Index extends Component
 
         unset($this->offices);
         $this->reset(['delete_type', 'delete_id']);
-        $this->modal('confirm-delete')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"confirm-delete\"]')?.close()");
+        $this->dispatch('modal-close', name: 'confirm-delete');
         Flux::toast(variant: 'success', text: __('Deleted.'));
     }
 

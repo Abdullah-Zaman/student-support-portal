@@ -200,7 +200,8 @@ class Index extends Component
 
         $this->remove_sender_id = null;
         unset($this->senders);
-        $this->modal('remove-sender')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"remove-sender\"]')?.close()");
+        $this->dispatch('modal-close', name: 'remove-sender');
         Flux::toast(variant: 'success', text: __('Sender removed. Its access was revoked at Google.'));
     }
 

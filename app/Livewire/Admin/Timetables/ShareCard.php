@@ -72,7 +72,8 @@ class ShareCard extends Component
         unset($this->link);
 
         Flux::toast(variant: 'success', text: $event === 'created' ? __('Share link created.') : __('New link generated. The old link no longer works.'));
-        Flux::modal('regenerate-share-link')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"regenerate-share-link\"]')?.close()");
+        $this->dispatch('modal-close', name: 'regenerate-share-link');
     }
 
     public function toggleActive(): void
@@ -85,7 +86,8 @@ class ShareCard extends Component
         unset($this->link);
 
         Flux::toast(variant: 'success', text: $link->is_active ? __('Share link activated.') : __('Share link deactivated.'));
-        Flux::modal('toggle-share-link')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"toggle-share-link\"]')?.close()");
+        $this->dispatch('modal-close', name: 'toggle-share-link');
     }
 
     private function record(TimetableShareLink $link, string $event): void

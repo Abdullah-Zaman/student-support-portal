@@ -292,7 +292,8 @@ class Index extends Component
         }
 
         unset($this->announcements);
-        $this->modal('announcement-form')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"announcement-form\"]')?.close()");
+        $this->dispatch('modal-close', name: 'announcement-form');
         Flux::toast(variant: 'success', text: ! $wasCreated ? __('Announcement updated.') : __('Announcement created.'));
     }
 

@@ -124,7 +124,8 @@ class Index extends Component
         $this->reset(['pendingApplicationId', 'pendingPeriod']);
         unset($this->recent);
 
-        $this->modal('confirm-keep-visible')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"confirm-keep-visible\"]')?.close()");
+        $this->dispatch('modal-close', name: 'confirm-keep-visible');
         Flux::toast(variant: 'success', text: __('Saved. This only changes your own list.'));
     }
 
