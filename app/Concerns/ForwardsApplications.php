@@ -93,7 +93,7 @@ trait ForwardsApplications
         $this->afterForwarding();
         $this->dispatch('correspondence-posted');
 
-        $this->modal('confirm-forward')->close();
+        Flux::modal('confirm-forward')->close();
         $destination = $forwards
             ->map(fn (CorrespondenceMessage $forward) => $forward->to_party === CorrespondenceParty::Office
                 ? $forward->recipientName()

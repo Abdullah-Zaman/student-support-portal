@@ -37,7 +37,7 @@ trait ExtendsReopenDeadline
         $this->reset('reopen_until_input');
         $this->application->refresh();
 
-        $this->modal('confirm-extend-reopen')->close();
+        Flux::modal('confirm-extend-reopen')->close();
         Flux::toast(variant: 'success', text: __('Reopen deadline extended.'));
     }
 }

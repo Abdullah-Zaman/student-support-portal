@@ -204,7 +204,7 @@ class Show extends Component
 
         unset($this->timeline, $this->conversation);
 
-        $this->modal('confirm-update-priority')->close();
+        Flux::modal('confirm-update-priority')->close();
         Flux::toast(variant: 'success', text: __('Priority updated.'));
     }
 
@@ -241,7 +241,7 @@ class Show extends Component
 
         $this->application->student->user->notify(new ApplicationStatusChanged($this->application, $this->application->status));
 
-        $this->modal('confirm-update-status')->close();
+        Flux::modal('confirm-update-status')->close();
         Flux::toast(variant: 'success', text: __('Status updated.'));
     }
 
@@ -278,7 +278,7 @@ class Show extends Component
 
         $this->application->student->user->notify(new ApplicationResolved($this->application, $validated));
 
-        $this->modal('confirm-resolve')->close();
+        Flux::modal('confirm-resolve')->close();
         Flux::toast(variant: 'success', text: __('Application marked resolved.'));
     }
 
@@ -314,7 +314,7 @@ class Show extends Component
 
         $this->application->student->user->notify(new ApplicationRejected($this->application, $validated));
 
-        $this->modal('confirm-reject')->close();
+        Flux::modal('confirm-reject')->close();
         Flux::toast(variant: 'success', text: __('Application rejected.'));
     }
 
@@ -368,7 +368,7 @@ class Show extends Component
             $closingMessage ?: $this->latestAdminMessageBody(),
         ));
 
-        $this->modal('confirm-close')->close();
+        Flux::modal('confirm-close')->close();
         Flux::toast(variant: 'success', text: __('Application closed.'));
     }
 
@@ -453,7 +453,7 @@ class Show extends Component
 
         $this->application->student->user->notify(new ApplicationInfoRequested($this->application, $type, $validated));
 
-        $this->modal($modalName)->close();
+        Flux::modal($modalName)->close();
         Flux::toast(variant: 'success', text: $successMessage);
     }
 
