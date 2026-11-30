@@ -1,21 +1,18 @@
 name: deploy
 
-# Deploys main to the Azure test server once the "tests" workflow has
-# passed for a push to main. The server copy is not a git checkout: the
-# release is a git archive of the tested commit plus the built frontend
-# assets, extracted over /var/www/portal. .env, storage, bootstrap/cache
-# and the database are never touched.
+# Deploys main to the Azure test server on every push to main. Branch
+# protection requires the "ci" status check to pass before any merge, so
+# every commit that reaches main has already been tested. The server copy
+# is not a git checkout: the release is a git archive of the tested commit
+# plus the built frontend assets, extracted over /var/www/portal. .env,
+# storage, bootstrap/cache and the database are never touched.
 #
 # The build job runs composer and npm with no secrets (vendor/ is needed
 # for the Flux CSS the Vite build imports, but is not shipped); only the
 # deploy job, which runs no third-party build code, receives the SSH key.
 
 on:
-  workflow_run:
-    workflows:
-      - tests
-    types:
-      - completed
+  push:
     branches:
       - main
 
@@ -28,18 +25,12 @@ concurrency:
 
 jobs:
   build:
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Checkout tested commit
+      - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
 
       - name: Setup PHP
@@ -87,10 +78,9 @@ jobs:
         id: freshness
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          if [ "$tip" = "$HEAD_SHA" ]; then
+          if [ "$tip" = "$GITHUB_SHA" ]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
           else
             echo "A newer commit is on main; skipping this deploy."
