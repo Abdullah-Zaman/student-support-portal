@@ -139,7 +139,11 @@ class SyncGmailReplies
 
     /**
      * Mailbox messages whose subject holds an application number the staff
-     * member may see. Only the Subject header is read to decide that.
+     * member may see AND that belong to a thread the portal already
+     * participates in (a non-imported correspondence message exists for
+     * the application). Without the portal-origin check, any personal
+     * email that happens to mention an application number in its subject
+     * would be imported as correspondence.
      */
     private function trackSubjectMatches(GoogleAccount $account, User $user, ?Application $only): void
     {
@@ -164,10 +168,24 @@ class SyncGmailReplies
             $checked[$hit['threadId']] = true;
             $application = $this->applicationInSubject($this->mailbox->subjectOf($account, $hit['id']));
 
-            if ($application !== null && $user->can('viewCorrespondence', $application)) {
+            if ($application !== null && $this->portalHasEmailed($application) && $user->can('viewCorrespondence', $application)) {
                 $this->track($user, $application->id, $hit['threadId']);
             }
         }
+    }
+
+    /**
+     * Whether the portal has sent at least one email for this application
+     * (a non-imported correspondence message with a successful delivery).
+     * This prevents subject-only matches from importing unrelated personal
+     * emails that happen to contain an application number.
+     */
+    private function portalHasEmailed(Application $application): bool
+    {
+        return CorrespondenceMessage::query()
+            ->where('application_id', $application->id)
+            ->where('is_imported', false)
+            ->exists();
     }
 
     /**

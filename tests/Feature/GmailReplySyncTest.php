@@ -333,6 +333,14 @@ test('a message whose subject contains an application number is imported, others
     $account = connectGmail($admin);
     $number = $application->application_no;
 
+    // The portal must have sent at least one email for the application,
+    // otherwise trackSubjectMatches will not track the thread.
+    CorrespondenceMessage::factory()->create([
+        'application_id' => $application->id,
+        'from_user_id' => $admin->id,
+        'is_imported' => false,
+    ]);
+
     fakeMailbox(
         [
             'office-thread' => ['historyId' => '5', 'messages' => [
@@ -364,6 +372,28 @@ test('a message whose subject contains an application number is imported, others
         ->and($message->from_email)->toBe('accounts@outside.test')
         ->and($message->to_party)->toBe(CorrespondenceParty::AdminOfficer)
         ->and($message->body)->toBe('The fee was received.');
+});
+
+test('a personal email whose subject contains an application number is not imported when the portal never emailed for that application', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $application = createApplicationInDepartment($department, createStudentUser($department));
+    $application->update(['application_no' => 'SE-2026-000010']);
+    $account = connectGmail($admin);
+
+    // No portal-sent correspondence message exists for this application.
+    fakeMailbox(
+        ['personal-thread' => ['historyId' => '5', 'messages' => [
+            gmailMessage('personal-1', 'personal-thread', 'friend@gmail.com', $admin->email, 'Check this out', ['subject' => 'Re: Attendance shortage (SE-2026-000010)']),
+        ]]],
+        fn (string $query) => [['id' => 'personal-1', 'threadId' => 'personal-thread']],
+    );
+
+    $result = app(SyncGmailReplies::class)->handle($account);
+
+    expect($result['imported'])->toBe(0)
+        ->and($result['threads'])->toBe(0)
+        ->and(CorrespondenceMessage::query()->where('is_imported', true)->exists())->toBeFalse();
 });
 
 test('a subject match on an application the staff member cannot see is not imported', function () {
