@@ -1,7 +1,9 @@
 <?php
 
 use App\Livewire\Settings\ConnectedGmail;
+use App\Models\Department;
 use App\Models\GoogleAccount;
+use App\Models\StudentMailSender;
 use App\Support\Gmail\GmailSender;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -151,4 +153,56 @@ test('a test email is sent from the connected Gmail to its own address', functio
         && str_contains($request->body(), "To: {$dean->email}")
         && preg_match('/^From: .*<'.preg_quote($dean->email, '/').'>/m', $request->body()) === 1);
     expect(Activity::query()->where('description', 'gmail test email sent')->where('causer_id', $dean->id)->exists())->toBeTrue();
+});
+
+test('connecting Gmail with send scope auto-registers a student email sender for the department', function () {
+    $admin = createAdminOfficer();
+    fakeGoogleConnectCallback($admin->email);
+
+    $this->actingAs($admin)
+        ->withSession(['google_oauth_intent' => 'connect'])
+        ->get(route('google.callback'))
+        ->assertRedirect(route('profile.edit'));
+
+    $sender = StudentMailSender::query()->where('google_email', $admin->email)->first();
+    expect($sender)->not->toBeNull()
+        ->and($sender->department_id)->toBe($admin->department_id)
+        ->and($sender->created_by)->toBe($admin->id)
+        ->and($sender->is_active)->toBeTrue()
+        ->and($sender->needs_reconnect)->toBeFalse()
+        ->and(Crypt::decryptString(DB::table('student_mail_senders')->where('id', $sender->id)->value('refresh_token')))->toBe('refresh-token-xyz');
+
+    expect(Activity::query()->where('description', 'student mail sender auto-registered from gmail connect')->exists())->toBeTrue();
+});
+
+test('reconnecting Gmail updates the existing student email sender tokens', function () {
+    $admin = createAdminOfficer();
+    $existing = StudentMailSender::factory()->for($admin->department)->create([
+        'google_email' => $admin->email,
+        'created_by' => $admin->id,
+        'needs_reconnect' => true,
+    ]);
+    fakeGoogleConnectCallback($admin->email);
+
+    $this->actingAs($admin)
+        ->withSession(['google_oauth_intent' => 'connect'])
+        ->get(route('google.callback'));
+
+    expect(StudentMailSender::query()->count())->toBe(1);
+    $existing->refresh();
+    expect($existing->needs_reconnect)->toBeFalse()
+        ->and(Crypt::decryptString(DB::table('student_mail_senders')->where('id', $existing->id)->value('refresh_token')))->toBe('refresh-token-xyz');
+});
+
+test('connecting Gmail does not create a sender for another departments email', function () {
+    $admin = createAdminOfficer();
+    $otherDepartment = Department::factory()->create();
+    StudentMailSender::factory()->for($otherDepartment)->create(['google_email' => $admin->email]);
+    fakeGoogleConnectCallback($admin->email);
+
+    $this->actingAs($admin)
+        ->withSession(['google_oauth_intent' => 'connect'])
+        ->get(route('google.callback'));
+
+    expect(StudentMailSender::query()->where('department_id', $admin->department_id)->count())->toBe(0);
 });

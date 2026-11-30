@@ -4,6 +4,7 @@ namespace App\Actions\Google;
 
 use App\Actions\Correspondence\QueueCorrespondenceEmail;
 use App\Models\GoogleAccount;
+use App\Models\StudentMailSender;
 use App\Models\User;
 use App\Support\Gmail\GmailSender;
 use Illuminate\Validation\ValidationException;
@@ -88,6 +89,10 @@ class ConnectGmailAccount
         $user->unsetRelation('googleAccount');
         $this->queueCorrespondenceEmail->pendingFor($user);
 
+        if (in_array(GoogleAccount::GMAIL_SEND_SCOPE, $approvedScopes, true) && $user->department_id !== null) {
+            $this->ensureStudentMailSender($user, $googleUser, $googleEmail);
+        }
+
         return $account;
     }
 
@@ -98,6 +103,40 @@ class ConnectGmailAccount
     public static function allowsEmailMismatch(): bool
     {
         return (bool) config('google.allow_email_mismatch') && ! app()->isProduction();
+    }
+
+    /**
+     * When a staff member connects Gmail with the send scope, also register
+     * it as a student email sender so the department can send student
+     * notifications without a separate "Connect sender" step.
+     */
+    private function ensureStudentMailSender(User $user, GoogleUser $googleUser, string $googleEmail): void
+    {
+        $sender = StudentMailSender::firstOrNew(['google_email' => $googleEmail]);
+
+        if ($sender->exists && $sender->department_id !== $user->department_id) {
+            return;
+        }
+
+        if (! $sender->exists) {
+            $sender->created_by = $user->id;
+        }
+
+        $sender->fill([
+            'department_id' => $user->department_id,
+            'access_token' => $googleUser->token,
+            'refresh_token' => $googleUser->refreshToken,
+            'token_expires_at' => $googleUser->expiresIn ? now()->addSeconds((int) $googleUser->expiresIn) : null,
+            'scopes' => implode(' ', $googleUser->approvedScopes),
+            'needs_reconnect' => false,
+            'connected_at' => now(),
+        ])->save();
+
+        activity()
+            ->causedBy($user)
+            ->performedOn($sender)
+            ->withProperties(['google_email' => $googleEmail, 'auto_registered' => true])
+            ->log('student mail sender auto-registered from gmail connect');
     }
 
     private function revokeRejected(GoogleUser $googleUser): void
