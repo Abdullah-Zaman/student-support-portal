@@ -11,11 +11,15 @@ use Symfony\Component\Mime\Email;
 use Throwable;
 
 /**
- * Sends one student email through the department's pool of Gmail sender
- * accounts. There is deliberately no fallback to the .env mailer. An
- * account Google refuses is marked for reconnect, an account Google says
- * is full is marked as used up, and the next account is tried; when none
- * is left the email is not lost but reported as unavailable.
+ * Sends one email through the department's pool of Gmail sender accounts.
+ * There is deliberately no fallback to the .env mailer. An account Google
+ * refuses is marked for reconnect, an account Google says is full is
+ * marked as used up, and the next account is tried; when none is left the
+ * email is not lost but reported as unavailable.
+ *
+ * When $departmentId is null (a staff notification or system alert with
+ * no department header), the pool picks any active sender across all
+ * departments.
  */
 class StudentEmailDelivery
 {
@@ -27,7 +31,7 @@ class StudentEmailDelivery
      *
      * @throws NoStudentMailSender when no account can send right now
      */
-    public function deliver(Email $email, int $departmentId): StudentMailSender
+    public function deliver(Email $email, ?int $departmentId): StudentMailSender
     {
         $tried = [];
 

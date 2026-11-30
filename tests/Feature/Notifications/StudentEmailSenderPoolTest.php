@@ -131,3 +131,38 @@ test('the waiting email is sent once an account is available', function () {
     Http::assertSentCount(1);
     expect($sender->fresh()->sentTodayCount())->toBe(1);
 });
+
+test('the pool picks any active sender when department is null', function () {
+    $otherDepartment = Department::factory()->create();
+    $sender = StudentMailSender::factory()->for($otherDepartment)->create();
+    $pool = new StudentMailSenderPool;
+
+    $picked = $pool->reserve(null);
+
+    expect($picked)->not->toBeNull()
+        ->and($picked->id)->toBe($sender->id);
+});
+
+test('the transport sends a system email without department header through any sender', function () {
+    $otherDepartment = Department::factory()->create();
+    Http::fake(['gmail.googleapis.com/*' => Http::response(['id' => 'm4', 'threadId' => 't4'])]);
+    $sender = StudentMailSender::factory()->for($otherDepartment)->create();
+
+    Mail::mailer('student_gmail')->raw('System alert', function ($message) {
+        $message->to('admin@example.com')->subject('Alert');
+    });
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'gmail.googleapis.com'));
+    expect($sender->fresh()->sentTodayCount())->toBe(1);
+});
+
+test('a system email with no sender available is queued without admin bell alert', function () {
+    Queue::fake([DeliverStudentEmail::class]);
+
+    Mail::mailer('student_gmail')->raw('System alert', function ($message) {
+        $message->to('admin@example.com')->subject('Alert');
+    });
+
+    Queue::assertPushed(DeliverStudentEmail::class, fn (DeliverStudentEmail $job) => $job->departmentId === null);
+    expect($this->admin->notifications)->toBeEmpty();
+});

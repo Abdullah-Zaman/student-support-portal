@@ -16,14 +16,17 @@ class StudentMailSenderPool
 {
     /**
      * Reserve one send on an account, or null when none can send now.
+     * When $departmentId is null, any active sender across all departments
+     * is eligible (used for staff notifications and system alerts that
+     * have no department context).
      *
      * @param  array<int, int>  $excludeIds  accounts already tried for this email
      */
-    public function reserve(int $departmentId, array $excludeIds = []): ?StudentMailSender
+    public function reserve(?int $departmentId, array $excludeIds = []): ?StudentMailSender
     {
         return DB::transaction(function () use ($departmentId, $excludeIds): ?StudentMailSender {
             $sender = StudentMailSender::query()
-                ->where('department_id', $departmentId)
+                ->when($departmentId !== null, fn ($query) => $query->where('department_id', $departmentId))
                 ->where('is_active', true)
                 ->where('needs_reconnect', false)
                 ->whereNotIn('id', $excludeIds)
@@ -69,10 +72,10 @@ class StudentMailSenderPool
      * Why nothing can send right now, with the time to try again: after
      * the daily reset when accounts are only full, soon when none is usable.
      */
-    public function unavailable(int $departmentId): NoStudentMailSender
+    public function unavailable(?int $departmentId): NoStudentMailSender
     {
         $hasUsable = StudentMailSender::query()
-            ->where('department_id', $departmentId)
+            ->when($departmentId !== null, fn ($query) => $query->where('department_id', $departmentId))
             ->where('is_active', true)
             ->where('needs_reconnect', false)
             ->exists();

@@ -27,13 +27,15 @@ class DeliverStudentEmail implements ShouldQueue
 
     public int $maxExceptions = 5;
 
-    public function __construct(public string $serializedEmail, public int $departmentId) {}
+    public function __construct(public string $serializedEmail, public ?int $departmentId) {}
 
-    public static function dispatchLater(Email $email, int $departmentId, NoStudentMailSender $reason): void
+    public static function dispatchLater(Email $email, ?int $departmentId, NoStudentMailSender $reason): void
     {
         static::dispatch(serialize($email), $departmentId)->delay($reason->retryAt);
 
-        self::alertAdmins($departmentId, $reason);
+        if ($departmentId !== null) {
+            self::alertAdmins($departmentId, $reason);
+        }
     }
 
     public function retryUntil(): DateTimeInterface
@@ -66,10 +68,16 @@ class DeliverStudentEmail implements ShouldQueue
     }
 
     /**
-     * One bell alert per department per day, to its Admin Officers.
+     * One bell alert per department per day, to its Admin Officers. When
+     * the department is null (a system email with no department context),
+     * no bell is sent — the failure is logged by MailFailure.
      */
-    private static function alertAdmins(int $departmentId, NoStudentMailSender $reason): void
+    private static function alertAdmins(?int $departmentId, NoStudentMailSender $reason): void
     {
+        if ($departmentId === null) {
+            return;
+        }
+
         if (! Cache::add("student-email-alert.{$departmentId}.".now()->toDateString(), true, now()->addDay())) {
             return;
         }
