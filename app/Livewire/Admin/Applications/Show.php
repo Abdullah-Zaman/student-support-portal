@@ -204,7 +204,7 @@ class Show extends Component
 
         unset($this->timeline, $this->conversation);
 
-        Flux::modal('confirm-update-priority')->close();
+        $this->closeModal('confirm-update-priority');
         Flux::toast(variant: 'success', text: __('Priority updated.'));
     }
 
@@ -241,7 +241,7 @@ class Show extends Component
 
         $this->application->student->user->notify(new ApplicationStatusChanged($this->application, $this->application->status));
 
-        Flux::modal('confirm-update-status')->close();
+        $this->closeModal('confirm-update-status');
         Flux::toast(variant: 'success', text: __('Status updated.'));
     }
 
@@ -278,7 +278,7 @@ class Show extends Component
 
         $this->application->student->user->notify(new ApplicationResolved($this->application, $validated));
 
-        Flux::modal('confirm-resolve')->close();
+        $this->closeModal('confirm-resolve');
         Flux::toast(variant: 'success', text: __('Application marked resolved.'));
     }
 
@@ -314,7 +314,7 @@ class Show extends Component
 
         $this->application->student->user->notify(new ApplicationRejected($this->application, $validated));
 
-        Flux::modal('confirm-reject')->close();
+        $this->closeModal('confirm-reject');
         Flux::toast(variant: 'success', text: __('Application rejected.'));
     }
 
@@ -368,7 +368,7 @@ class Show extends Component
             $closingMessage ?: $this->latestAdminMessageBody(),
         ));
 
-        Flux::modal('confirm-close')->close();
+        $this->closeModal('confirm-close');
         Flux::toast(variant: 'success', text: __('Application closed.'));
     }
 
@@ -453,7 +453,7 @@ class Show extends Component
 
         $this->application->student->user->notify(new ApplicationInfoRequested($this->application, $type, $validated));
 
-        Flux::modal($modalName)->close();
+        $this->closeModal($modalName);
         Flux::toast(variant: 'success', text: $successMessage);
     }
 
@@ -576,6 +576,12 @@ class Show extends Component
     private function cancelOpenRequestIfAny(): void
     {
         $this->openRequestQuery()->update(['cancelled_at' => now()]);
+    }
+
+    private function closeModal(string $name): void
+    {
+        $this->js("document.querySelector('dialog[data-modal=\"{$name}\"]')?.close()");
+        $this->dispatch('modal-close', name: $name);
     }
 
     public function render(): View

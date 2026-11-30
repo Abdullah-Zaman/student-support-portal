@@ -93,7 +93,8 @@ trait ForwardsApplications
         $this->afterForwarding();
         $this->dispatch('correspondence-posted');
 
-        Flux::modal('confirm-forward')->close();
+        $this->js("document.querySelector('dialog[data-modal=\"confirm-forward\"]')?.close()");
+        $this->dispatch('modal-close', name: 'confirm-forward');
         $destination = $forwards
             ->map(fn (CorrespondenceMessage $forward) => $forward->to_party === CorrespondenceParty::Office
                 ? $forward->recipientName()
