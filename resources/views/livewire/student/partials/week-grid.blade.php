@@ -41,7 +41,7 @@
                         <td class="relative h-[76px] border-l border-zinc-100 p-1 align-top {{ $dayNumber === $today ? 'bg-indigo-50/30' : '' }}">
                             @foreach ($cells->get($dayNumber.'-'.$hour, collect()) as $class)
                                 <div
-                                    class="mb-1 overflow-hidden rounded-md border-l-[3px] px-2 py-1.5 text-xs {{ $palette[crc32(mb_strtolower($class->baseCourseName())) % count($palette)] }}"
+                                    class="mb-1 overflow-hidden rounded-md border-l-[3px] px-2 py-1.5 text-xs {{ $palette[$class->paletteIndex(count($palette))] }}"
                                     title="{{ $class->course }} &middot; {{ $class->timeLabel() }} &middot; {{ $class->teacher ?? '—' }} &middot; {{ $class->sections->pluck('section')->implode(', ') }}"
                                     wire:key="grid-class-{{ $class->id }}"
                                 >

@@ -88,6 +88,8 @@
             </div>
         </div>
 
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_300px]">
+        <div class="flex min-w-0 flex-col gap-6">
         <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{{ __('View') }}">
             <span class="mr-1 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{{ __('View') }}</span>
             @foreach (['weekly' => __('Weekly View'), 'daily' => __('Daily View'), 'list' => __('List View')] as $key => $label)
@@ -166,5 +168,105 @@
                 </x-panel>
             @endforeach
         @endif
+        </div>
+
+        <aside class="flex min-w-0 flex-col gap-5" data-test="explorer-sidebar">
+            @php
+                $dotColors = ['bg-emerald-500', 'bg-indigo-500', 'bg-orange-500', 'bg-blue-500', 'bg-pink-500', 'bg-teal-500'];
+                $links = $this->quickLinks;
+                $quickActions = [
+                    ['label' => __('My Timetable'), 'icon' => 'calendar-days', 'href' => $links['timetable'], 'wire' => null],
+                    ['label' => __('Check Rooms'), 'icon' => 'building-office-2', 'href' => null, 'wire' => "\$set('mode', 'room')"],
+                    ['label' => __('Find Teacher'), 'icon' => 'user-group', 'href' => null, 'wire' => "\$set('mode', 'teacher')"],
+                    ['label' => __('Free Slots'), 'icon' => 'clock', 'href' => null, 'wire' => 'showFreeSlots'],
+                    ['label' => __('Counseling'), 'icon' => 'chat-bubble-left-right', 'href' => $links['counseling'], 'wire' => null],
+                    ['label' => __('Support'), 'icon' => 'lifebuoy', 'href' => $links['support'], 'wire' => null],
+                ];
+                $actionClasses = 'flex flex-col items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-1 py-3 text-center text-xs font-semibold text-zinc-700 no-underline transition hover:border-indigo-500 hover:text-indigo-600';
+            @endphp
+
+            <section class="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm" data-test="upcoming-classes">
+                <div class="mb-3 flex items-center justify-between gap-2">
+                    <h2 class="m-0 text-sm font-bold text-zinc-900">{{ $this->showsOwnClasses ? __('My Upcoming Classes') : __('Upcoming Classes') }}</h2>
+                    @if ($links['timetable'])
+                        <a href="{{ $links['timetable'] }}" wire:navigate class="text-xs font-semibold text-indigo-600 no-underline hover:underline">{{ __('View All') }}</a>
+                    @endif
+                </div>
+                @forelse ($this->upcoming as $entry)
+                    @php
+                        $upcomingClass = $entry['class'];
+                    @endphp
+                    <div class="flex items-center gap-3 border-t border-zinc-100 py-2.5 first:border-t-0" wire:key="upcoming-{{ $upcomingClass->id }}-{{ $entry['daysAhead'] }}">
+                        <span class="size-2.5 shrink-0 rounded-full {{ $dotColors[$upcomingClass->paletteIndex(count($dotColors))] }}"></span>
+                        <div class="flex min-w-0 flex-1 flex-col">
+                            <span class="truncate text-sm font-bold text-zinc-900" title="{{ $upcomingClass->course }}">{{ $upcomingClass->baseCourseName() }}</span>
+                            <span class="truncate text-xs text-zinc-500">
+                                @if ($entry['daysAhead'] > 0)
+                                    {{ $entry['daysAhead'] === 1 ? __('Tomorrow') : __($upcomingClass->dayName()) }} &middot;
+                                @endif
+                                {{ $upcomingClass->type?->label() }}{{ $upcomingClass->type !== null ? ' · ' : '' }}{{ $upcomingClass->timeLabel() }}
+                            </span>
+                        </div>
+                        @if ($upcomingClass->room)
+                            <span class="max-w-24 shrink-0 truncate rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-600" title="{{ $upcomingClass->room }}">{{ $upcomingClass->room }}</span>
+                        @endif
+                    </div>
+                @empty
+                    <p class="m-0 text-sm text-zinc-500" data-test="no-upcoming">{{ __('No upcoming classes this week.') }}</p>
+                @endforelse
+            </section>
+
+            <section class="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm" data-test="quick-actions">
+                <h2 class="m-0 mb-3 text-sm font-bold text-zinc-900">{{ __('Quick Actions') }}</h2>
+                <div class="grid grid-cols-3 gap-2">
+                    @foreach ($quickActions as $action)
+                        @if ($action['wire'] !== null)
+                            <button type="button" wire:click="{{ $action['wire'] }}" class="{{ $actionClasses }}">
+                                <flux:icon :name="$action['icon']" variant="mini" class="size-5 text-indigo-600" />
+                                {{ $action['label'] }}
+                            </button>
+                        @elseif ($action['href'] !== null)
+                            <a href="{{ $action['href'] }}" wire:navigate class="{{ $actionClasses }}">
+                                <flux:icon :name="$action['icon']" variant="mini" class="size-5 text-indigo-600" />
+                                {{ $action['label'] }}
+                            </a>
+                        @else
+                            <span class="{{ str_replace(['hover:border-indigo-500', 'hover:text-indigo-600', 'bg-white'], ['', '', 'bg-zinc-50'], $actionClasses) }} cursor-not-allowed opacity-50" aria-disabled="true" title="{{ __('Not available for your role') }}">
+                                <flux:icon :name="$action['icon']" variant="mini" class="size-5 text-zinc-400" />
+                                {{ $action['label'] }}
+                            </span>
+                        @endif
+                    @endforeach
+                </div>
+            </section>
+
+            <section class="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm" data-test="faculty-directory">
+                <div class="mb-3 flex items-center justify-between gap-2">
+                    <h2 class="m-0 text-sm font-bold text-zinc-900">{{ __('Faculty Directory') }}</h2>
+                    <button type="button" wire:click="$set('mode', 'teacher')" class="text-xs font-semibold text-indigo-600 hover:underline">{{ __('See All') }}</button>
+                </div>
+                @forelse ($this->busiestTeachers as $teacher)
+                    @php
+                        $initials = \Illuminate\Support\Str::of($teacher['name'])
+                            ->replaceMatches('/^(mr|mrs|ms|miss|dr|prof|engr)\.?\s*/i', '')
+                            ->explode(' ')->filter()->take(2)
+                            ->map(fn ($word) => mb_strtoupper(mb_substr($word, 0, 1)))->implode('');
+                    @endphp
+                    <button type="button" wire:click='searchTeacher(@js($teacher['name']))' class="flex w-full items-center gap-3 border-t border-zinc-100 py-2.5 text-left first:border-t-0 hover:opacity-80" wire:key="faculty-{{ $loop->index }}">
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 to-violet-600 text-xs font-bold text-white">{{ $initials }}</span>
+                        <span class="flex min-w-0 flex-1 flex-col">
+                            <span class="truncate text-sm font-bold text-zinc-900">{{ $teacher['name'] }}</span>
+                            @if ($this->departmentName)
+                                <span class="truncate text-xs text-zinc-500">{{ $this->departmentName }}</span>
+                            @endif
+                        </span>
+                        <span class="shrink-0 text-xs font-semibold text-zinc-600">{{ trans_choice('{1} :count class|[2,*] :count classes', $teacher['total']) }}</span>
+                    </button>
+                @empty
+                    <p class="m-0 text-sm text-zinc-500">{{ __('No teachers in this timetable.') }}</p>
+                @endforelse
+            </section>
+        </aside>
+        </div>
     @endif
 </div>

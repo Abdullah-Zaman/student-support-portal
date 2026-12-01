@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Student;
 
+use App\Enums\RoleName;
 use App\Enums\TimetableVersionStatus;
 use App\Models\Department;
 use App\Models\TimetableClass;
@@ -10,6 +11,7 @@ use App\Support\Timetable\TimetableExplorer as Explorer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -63,6 +65,18 @@ class TimetableExplorer extends Component
         if (! in_array($this->mode, self::MODES, true)) {
             $this->mode = 'teacher';
         }
+    }
+
+    public function searchTeacher(string $name): void
+    {
+        $this->mode = 'teacher';
+        $this->term = Str::limit(trim($name), 100, '');
+    }
+
+    public function showFreeSlots(): void
+    {
+        $this->mode = 'room';
+        $this->display = 'list';
     }
 
     public function updatedDisplay(): void
@@ -228,6 +242,79 @@ class TimetableExplorer extends Component
         }
 
         return $classes->values();
+    }
+
+    /**
+     * The next three classes: the student's own section when they have one,
+     * otherwise the whole department.
+     *
+     * @return Collection<int, array{class: TimetableClass, daysAhead: int}>
+     */
+    #[Computed]
+    public function upcoming(): Collection
+    {
+        $section = Auth::user()->hasRole(RoleName::Student->value) ? Auth::user()->student?->section : null;
+
+        return $this->explorer()?->upcoming(now(), 3, $section) ?? new Collection;
+    }
+
+    #[Computed]
+    public function showsOwnClasses(): bool
+    {
+        return Auth::user()->hasRole(RoleName::Student->value) && Auth::user()->student?->section !== null;
+    }
+
+    /**
+     * @return Collection<int, array{name: string, total: int, hours: float, subjects: string}>
+     */
+    #[Computed]
+    public function busiestTeachers(): Collection
+    {
+        return $this->explorer()?->busiestTeachers(3) ?? new Collection;
+    }
+
+    #[Computed]
+    public function departmentName(): ?string
+    {
+        $departmentId = $this->version()?->department_id;
+
+        return $departmentId === null ? null : Department::query()->whereKey($departmentId)->value('name');
+    }
+
+    /**
+     * Where each quick action leads for the signed-in role; null when that
+     * page is not available to them.
+     *
+     * @return array{timetable: ?string, counseling: ?string, support: ?string}
+     */
+    #[Computed]
+    public function quickLinks(): array
+    {
+        $user = Auth::user();
+
+        return match (true) {
+            $user->hasRole(RoleName::Student->value) => [
+                'timetable' => route('student.timetable'),
+                'counseling' => route('student.counseling-hours'),
+                'support' => route('student.applications.create'),
+            ],
+            $user->hasRole(RoleName::AdminOfficer->value) => [
+                'timetable' => null,
+                'counseling' => route('admin.counseling-hours.index'),
+                'support' => route('support.create'),
+            ],
+            $user->hasAnyRole([RoleName::Hod->value, RoleName::Dean->value]) => [
+                'timetable' => null,
+                'counseling' => null,
+                'support' => route('support.create'),
+            ],
+            $user->hasRole(RoleName::SuperAdmin->value) => [
+                'timetable' => null,
+                'counseling' => null,
+                'support' => route('super-admin.support.index'),
+            ],
+            default => ['timetable' => null, 'counseling' => null, 'support' => null],
+        };
     }
 
     public function render(): View

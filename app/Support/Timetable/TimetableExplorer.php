@@ -3,6 +3,7 @@
 namespace App\Support\Timetable;
 
 use App\Models\TimetableClass;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -120,6 +121,46 @@ final class TimetableExplorer
     public function dayClasses(int $day): Collection
     {
         return $this->sorted($this->onDay($day));
+    }
+
+    /**
+     * The next classes from now on, looking up to a week ahead. A class
+     * that is running right now still counts. Limited to one section when
+     * given, otherwise across the whole department.
+     *
+     * @return Collection<int, array{class: TimetableClass, daysAhead: int}>
+     */
+    public function upcoming(CarbonInterface $now, int $limit = 3, ?string $section = null): Collection
+    {
+        $pool = $section === null
+            ? $this->classes
+            : ($this->sections($section, null, true)->first()['classes'] ?? new Collection);
+
+        $upcoming = new Collection;
+
+        for ($daysAhead = 0; $daysAhead < 7 && $upcoming->count() < $limit; $daysAhead++) {
+            $day = $now->copy()->addDays($daysAhead)->dayOfWeekIso;
+
+            foreach ($this->sorted($pool->where('day', $day)) as $class) {
+                if ($daysAhead === 0 && self::hm($class->ends_at) <= $now->format('H:i')) {
+                    continue;
+                }
+
+                $upcoming->push(['class' => $class, 'daysAhead' => $daysAhead]);
+            }
+        }
+
+        return $upcoming->take($limit)->values();
+    }
+
+    /**
+     * The teachers with the most classes a week.
+     *
+     * @return Collection<int, array{name: string, total: int, hours: float, subjects: string}>
+     */
+    public function busiestTeachers(int $limit = 3): Collection
+    {
+        return $this->directory('teachers')->sortByDesc('total')->take($limit)->values();
     }
 
     /**

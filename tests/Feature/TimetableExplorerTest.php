@@ -116,6 +116,64 @@ test('the weekly grid draws a current time line in today\'s column', function ()
         ->assertDontSeeHtml('data-test="now-line"');
 });
 
+test('the sidebar lists the next three classes, running one included', function () {
+    $this->travelTo(now()->startOfWeek()->setTime(10, 0));
+    addClass($this->version, ['day' => 1, 'starts_at' => '08:00', 'ends_at' => '09:20', 'room' => 'R1', 'course' => 'Past Class', 'teacher' => 'Mr. A']);
+    addClass($this->version, ['day' => 1, 'starts_at' => '09:30', 'ends_at' => '10:50', 'room' => 'R2', 'course' => 'Running Class (Lab)', 'teacher' => 'Mr. A']);
+    addClass($this->version, ['day' => 1, 'starts_at' => '11:00', 'ends_at' => '12:20', 'room' => 'R3', 'course' => 'Later Today', 'teacher' => 'Mr. B']);
+    addClass($this->version, ['day' => 2, 'starts_at' => '08:00', 'ends_at' => '09:20', 'room' => 'R4', 'course' => 'Tomorrow Class', 'teacher' => 'Mr. B']);
+    addClass($this->version, ['day' => 3, 'starts_at' => '08:00', 'ends_at' => '09:20', 'room' => 'R5', 'course' => 'Too Far', 'teacher' => 'Mr. B']);
+
+    Livewire::actingAs(createAdminOfficer($this->department))->test(StudentExplorer::class)
+        ->tap(fn ($component) => expect($component->get('upcoming')->map(fn ($entry) => $entry['class']->course)->all())
+            ->toBe(['Running Class (Lab)', 'Later Today', 'Tomorrow Class']))
+        ->assertSee('Upcoming Classes')
+        ->assertSee('Tomorrow');
+});
+
+test('a student with a section sees only their own upcoming classes', function () {
+    $this->travelTo(now()->startOfWeek()->setTime(7, 0));
+    addClass($this->version, ['day' => 1, 'starts_at' => '08:00', 'ends_at' => '09:20', 'course' => 'Mine'], ['BSSE-5B']);
+    addClass($this->version, ['day' => 1, 'starts_at' => '09:30', 'ends_at' => '10:50', 'course' => 'Not Mine'], ['BSSE-3A']);
+    $student = createStudentUser($this->department);
+    $student->student->update(['section' => 'BSSE-5B']);
+
+    Livewire::actingAs($student)->test(StudentExplorer::class)
+        ->tap(fn ($component) => expect($component->get('upcoming')->map(fn ($entry) => $entry['class']->course)->all())->toBe(['Mine']))
+        ->assertSee('My Upcoming Classes');
+});
+
+test('the faculty directory shows the busiest teachers and a click searches for them', function () {
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->assertSeeHtml('data-test="faculty-directory"')
+        ->tap(fn ($component) => expect($component->get('busiestTeachers')->pluck('name')->all())->toBe(['Mr. Ali Khan', 'Ms. Sara']))
+        ->assertSee('AK')
+        ->call('searchTeacher', 'Ms. Sara')
+        ->assertSet('mode', 'teacher')
+        ->assertSet('term', 'Ms. Sara')
+        ->assertSee('Databases');
+});
+
+test('quick actions switch the search and link by role', function () {
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->assertSeeHtml('data-test="quick-actions"')
+        ->call('showFreeSlots')
+        ->assertSet('mode', 'room')
+        ->assertSet('display', 'list')
+        ->tap(fn ($component) => expect($component->get('quickLinks'))->toBe([
+            'timetable' => route('student.timetable'),
+            'counseling' => route('student.counseling-hours'),
+            'support' => route('student.applications.create'),
+        ]));
+
+    Livewire::actingAs(createHod($this->department))->test(StudentExplorer::class)
+        ->tap(fn ($component) => expect($component->get('quickLinks'))->toBe(['timetable' => null, 'counseling' => null, 'support' => route('support.create')]));
+});
+
 test('guests cannot open the department explorer page', function () {
     $this->get(route('student.timetable.explorer'))->assertRedirect(route('login'));
 });

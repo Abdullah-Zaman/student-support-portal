@@ -131,6 +131,15 @@ class TimetableClass extends Model
     }
 
     /**
+     * Which of a palette of the given size this class's course takes, so
+     * the same course keeps its colour in the grid and the sidebar.
+     */
+    public function paletteIndex(int $size): int
+    {
+        return crc32(mb_strtolower($this->baseCourseName())) % $size;
+    }
+
+    /**
      * @return array{bg: string, text: string, border: string}
      */
     public function courseColor(): array
