@@ -23,16 +23,8 @@
                     </div>
                 </x-slot:actions>
 
-                <div>
-                    <table class="w-full table-fixed border-collapse text-sm">
-                        <colgroup>
-                            <col class="w-[27%]">
-                            <col class="w-[27%]">
-                            <col class="w-[11%]">
-                            <col class="w-[14%]">
-                            <col class="w-[11%]">
-                            <col class="w-[10%]">
-                        </colgroup>
+                <div class="overflow-x-auto">
+                    <table class="w-full table-auto border-collapse text-sm">
                         <thead>
                             <tr class="bg-[#FAF8F9] text-left text-xs tracking-[0.06em] text-subtle uppercase">
                                 <th class="px-[22px] py-3 font-semibold">{{ __('Application') }}</th>
@@ -51,22 +43,22 @@
                                     $historyLabel = $priorApplications > 0 ? __(':count earlier', ['count' => $priorApplications]) : __('First application');
                                 @endphp
                                 <tr class="border-t border-border-soft transition-colors hover:bg-[#FAF8F9]">
-                                    <td class="px-[22px] py-3.5">
+                                    <td class="max-w-[200px] truncate px-[22px] py-3.5">
                                         <div class="flex min-w-0 flex-col gap-0.5">
                                             <span class="truncate font-semibold text-ink" title="{{ $application->subject }}">{{ $application->subject }}</span>
                                             <span class="truncate text-[13px] text-subtle tabular-nums" title="{{ $application->application_no }} &middot; {{ $application->category->name }}">{{ $application->application_no }} &middot; {{ $application->category->name }}</span>
                                         </div>
                                     </td>
-                                    <td class="px-3 py-3.5">
+                                    <td class="max-w-[200px] truncate px-3 py-3.5">
                                         <div class="flex min-w-0 flex-col gap-0.5">
                                             <span class="truncate font-medium text-ink" title="{{ $application->student->user->name }}">{{ $application->student->user->name }}</span>
                                             <span class="truncate text-[13px] text-subtle tabular-nums" title="{{ $application->student->registration_no }}">{{ $shortRegistrationNo }} &middot; {{ __('Sem. :n', ['n' => $application->semester_at_submission]) }} &middot; {{ $historyLabel }}</span>
                                         </div>
                                     </td>
-                                    <td class="px-3 py-3.5"><x-priority-badge :priority="$application->priority" /></td>
-                                    <td class="px-3 py-3.5"><x-status-badge :status="$application->status" /></td>
+                                    <td class="px-3 py-3.5 whitespace-nowrap"><x-priority-badge :priority="$application->priority" /></td>
+                                    <td class="px-3 py-3.5 whitespace-nowrap"><x-status-badge :status="$application->status" /></td>
                                     <td class="px-3 py-3.5 whitespace-nowrap text-ink-soft">{{ $application->updated_at->diffForHumans() }}</td>
-                                    <td class="px-[22px] py-3.5 text-right">
+                                    <td class="px-[22px] py-3.5 text-right whitespace-nowrap">
                                         <a href="{{ route('admin.applications.show', $application) }}" class="inline-flex min-h-9 items-center rounded-lg border border-border-input px-3.5 text-[13px] font-semibold text-plum-dark no-underline">{{ __('Open') }}</a>
                                     </td>
                                 </tr>
