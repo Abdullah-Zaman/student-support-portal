@@ -3,6 +3,7 @@
 namespace App\Actions\Google;
 
 use App\Actions\Correspondence\QueueCorrespondenceEmail;
+use App\Enums\RoleName;
 use App\Models\GoogleAccount;
 use App\Models\StudentMailSender;
 use App\Models\User;
@@ -13,7 +14,8 @@ use Laravel\Socialite\Two\User as GoogleUser;
 /**
  * Stores (or replaces) a staff member's Gmail connection from Google's
  * OAuth callback. The Google account must be the staff member's portal
- * email, unless email mismatch is allowed (never in production). Any
+ * email, unless email mismatch is allowed (never in production). A Super
+ * Admin may connect any Google account. Any
  * correspondence they wrote while Gmail was not connected is then queued
  * for sending.
  */
@@ -28,7 +30,9 @@ class ConnectGmailAccount
     {
         $googleEmail = strtolower(trim((string) $googleUser->getEmail()));
 
-        if ($googleEmail !== strtolower($user->email) && ($mailbox || ! self::allowsEmailMismatch())) {
+        $mayUseAnyEmail = $user->hasRole(RoleName::SuperAdmin->value);
+
+        if (! $mayUseAnyEmail && $googleEmail !== strtolower($user->email) && ($mailbox || ! self::allowsEmailMismatch())) {
             if ($mailbox) {
                 $this->revokeRejected($googleUser);
             }

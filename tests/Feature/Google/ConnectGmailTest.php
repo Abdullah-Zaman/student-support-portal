@@ -89,6 +89,22 @@ test('connecting Gmail stores the tokens encrypted and logs it', function () {
     expect(Activity::query()->where('description', 'gmail connected')->where('causer_id', $admin->id)->exists())->toBeTrue();
 });
 
+test('only a Super Admin may connect a Google account that differs from the portal email', function (string $role, bool $connected) {
+    config(['google.allow_email_mismatch' => false]);
+    $user = $role === 'super admin' ? createSuperAdmin() : createHod();
+    fakeGoogleConnectCallback('someone.personal@gmail.com');
+
+    $this->actingAs($user)
+        ->withSession(['google_oauth_intent' => 'connect'])
+        ->get(route('google.callback'))
+        ->assertRedirect(route('profile.edit'));
+
+    expect($user->googleAccount()->exists())->toBe($connected);
+})->with([
+    'super admin' => ['super admin', true],
+    'hod' => ['hod', false],
+]);
+
 test('a Google account that differs from the portal email is refused unless mismatch is allowed outside production', function (bool $allowMismatch, string $environment, bool $connected) {
     config(['google.allow_email_mismatch' => $allowMismatch]);
     app()->detectEnvironment(fn () => $environment);
