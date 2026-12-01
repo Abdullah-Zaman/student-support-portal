@@ -125,14 +125,12 @@
     @else
         @php
             $results = $this->results;
-            $links = $this->quickLinks;
             $quickActions = [
-                ['label' => __('Teacher Timetable'), 'hint' => __('Any teacher\'s week'), 'icon' => 'user-group', 'wire' => "\$set('display', 'teacher')", 'href' => null],
-                ['label' => __('Section Timetable'), 'hint' => __('Any section\'s week'), 'icon' => 'squares-2x2', 'wire' => "\$set('display', 'section')", 'href' => null],
-                ['label' => __('Room Availability'), 'hint' => __('Who is in a room'), 'icon' => 'building-office-2', 'wire' => "\$set('mode', 'room')", 'href' => null],
-                ['label' => __('Free Slots'), 'hint' => __('When a room is free'), 'icon' => 'clock', 'wire' => "\$set('mode', 'room')", 'href' => null],
-                ['label' => __('My Timetable'), 'hint' => __('Your own classes'), 'icon' => 'calendar-days', 'wire' => null, 'href' => $links['timetable']],
-                ['label' => __('Support'), 'hint' => __('Raise an application'), 'icon' => 'lifebuoy', 'wire' => null, 'href' => $links['support']],
+                ['label' => __('Teacher Timetable'), 'hint' => __('Any teacher\'s week'), 'icon' => 'user-group', 'wire' => "\$set('display', 'teacher')"],
+                ['label' => __('Section Timetable'), 'hint' => __('Any section\'s week'), 'icon' => 'squares-2x2', 'wire' => "\$set('display', 'section')"],
+                ['label' => __('Room Availability'), 'hint' => __('Who is in a room'), 'icon' => 'building-office-2', 'wire' => "\$set('mode', 'room')"],
+                ['label' => __('Free Slots'), 'hint' => __('When a room is free'), 'icon' => 'clock', 'wire' => "\$set('mode', 'room')"],
+                ['label' => __('My Timetable'), 'hint' => $this->mySection ? __('Your section: :section', ['section' => $this->mySection]) : __('Pick your section'), 'icon' => 'calendar-days', 'wire' => 'myTimetable'],
             ];
             $actionClasses = 'flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 text-left no-underline shadow-sm transition hover:border-indigo-600 dark:border-zinc-700 dark:bg-zinc-900';
             $statTiles = [
@@ -182,31 +180,13 @@
         @if ($results === null)
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-test="quick-actions">
                 @foreach ($quickActions as $action)
-                    @if ($action['wire'] !== null)
-                        <button type="button" wire:click="{{ $action['wire'] }}" class="{{ $actionClasses }}">
-                            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400"><flux:icon :name="$action['icon']" variant="mini" class="size-5" /></span>
-                            <span class="flex min-w-0 flex-col">
-                                <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">{{ $action['label'] }}</span>
-                                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ $action['hint'] }}</span>
-                            </span>
-                        </button>
-                    @elseif ($action['href'] !== null)
-                        <a href="{{ $action['href'] }}" wire:navigate class="{{ $actionClasses }}">
-                            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400"><flux:icon :name="$action['icon']" variant="mini" class="size-5" /></span>
-                            <span class="flex min-w-0 flex-col">
-                                <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">{{ $action['label'] }}</span>
-                                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ $action['hint'] }}</span>
-                            </span>
-                        </a>
-                    @else
-                        <span class="{{ $actionClasses }} cursor-not-allowed opacity-50" aria-disabled="true" title="{{ __('Not available for your role') }}">
-                            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-400"><flux:icon :name="$action['icon']" variant="mini" class="size-5" /></span>
-                            <span class="flex min-w-0 flex-col">
-                                <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">{{ $action['label'] }}</span>
-                                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ $action['hint'] }}</span>
-                            </span>
+                    <button type="button" wire:click="{{ $action['wire'] }}" class="{{ $actionClasses }}">
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400"><flux:icon :name="$action['icon']" variant="mini" class="size-5" /></span>
+                        <span class="flex min-w-0 flex-col">
+                            <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">{{ $action['label'] }}</span>
+                            <span class="truncate text-xs text-zinc-500 dark:text-zinc-400">{{ $action['hint'] }}</span>
                         </span>
-                    @endif
+                    </button>
                 @endforeach
             </div>
 

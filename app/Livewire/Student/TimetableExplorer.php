@@ -113,6 +113,21 @@ class TimetableExplorer extends Component
         $this->display = 'teacher';
     }
 
+    /**
+     * Opens the section view on the signed-in student's own section; anyone
+     * without one lands on the section view to pick a section themselves.
+     */
+    public function myTimetable(): void
+    {
+        $section = Auth::user()->student?->section;
+
+        if ($section !== null && $section !== '') {
+            $this->selectedSection = $section;
+        }
+
+        $this->display = 'section';
+    }
+
     public function selectSection(string $name): void
     {
         $this->selectedSection = Str::limit(trim($name), 50, '');
@@ -377,31 +392,15 @@ class TimetableExplorer extends Component
     }
 
     /**
-     * Where each quick action leads for the signed-in role; null when that
-     * page is not available to them.
-     *
-     * @return array{timetable: ?string, support: ?string}
+     * The signed-in student's own section; null for anyone else or a
+     * student who has not chosen one.
      */
     #[Computed]
-    public function quickLinks(): array
+    public function mySection(): ?string
     {
-        $user = Auth::user();
+        $section = Auth::user()->student?->section;
 
-        return match (true) {
-            $user->hasRole(RoleName::Student->value) => [
-                'timetable' => route('student.timetable'),
-                'support' => route('student.applications.create'),
-            ],
-            $user->hasAnyRole([RoleName::AdminOfficer->value, RoleName::Hod->value, RoleName::Dean->value]) => [
-                'timetable' => null,
-                'support' => route('support.create'),
-            ],
-            $user->hasRole(RoleName::SuperAdmin->value) => [
-                'timetable' => null,
-                'support' => route('super-admin.support.index'),
-            ],
-            default => ['timetable' => null, 'support' => null],
-        };
+        return $section === null || $section === '' ? null : $section;
     }
 
     public function render(): View

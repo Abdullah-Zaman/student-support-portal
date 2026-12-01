@@ -232,21 +232,46 @@ test('the faculty directory shows the busiest teachers and a click searches for 
         ->assertSee('Databases');
 });
 
-test('quick actions switch the search and link by role', function () {
+test('choosing a room mode from the quick actions brings the hub forward', function () {
     seedTimetable($this->version);
 
     Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
         ->assertSeeHtml('data-test="quick-actions"')
         ->set('display', 'section')
         ->set('mode', 'room')
-        ->assertSet('display', 'hub')
-        ->tap(fn ($component) => expect($component->get('quickLinks'))->toBe([
-            'timetable' => route('student.timetable'),
-            'support' => route('student.applications.create'),
-        ]));
+        ->assertSet('display', 'hub');
+});
 
-    Livewire::actingAs(createHod($this->department))->test(StudentExplorer::class)
-        ->tap(fn ($component) => expect($component->get('quickLinks'))->toBe(['timetable' => null, 'support' => route('support.create')]));
+test('My Timetable opens the student\'s own section and the card names it', function () {
+    seedTimetable($this->version);
+    $student = createStudentUser($this->department);
+    $student->student->update(['section' => 'BSSE-5B']);
+
+    Livewire::actingAs($student)->test(StudentExplorer::class)
+        ->assertSee('Your section: BSSE-5B')
+        ->call('myTimetable')
+        ->assertSet('display', 'section')
+        ->assertSet('selectedSection', 'BSSE-5B')
+        ->tap(fn ($component) => expect($component->get('sectionSchedule')->pluck('name')->all())->toBe(['BSSE-5B']));
+});
+
+test('My Timetable without a section just opens the section view', function (string $who) {
+    seedTimetable($this->version);
+    $user = $who === 'student' ? createStudentUser($this->department) : createHod($this->department);
+
+    Livewire::actingAs($user)->test(StudentExplorer::class)
+        ->assertSee('Pick your section')
+        ->call('myTimetable')
+        ->assertSet('display', 'section')
+        ->assertSet('selectedSection', '');
+})->with(['student', 'hod']);
+
+test('the hub has no Support card', function () {
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->assertSeeHtml('data-test="quick-actions"')
+        ->assertDontSee('Raise an application');
 });
 
 test('the quick actions have no counseling button', function () {
