@@ -133,7 +133,7 @@
                             <span>{{ __('Per day') }}: <strong>{{ collect($item['perDay'])->map(fn ($count, $d) => __(\App\Models\TimetableClass::DAY_NAMES[$d]).' '.$count)->implode(' · ') }}</strong></span>
                         </div>
                         @foreach ($item['byDay'] as $dayNumber => $dayClasses)
-                            @include('livewire.admin.timetables.partials.class-rows', ['title' => __(\App\Models\TimetableClass::DAY_NAMES[$dayNumber]), 'classes' => $dayClasses, 'columns' => ['time', 'course', 'sections', 'room']])
+                            @include('livewire.admin.timetables.partials.class-rows', ['title' => __(\App\Models\TimetableClass::DAY_NAMES[$dayNumber]), 'classes' => $dayClasses, 'columns' => ['time', 'course', 'coteachers', 'sections', 'room'], 'self' => $item['name']])
                         @endforeach
                     @elseif ($mode === 'room')
                         @foreach ($item['days'] as $dayNumber => $dayData)

@@ -104,6 +104,21 @@ test('teacher search merges messy names and shows workload and free days', funct
         });
 });
 
+test('teacher search puts team-taught classes in the same list as personal classes', function () {
+    addClass($this->version, ['day' => 1, 'starts_at' => '08:00', 'room' => 'Lab 1', 'course' => 'Databases', 'teacher' => 'Aimen Fatima']);
+    addClass($this->version, ['day' => 2, 'starts_at' => '08:00', 'room' => 'Lab 2', 'course' => 'Technopreneurship', 'teacher' => 'Aimen Fatima, Dr. Ahmed, Mr. Khan']);
+
+    Livewire::actingAs(createAdminOfficer($this->department))->test(Explorer::class)
+        ->set('mode', 'teacher')->set('term', 'aimen fatima')
+        ->assertSee('Technopreneurship')
+        ->tap(function ($component) {
+            $items = $component->get('results')['items'];
+            expect($items)->toHaveCount(1)
+                ->and($items->first()['name'])->toBe('Aimen Fatima')
+                ->and($items->first()['total'])->toBe(2);
+        });
+});
+
 test('subject search lists teachers, days, rooms and sections', function () {
     seedTimetable($this->version);
 

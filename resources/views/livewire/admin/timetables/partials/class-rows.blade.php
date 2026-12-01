@@ -13,6 +13,7 @@
                                         'time' => $class->timeLabel(),
                                         'course' => $class->course,
                                         'teacher' => $class->teacher ?? '—',
+                                        'coteachers' => ($others = collect(explode(',', (string) $class->teacher))->map(fn ($n) => trim($n))->filter(fn ($n) => $n !== '' && mb_strtolower($n) !== mb_strtolower(trim((string) ($self ?? ''))))->implode(', ')) !== '' ? __('With').': '.$others : '',
                                         'room' => $class->room,
                                         'sections' => $class->sections->pluck('section')->implode(', '),
                                     } }}

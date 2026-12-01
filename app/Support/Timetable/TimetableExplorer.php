@@ -38,7 +38,7 @@ final class TimetableExplorer
     public function stats(): array
     {
         return [
-            'teachers' => $this->classes->map(fn (TimetableClass $class): string => self::normalize($class->teacher))->filter()->unique()->count(),
+            'teachers' => $this->classes->flatMap(fn (TimetableClass $class): array => array_map(fn (string $n): string => self::normalize(trim($n)), explode(',', $class->teacher ?? '')))->filter()->unique()->count(),
             'rooms' => $this->classes->map(fn (TimetableClass $class): string => self::normalize($class->room))->filter()->unique()->count(),
             'sections' => $this->classes->flatMap(fn (TimetableClass $class) => $class->sections->pluck('section'))->unique()->count(),
             'subjects' => $this->classes->map(fn (TimetableClass $class): string => self::normalize($class->baseCourseName()))->filter()->unique()->count(),
@@ -56,7 +56,13 @@ final class TimetableExplorer
     {
         $groups = match ($kind) {
             'teachers' => $this->classes->filter(fn (TimetableClass $class): bool => self::normalize($class->teacher) !== '')
-                ->groupBy(fn (TimetableClass $class): string => self::normalize($class->teacher)),
+                ->flatMap(fn (TimetableClass $class): array => array_map(
+                    fn (string $name): array => ['key' => self::normalize(trim($name)), 'class' => $class, 'display' => trim($name)],
+                    explode(',', $class->teacher ?? ''),
+                ))
+                ->filter(fn (array $row): bool => $row['key'] !== '')
+                ->groupBy('key')
+                ->map(fn (Collection $rows): Collection => $rows->pluck('class')->unique('id')),
             'rooms' => $this->classes->filter(fn (TimetableClass $class): bool => self::normalize($class->room) !== '')
                 ->groupBy(fn (TimetableClass $class): string => self::normalize($class->room)),
             'subjects' => $this->classes->filter(fn (TimetableClass $class): bool => self::normalize($class->baseCourseName()) !== '')
@@ -71,13 +77,17 @@ final class TimetableExplorer
             $first = $groupClasses->first();
             $minutes = $groupClasses->sum(fn (TimetableClass $class): int => (int) abs(Carbon::createFromFormat('H:i', self::hm($class->ends_at))->diffInMinutes(Carbon::createFromFormat('H:i', self::hm($class->starts_at)))));
 
+            $displayName = match ($kind) {
+                'teachers' => self::tidy(collect(explode(',', $first->teacher ?? ''))
+                    ->map(fn (string $n): string => trim($n))
+                    ->first(fn (string $n): bool => self::normalize($n) === $key) ?? $key),
+                'rooms' => self::tidy($first->room),
+                'subjects' => $first->baseCourseName(),
+                default => $key,
+            };
+
             return [
-                'name' => match ($kind) {
-                    'teachers' => self::tidy($first->teacher),
-                    'rooms' => self::tidy($first->room),
-                    'subjects' => $first->baseCourseName(),
-                    default => $key,
-                },
+                'name' => $displayName,
                 'total' => $groupClasses->count(),
                 'hours' => round($minutes / 60, 1),
                 'subjects' => $groupClasses->map(fn (TimetableClass $class): string => $class->baseCourseName())->unique()->sort()->implode(', '),
@@ -125,25 +135,40 @@ final class TimetableExplorer
         $needle = self::normalize($term);
         $allDays = $this->days();
 
-        return $this->classes
-            ->filter(fn (TimetableClass $class): bool => $class->teacher !== null && self::matches(self::normalize($class->teacher), $needle, $exact))
-            ->groupBy(fn (TimetableClass $class): string => self::normalize($class->teacher))
-            ->sortKeys()
-            ->map(function (Collection $teacherClasses) use ($day, $allDays): array {
-                $week = $this->sorted($teacherClasses);
-                $byDay = $week->groupBy('day');
-                $perDay = $byDay->map->count()->all();
+        $matching = $this->classes
+            ->filter(fn (TimetableClass $class): bool => $class->teacher !== null && self::matches(self::normalize($class->teacher), $needle, $exact));
 
-                return [
-                    'name' => self::tidy($week->first()->teacher),
-                    'byDay' => $day === null ? $byDay : $byDay->only([$day]),
-                    'perDay' => $perDay,
-                    'teachingDays' => count($perDay),
-                    'freeDays' => array_values(array_diff($allDays, array_keys($perDay))),
-                    'total' => $week->count(),
-                ];
-            })
+        $individuals = $matching
+            ->flatMap(fn (TimetableClass $class): array => array_map(fn (string $name): string => self::normalize(trim($name)), explode(',', $class->teacher ?? '')))
+            ->filter(fn (string $name): bool => $name !== '' && self::matches($name, $needle, $exact))
+            ->unique()
+            ->sort()
             ->values();
+
+        return $individuals->map(function (string $key) use ($matching, $day, $allDays): array {
+            $classes = $matching->filter(fn (TimetableClass $class): bool => collect(explode(',', $class->teacher ?? ''))
+                ->contains(fn (string $name): bool => self::normalize(trim($name)) === $key));
+
+            $week = $this->sorted($classes);
+            $byDay = $week->groupBy('day');
+            $perDay = $byDay->map->count()->all();
+
+            $displayName = $classes
+                ->map(fn (TimetableClass $class): ?string => collect(explode(',', $class->teacher ?? ''))
+                    ->map(fn (string $n): string => trim($n))
+                    ->first(fn (string $n): bool => self::normalize($n) === $key))
+                ->filter()
+                ->first() ?? $key;
+
+            return [
+                'name' => self::tidy($displayName),
+                'byDay' => $day === null ? $byDay : $byDay->only([$day]),
+                'perDay' => $perDay,
+                'teachingDays' => count($perDay),
+                'freeDays' => array_values(array_diff($allDays, array_keys($perDay))),
+                'total' => $week->count(),
+            ];
+        });
     }
 
     /**

@@ -47,8 +47,14 @@ class Index extends Component
     #[Computed]
     public function schedules(): Collection
     {
+        $departmentId = Auth::user()->department_id;
+
+        if ($departmentId === null) {
+            return new Collection;
+        }
+
         return CounselingSchedule::query()
-            ->where('department_id', Auth::user()->department_id)
+            ->where('department_id', $departmentId)
             ->when($this->search !== '', fn ($query) => $query->where('teacher_name', 'like', '%'.addcslashes(trim($this->search), '%_\\').'%'))
             ->inOrder()
             ->get();
