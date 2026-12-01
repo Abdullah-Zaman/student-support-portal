@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Student;
 use App\Models\TimetableClass;
 use App\Models\TimetableVersion;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -85,13 +86,13 @@ test('the explorer shows a weekly grid by default and can switch to daily and li
         ->assertSeeHtml('data-test="week-grid"')
         ->assertSee('Operating Systems')
         ->assertSee('Lecture Room # 22')
-        ->assertSee('Saturday');
+        ->assertSee('Sat');
 
     expect($component->get('gridClasses'))->toHaveCount(2);
 
     $component->set('display', 'daily')->set('day', '1')
         ->assertSeeHtml('data-test="week-grid"')
-        ->assertDontSee('Saturday')
+        ->assertDontSee('Sat')
         ->assertSee('Operating Systems');
 
     $component->set('display', 'list')
@@ -172,6 +173,54 @@ test('quick actions switch the search and link by role', function () {
 
     Livewire::actingAs(createHod($this->department))->test(StudentExplorer::class)
         ->tap(fn ($component) => expect($component->get('quickLinks'))->toBe(['timetable' => null, 'counseling' => null, 'support' => route('support.create')]));
+});
+
+test('the weekly date bar moves by weeks, shows the range and returns to today', function () {
+    $this->travelTo(Carbon::parse('2026-12-02 10:00:00'));
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->set('term', 'ali')
+        ->assertSee('30 Nov – 6 Dec, 2026')
+        ->assertSee('Mon')
+        ->assertSeeHtml('aria-current="date"')
+        ->call('next')->assertSee('7 Dec – 13 Dec, 2026')->assertDontSeeHtml('aria-current="date"')->assertDontSeeHtml('data-test="now-line"')
+        ->call('previous')->call('previous')->assertSee('23 Nov – 29 Nov, 2026')
+        ->call('goToToday')->assertSet('offset', 0)->assertSee('30 Nov – 6 Dec, 2026');
+
+    $this->travelTo(Carbon::parse('2026-12-30 10:00:00'));
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->assertSee('28 Dec 2026 – 3 Jan 2027');
+});
+
+test('the daily date bar moves by days and a day pill jumps within the shown week', function () {
+    $this->travelTo(Carbon::parse('2026-12-02 10:00:00'));
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->set('display', 'daily')
+        ->assertSee('Wednesday, 2 Dec 2026')
+        ->call('next')->assertSee('Thursday, 3 Dec 2026')
+        ->set('day', '1')->assertSee('Monday, 30 Nov 2026')
+        ->call('next')->assertSet('day', '')->assertSee('Tuesday, 1 Dec 2026')
+        ->call('goToToday')->assertSee('Wednesday, 2 Dec 2026')
+        ->set('display', 'weekly')->assertSet('offset', 0);
+});
+
+test('the stat tiles drive the search mode and the all classes list', function () {
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->assertSeeHtml('data-test="stat-teachers"')
+        ->call('showAllClasses')
+        ->assertSet('display', 'list')
+        ->assertSet('showAll', true)
+        ->assertSee('Operating Systems (Theory)')
+        ->assertSee('Databases')
+        ->set('term', 'sara')
+        ->assertSet('showAll', false)
+        ->tap(fn ($component) => expect($component->get('results')['items']->pluck('name')->all())->toBe(['Ms. Sara']));
 });
 
 test('guests cannot open the department explorer page', function () {

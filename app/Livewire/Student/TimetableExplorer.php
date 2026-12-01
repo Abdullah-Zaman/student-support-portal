@@ -8,6 +8,7 @@ use App\Models\Department;
 use App\Models\TimetableClass;
 use App\Models\TimetableVersion;
 use App\Support\Timetable\TimetableExplorer as Explorer;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -32,6 +33,10 @@ class TimetableExplorer extends Component
     public string $day = '';
 
     public string $display = 'weekly';
+
+    public int $offset = 0;
+
+    public bool $showAll = false;
 
     public function mount(): void
     {
@@ -62,25 +67,42 @@ class TimetableExplorer extends Component
 
     public function updatedMode(): void
     {
+        $this->showAll = false;
+
         if (! in_array($this->mode, self::MODES, true)) {
             $this->mode = 'teacher';
         }
+    }
+
+    public function updatedTerm(): void
+    {
+        $this->showAll = false;
+    }
+
+    public function updatedDay(): void
+    {
+        $this->showAll = false;
     }
 
     public function searchTeacher(string $name): void
     {
         $this->mode = 'teacher';
         $this->term = Str::limit(trim($name), 100, '');
+        $this->showAll = false;
     }
 
     public function showFreeSlots(): void
     {
         $this->mode = 'room';
         $this->display = 'list';
+        $this->showAll = false;
     }
 
     public function updatedDisplay(): void
     {
+        $this->offset = 0;
+        $this->showAll = false;
+
         if (! in_array($this->display, self::DISPLAYS, true)) {
             $this->display = 'weekly';
         }
@@ -175,21 +197,97 @@ class TimetableExplorer extends Component
     }
 
     /**
-     * The one day the daily view shows: the chosen day, otherwise today,
-     * otherwise the first day that has classes.
+     * The date the daily view shows: today moved by the offset, or, when a
+     * day pill is chosen, that weekday of the same week.
      */
+    #[Computed]
+    public function dailyDate(): CarbonImmutable
+    {
+        $reference = now()->toImmutable()->startOfDay()->addDays(max(-366, min(366, $this->offset)));
+        $chosen = $this->dayFilter();
+
+        return $chosen === null ? $reference : $reference->startOfWeek()->addDays($chosen - 1);
+    }
+
     #[Computed]
     public function dailyDay(): int
     {
-        $chosen = $this->dayFilter();
+        return $this->dailyDate()->dayOfWeekIso;
+    }
 
-        if ($chosen !== null) {
-            return $chosen;
+    /**
+     * Monday of the week the grid shows.
+     */
+    #[Computed]
+    public function weekStart(): CarbonImmutable
+    {
+        return $this->display === 'daily'
+            ? $this->dailyDate()->startOfWeek()
+            : now()->toImmutable()->startOfWeek()->addWeeks(max(-52, min(52, $this->offset)));
+    }
+
+    #[Computed]
+    public function dateLabel(): string
+    {
+        if ($this->display === 'daily') {
+            return __($this->dailyDate()->englishDayOfWeek).', '.$this->dailyDate()->format('j M Y');
         }
 
-        $today = now()->dayOfWeekIso;
+        $start = $this->weekStart();
+        $end = $start->addDays(6);
 
-        return in_array($today, $this->days(), true) ? $today : ($this->days()[0] ?? 1);
+        return $start->year === $end->year
+            ? $start->format('j M').' – '.$end->format('j M, Y')
+            : $start->format('j M Y').' – '.$end->format('j M Y');
+    }
+
+    public function previous(): void
+    {
+        $this->shift(-1);
+    }
+
+    public function next(): void
+    {
+        $this->shift(1);
+    }
+
+    public function goToToday(): void
+    {
+        $this->offset = 0;
+
+        if ($this->display === 'daily') {
+            $this->day = '';
+        }
+    }
+
+    private function shift(int $step): void
+    {
+        if ($this->display === 'daily') {
+            $target = $this->dailyDate()->addDays($step);
+            $this->offset = max(-366, min(366, (int) round(now()->startOfDay()->diffInDays($target, false))));
+            $this->day = '';
+
+            return;
+        }
+
+        $this->offset = max(-52, min(52, $this->offset + $step));
+    }
+
+    /**
+     * @return Collection<int, TimetableClass>
+     */
+    #[Computed]
+    public function allClasses(): Collection
+    {
+        return $this->explorer()?->allClasses() ?? new Collection;
+    }
+
+    public function showAllClasses(): void
+    {
+        $this->display = 'list';
+        $this->term = '';
+        $this->day = '';
+        $this->showAll = true;
     }
 
     /**

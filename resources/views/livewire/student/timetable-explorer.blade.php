@@ -39,20 +39,20 @@
     @else
         <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
             @foreach ([
-                ['label' => __('Teachers'), 'value' => $this->stats['teachers'], 'icon' => 'user-group', 'tone' => 'bg-indigo-50 text-indigo-600'],
-                ['label' => __('Total Classes'), 'value' => $this->stats['classes'], 'icon' => 'calendar-days', 'tone' => 'bg-emerald-50 text-emerald-600'],
-                ['label' => __('Rooms & Labs'), 'value' => $this->stats['rooms'], 'icon' => 'building-office-2', 'tone' => 'bg-amber-50 text-amber-600'],
-                ['label' => __('Sections'), 'value' => $this->stats['sections'], 'icon' => 'squares-2x2', 'tone' => 'bg-rose-50 text-rose-600'],
+                ['label' => __('Teachers'), 'value' => $this->stats['teachers'], 'icon' => 'user-group', 'tone' => 'bg-indigo-50 text-indigo-600', 'wire' => "\$set('mode', 'teacher')", 'test' => 'teachers'],
+                ['label' => __('Total Classes'), 'value' => $this->stats['classes'], 'icon' => 'calendar-days', 'tone' => 'bg-emerald-50 text-emerald-600', 'wire' => 'showAllClasses', 'test' => 'classes'],
+                ['label' => __('Rooms & Labs'), 'value' => $this->stats['rooms'], 'icon' => 'building-office-2', 'tone' => 'bg-amber-50 text-amber-600', 'wire' => "\$set('mode', 'room')", 'test' => 'rooms'],
+                ['label' => __('Sections'), 'value' => $this->stats['sections'], 'icon' => 'squares-2x2', 'tone' => 'bg-rose-50 text-rose-600', 'wire' => "\$set('mode', 'section')", 'test' => 'sections'],
             ] as $tile)
-                <div class="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-indigo-500" wire:key="stat-{{ $loop->index }}">
+                <button type="button" wire:click="{{ $tile['wire'] }}" data-test="stat-{{ $tile['test'] }}" class="flex cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm transition hover:border-indigo-500 focus-visible:border-indigo-500 focus-visible:outline-none" wire:key="stat-{{ $loop->index }}">
                     <span class="flex size-10 shrink-0 items-center justify-center rounded-full {{ $tile['tone'] }}">
                         <flux:icon :name="$tile['icon']" variant="mini" class="size-5" />
                     </span>
-                    <div class="flex min-w-0 flex-col">
+                    <span class="flex min-w-0 flex-col">
                         <span class="text-2xl leading-none font-extrabold text-zinc-900 tabular-nums">{{ $tile['value'] }}</span>
                         <span class="mt-1 truncate text-xs text-zinc-500">{{ $tile['label'] }}</span>
-                    </div>
-                </div>
+                    </span>
+                </button>
             @endforeach
         </div>
 
@@ -108,19 +108,29 @@
         @endphp
 
         @if ($display !== 'list')
+            <div class="flex flex-wrap items-center justify-between gap-3" data-test="date-nav">
+                <div class="flex items-center gap-2">
+                    <button type="button" wire:click="previous" aria-label="{{ $display === 'daily' ? __('Previous day') : __('Previous week') }}" data-test="date-prev" class="flex size-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-indigo-500 hover:text-indigo-600">
+                        <flux:icon name="chevron-left" variant="mini" class="size-4" />
+                    </button>
+                    <span class="min-w-44 text-center text-sm font-semibold text-zinc-900" data-test="date-label" aria-live="polite">{{ $this->dateLabel }}</span>
+                    <button type="button" wire:click="next" aria-label="{{ $display === 'daily' ? __('Next day') : __('Next week') }}" data-test="date-next" class="flex size-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-indigo-500 hover:text-indigo-600">
+                        <flux:icon name="chevron-right" variant="mini" class="size-4" />
+                    </button>
+                </div>
+                <button type="button" wire:click="goToToday" data-test="date-today" class="rounded-full border border-indigo-200 bg-indigo-50 px-4 py-1.5 text-sm font-semibold text-indigo-600 transition hover:border-indigo-500">{{ __('Today') }}</button>
+            </div>
+
             @if ($this->gridClasses->isNotEmpty())
                 @php
                     $dayNumbers = $display === 'daily'
                         ? [$this->dailyDay]
                         : array_values(array_unique([...range(1, 6), ...$this->gridClasses->where('day', 7)->pluck('day')->all()]));
                 @endphp
-                @if ($display === 'daily')
-                    <p class="m-0 text-sm font-semibold text-zinc-700">{{ __(\App\Models\TimetableClass::DAY_NAMES[$this->dailyDay]) }}</p>
-                @endif
                 @if ($results !== null && $results['total'] > $results['items']->count())
                     <p class="m-0 text-sm text-subtle">{{ __('Showing the first :shown of :total matches. Narrow the search to see others.', ['shown' => $results['items']->count(), 'total' => $results['total']]) }}</p>
                 @endif
-                @include('livewire.student.partials.week-grid', ['classes' => $this->gridClasses, 'dayNumbers' => $dayNumbers])
+                @include('livewire.student.partials.week-grid', ['classes' => $this->gridClasses, 'dayNumbers' => $dayNumbers, 'weekStart' => $this->weekStart])
             @elseif ($results !== null)
                 <p class="m-0 text-sm text-subtle" data-test="no-results">{{ __('No matches found.') }}</p>
             @elseif ($display === 'daily')
@@ -130,6 +140,10 @@
             @endif
         @elseif ($results === null && $this->dayOnlyClasses !== null)
             @include('livewire.admin.timetables.partials.class-rows', ['title' => __(\App\Models\TimetableClass::DAY_NAMES[(int) $day]), 'classes' => $this->dayOnlyClasses, 'columns' => ['time', 'course', 'teacher', 'sections', 'room']])
+        @elseif ($results === null && $showAll)
+            @foreach ($this->allClasses->groupBy('day') as $dayNumber => $dayClasses)
+                @include('livewire.admin.timetables.partials.class-rows', ['title' => __(\App\Models\TimetableClass::DAY_NAMES[$dayNumber]), 'classes' => $dayClasses, 'columns' => ['time', 'course', 'teacher', 'sections', 'room']])
+            @endforeach
         @elseif ($results === null)
             <p class="m-0 text-sm text-subtle">{{ __('Enter a search term to see results.') }}</p>
         @else
