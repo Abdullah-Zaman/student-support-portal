@@ -19,6 +19,8 @@ class TimetableExplorer extends Component
 {
     public const MODES = ['teacher', 'subject', 'room', 'section'];
 
+    public const DISPLAYS = ['weekly', 'daily', 'list'];
+
     public const RESULT_LIMIT = 10;
 
     public string $mode = 'teacher';
@@ -26,6 +28,8 @@ class TimetableExplorer extends Component
     public string $term = '';
 
     public string $day = '';
+
+    public string $display = 'weekly';
 
     public function mount(): void
     {
@@ -58,6 +62,13 @@ class TimetableExplorer extends Component
     {
         if (! in_array($this->mode, self::MODES, true)) {
             $this->mode = 'teacher';
+        }
+    }
+
+    public function updatedDisplay(): void
+    {
+        if (! in_array($this->display, self::DISPLAYS, true)) {
+            $this->display = 'weekly';
         }
     }
 
@@ -147,6 +158,76 @@ class TimetableExplorer extends Component
             'items' => $matches->take(self::RESULT_LIMIT),
             'total' => $matches->count(),
         ];
+    }
+
+    /**
+     * The one day the daily view shows: the chosen day, otherwise today,
+     * otherwise the first day that has classes.
+     */
+    #[Computed]
+    public function dailyDay(): int
+    {
+        $chosen = $this->dayFilter();
+
+        if ($chosen !== null) {
+            return $chosen;
+        }
+
+        $today = now()->dayOfWeekIso;
+
+        return in_array($today, $this->days(), true) ? $today : ($this->days()[0] ?? 1);
+    }
+
+    /**
+     * The classes the weekly and daily grids draw: those of the current
+     * search, or the whole day when only a day is chosen (or, in the daily
+     * view, nothing is typed).
+     *
+     * @return Collection<int, TimetableClass>
+     */
+    #[Computed]
+    public function gridClasses(): Collection
+    {
+        $results = $this->results();
+
+        if ($results !== null) {
+            $classes = $results['items']->flatMap(fn (mixed $item): Collection => is_array($item) ? $this->classesOfItem($item) : collect());
+        } elseif ($this->dayOnlyClasses() !== null) {
+            $classes = $this->dayOnlyClasses();
+        } elseif ($this->display === 'daily' && $this->explorer() !== null) {
+            $classes = $this->explorer()->dayClasses($this->dailyDay());
+        } else {
+            return new Collection;
+        }
+
+        if ($this->display === 'daily') {
+            $classes = $classes->where('day', $this->dailyDay());
+        }
+
+        return $classes->unique('id')->values();
+    }
+
+    /**
+     * @param  array{byDay?: iterable<Collection<int, TimetableClass>>, days?: array<int, array{booked: Collection<int, TimetableClass>}>, classes?: Collection<int, TimetableClass>}  $item
+     * @return Collection<int, TimetableClass>
+     */
+    private function classesOfItem(array $item): Collection
+    {
+        $classes = new Collection;
+
+        if ($this->mode === 'teacher') {
+            foreach ($item['byDay'] ?? [] as $dayClasses) {
+                $classes = $classes->concat($dayClasses);
+            }
+        } elseif ($this->mode === 'room') {
+            foreach ($item['days'] ?? [] as $dayData) {
+                $classes = $classes->concat($dayData['booked']);
+            }
+        } elseif (isset($item['classes'])) {
+            $classes = $classes->concat($item['classes']);
+        }
+
+        return $classes->values();
     }
 
     public function render(): View

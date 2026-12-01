@@ -74,6 +74,48 @@ test('the department explorer page opens for every signed-in role and shows thei
     }
 })->with(['student', 'admin', 'hod', 'dean', 'super']);
 
+test('the explorer shows a weekly grid by default and can switch to daily and list views', function () {
+    seedTimetable($this->version);
+    $student = createStudentUser($this->department);
+
+    $component = Livewire::actingAs($student)->test(StudentExplorer::class)
+        ->assertSet('display', 'weekly')
+        ->assertDontSeeHtml('data-test="week-grid"')
+        ->set('mode', 'teacher')->set('term', 'ali')
+        ->assertSeeHtml('data-test="week-grid"')
+        ->assertSee('Operating Systems')
+        ->assertSee('Lecture Room # 22')
+        ->assertSee('Saturday');
+
+    expect($component->get('gridClasses'))->toHaveCount(2);
+
+    $component->set('display', 'daily')->set('day', '1')
+        ->assertSeeHtml('data-test="week-grid"')
+        ->assertDontSee('Saturday')
+        ->assertSee('Operating Systems');
+
+    $component->set('display', 'list')
+        ->assertDontSeeHtml('data-test="week-grid"')
+        ->assertSee('Classes per week');
+
+    $component->set('display', 'nonsense')->assertSet('display', 'weekly');
+});
+
+test('the weekly grid draws a current time line in today\'s column', function () {
+    $this->travelTo(now()->startOfWeek()->setTime(10, 15));
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->set('mode', 'teacher')->set('term', 'ali')
+        ->assertSeeHtml('data-test="now-line"');
+
+    $this->travelTo(now()->startOfWeek()->addDays(2)->setTime(20, 0));
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->set('mode', 'teacher')->set('term', 'ali')
+        ->assertDontSeeHtml('data-test="now-line"');
+});
+
 test('guests cannot open the department explorer page', function () {
     $this->get(route('student.timetable.explorer'))->assertRedirect(route('login'));
 });

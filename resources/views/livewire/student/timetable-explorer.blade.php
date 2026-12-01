@@ -88,11 +88,45 @@
             </div>
         </div>
 
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{{ __('View') }}">
+            <span class="mr-1 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{{ __('View') }}</span>
+            @foreach (['weekly' => __('Weekly View'), 'daily' => __('Daily View'), 'list' => __('List View')] as $key => $label)
+                <button
+                    type="button"
+                    wire:click="$set('display', '{{ $key }}')"
+                    aria-pressed="{{ $display === $key ? 'true' : 'false' }}"
+                    data-test="view-{{ $key }}"
+                    class="rounded-full border px-4 py-1.5 text-sm font-semibold transition {{ $display === $key ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:border-indigo-500 hover:text-indigo-600' }}"
+                >{{ $label }}</button>
+            @endforeach
+        </div>
+
         @php
             $results = $this->results;
         @endphp
 
-        @if ($results === null && $this->dayOnlyClasses !== null)
+        @if ($display !== 'list')
+            @if ($this->gridClasses->isNotEmpty())
+                @php
+                    $dayNumbers = $display === 'daily'
+                        ? [$this->dailyDay]
+                        : array_values(array_unique([...range(1, 6), ...$this->gridClasses->where('day', 7)->pluck('day')->all()]));
+                @endphp
+                @if ($display === 'daily')
+                    <p class="m-0 text-sm font-semibold text-zinc-700">{{ __(\App\Models\TimetableClass::DAY_NAMES[$this->dailyDay]) }}</p>
+                @endif
+                @if ($results !== null && $results['total'] > $results['items']->count())
+                    <p class="m-0 text-sm text-subtle">{{ __('Showing the first :shown of :total matches. Narrow the search to see others.', ['shown' => $results['items']->count(), 'total' => $results['total']]) }}</p>
+                @endif
+                @include('livewire.student.partials.week-grid', ['classes' => $this->gridClasses, 'dayNumbers' => $dayNumbers])
+            @elseif ($results !== null)
+                <p class="m-0 text-sm text-subtle" data-test="no-results">{{ __('No matches found.') }}</p>
+            @elseif ($display === 'daily')
+                <p class="m-0 text-sm text-subtle" data-test="no-results">{{ __('No classes on this day.') }}</p>
+            @else
+                <p class="m-0 text-sm text-subtle">{{ __('Enter a search term to see results.') }}</p>
+            @endif
+        @elseif ($results === null && $this->dayOnlyClasses !== null)
             @include('livewire.admin.timetables.partials.class-rows', ['title' => __(\App\Models\TimetableClass::DAY_NAMES[(int) $day]), 'classes' => $this->dayOnlyClasses, 'columns' => ['time', 'course', 'teacher', 'sections', 'room']])
         @elseif ($results === null)
             <p class="m-0 text-sm text-subtle">{{ __('Enter a search term to see results.') }}</p>

@@ -179,7 +179,7 @@ final class TimetableExplorer
 
             return [
                 'name' => self::tidy($displayName),
-                'byDay' => $day === null ? $byDay : $byDay->only([$day]),
+                'byDay' => $day === null ? $byDay : $byDay->filter(fn ($rows, $key): bool => (int) $key === $day),
                 'perDay' => $perDay,
                 'teachingDays' => count($perDay),
                 'freeDays' => array_values(array_diff($allDays, array_keys($perDay))),
