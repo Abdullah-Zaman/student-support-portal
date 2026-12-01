@@ -24,6 +24,23 @@ final class TimetableExplorer
     }
 
     /**
+     * The individual teachers in a timetable teacher cell. Only commas that
+     * are followed by a title (Mr., Ms., Dr. ...) separate two teachers, and
+     * "Mr.Ali" is written as "Mr. Ali".
+     *
+     * @return list<string>
+     */
+    public static function splitTeachers(?string $cell): array
+    {
+        $parts = preg_split('/\s*,\s*(?=(?:mr|mrs|ms|miss|dr|prof|engr|sir|madam)\b)/i', (string) $cell) ?: [];
+
+        return array_values(array_filter(array_map(
+            fn (string $name): string => trim((string) preg_replace('/^((?:mr|mrs|ms|miss|dr|prof|engr)\.)(?=\S)/i', '$1 ', preg_replace('/\s+/u', ' ', $name))),
+            $parts,
+        ), fn (string $name): bool => $name !== ''));
+    }
+
+    /**
      * Section comparison key: lowercase with spaces, dashes and underscores
      * removed, so "7-B", "bsse 7b" and "BSSE-7B" line up.
      */

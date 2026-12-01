@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\CounselingSchedules;
 use App\Models\CounselingSchedule;
 use App\Models\TimetableClass;
 use App\Models\TimetableVersion;
+use App\Support\Timetable\TimetableExplorer;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -74,17 +75,18 @@ class Index extends Component
             return [];
         }
 
-        /** @var list<string> $names */
         $names = TimetableClass::query()
             ->where('timetable_version_id', $version->id)
             ->whereNotNull('teacher')
             ->where('teacher', '!=', '')
-            ->selectRaw('DISTINCT TRIM(teacher) as teacher')
-            ->orderBy('teacher')
+            ->distinct()
             ->pluck('teacher')
+            ->flatMap(fn (string $cell): array => TimetableExplorer::splitTeachers($cell))
+            ->unique(fn (string $name): string => TimetableExplorer::normalize($name))
+            ->sort(SORT_NATURAL | SORT_FLAG_CASE)
             ->all();
 
-        return $names;
+        return array_values($names);
     }
 
     public function startCreate(): void
