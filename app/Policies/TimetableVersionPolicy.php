@@ -30,6 +30,16 @@ class TimetableVersionPolicy
     }
 
     /**
+     * The read-only department timetable explorer: every signed-in user.
+     * It only ever shows the published timetable of the department the
+     * component resolves for them.
+     */
+    public function exploreDepartment(User $user): bool
+    {
+        return true;
+    }
+
+    /**
      * The read-only search and statistics over a department's published
      * timetable: that department's Admin Officer, or Super Admin.
      */

@@ -195,8 +195,13 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::Student->value, Require
         Route::livewire('notifications', NotificationsIndex::class)->name('notifications.index');
         Route::livewire('announcements', StudentAnnouncementsIndex::class)->name('announcements.index');
         Route::livewire('timetable', StudentTimetable::class)->name('timetable');
-        Route::livewire('timetable/explorer', StudentTimetableExplorer::class)->name('timetable.explorer');
         Route::livewire('counseling-hours', StudentCounselingHours::class)->name('counseling-hours');
+    });
+
+Route::middleware(['auth', 'verified', RequireOnboarding::class, RequireAnnouncementAcknowledgement::class])
+    ->prefix('student')->name('student.')
+    ->group(function () {
+        Route::livewire('timetable/explorer', StudentTimetableExplorer::class)->name('timetable.explorer');
     });
 
 Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value])

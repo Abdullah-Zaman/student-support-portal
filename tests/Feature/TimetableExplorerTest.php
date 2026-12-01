@@ -2,6 +2,7 @@
 
 use App\Livewire\Admin\Timetables\Explorer;
 use App\Livewire\Admin\Timetables\Index;
+use App\Livewire\Student\TimetableExplorer as StudentExplorer;
 use App\Models\Department;
 use App\Models\Student;
 use App\Models\TimetableClass;
@@ -49,6 +50,32 @@ test('only admin officers of the department and super admins may explore', funct
 test('deans and students cannot mount the explorer', function () {
     Livewire::actingAs(createDean())->test(Explorer::class)->assertForbidden();
     Livewire::actingAs(createStudentUser($this->department))->test(Explorer::class)->assertForbidden();
+});
+
+test('the department explorer page opens for every signed-in role and shows their department', function (string $who) {
+    seedTimetable($this->version);
+    $other = TimetableVersion::factory()->published()->create();
+    addClass($other, ['day' => 1, 'course' => 'Other Department Course', 'teacher' => 'Mr. Other']);
+
+    $user = match ($who) {
+        'student' => createStudentUser($this->department),
+        'admin' => createAdminOfficer($this->department),
+        'hod' => createHod($this->department),
+        'dean' => createDean($this->department->faculty),
+        'super' => createSuperAdmin(),
+    };
+
+    $this->actingAs($user)->get(route('student.timetable.explorer'))->assertOk()->assertSee('Welcome back!');
+    Livewire::actingAs($user)->test(StudentExplorer::class)->assertOk();
+
+    if ($who !== 'super') {
+        Livewire::actingAs($user)->test(StudentExplorer::class)
+            ->set('mode', 'subject')->set('term', 'other department')->assertDontSee('Other Department Course');
+    }
+})->with(['student', 'admin', 'hod', 'dean', 'super']);
+
+test('guests cannot open the department explorer page', function () {
+    $this->get(route('student.timetable.explorer'))->assertRedirect(route('login'));
 });
 
 test('hod gets a read-only timetable page for their own department', function () {

@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Student;
 
+use App\Enums\TimetableVersionStatus;
+use App\Models\Department;
 use App\Models\TimetableClass;
 use App\Models\TimetableVersion;
 use App\Support\Timetable\TimetableExplorer as Explorer;
@@ -27,7 +29,29 @@ class TimetableExplorer extends Component
 
     public function mount(): void
     {
-        $this->authorize('explore', [TimetableVersion::class, Auth::user()->department_id]);
+        $this->authorize('exploreDepartment', TimetableVersion::class);
+    }
+
+    /**
+     * The user's own department. Someone without one (Super Admin, Dean)
+     * sees the latest published timetable, within their faculty if they
+     * have one.
+     */
+    private function departmentId(): ?int
+    {
+        $user = Auth::user();
+
+        if ($user->department_id !== null) {
+            return $user->department_id;
+        }
+
+        $departmentId = TimetableVersion::query()
+            ->where('status', TimetableVersionStatus::Published)
+            ->when($user->faculty_id !== null, fn ($query) => $query->whereIn('department_id', Department::query()->where('faculty_id', $user->faculty_id)->select('id')))
+            ->latest('published_at')
+            ->value('department_id');
+
+        return $departmentId === null ? null : (int) $departmentId;
     }
 
     public function updatedMode(): void
@@ -40,7 +64,7 @@ class TimetableExplorer extends Component
     #[Computed]
     public function version(): ?TimetableVersion
     {
-        return TimetableVersion::publishedForDepartment(Auth::user()->department_id);
+        return TimetableVersion::publishedForDepartment($this->departmentId());
     }
 
     #[Computed]
