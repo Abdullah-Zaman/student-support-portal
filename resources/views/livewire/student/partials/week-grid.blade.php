@@ -52,6 +52,12 @@
                                 >
                                     <div class="truncate font-bold">{{ $class->baseCourseName() }}</div>
                                     <div class="truncate text-[11px] text-zinc-500">{{ $class->type?->label() }}{{ $class->type !== null && $class->room ? ' · ' : '' }}{{ $class->room }}</div>
+                                    @if ($class->teacher)
+                                        <div class="truncate text-[11px] text-zinc-600">{{ $class->teacher }}</div>
+                                    @endif
+                                    @if ($class->sections->isNotEmpty())
+                                        <div class="truncate text-[11px] font-medium text-zinc-500">{{ $class->sections->pluck('section')->implode(', ') }}</div>
+                                    @endif
                                 </div>
                             @endforeach
 

@@ -170,10 +170,12 @@ class TimetableExplorer extends Component
     }
 
     /**
-     * @return array{items: Collection<int, mixed>, total: int}|null
+     * Every match of the typed search, null while nothing is typed.
+     *
+     * @return Collection<int, mixed>|null
      */
     #[Computed]
-    public function results(): ?array
+    public function allMatches(): ?Collection
     {
         $term = Explorer::normalize($this->term);
 
@@ -183,12 +185,25 @@ class TimetableExplorer extends Component
 
         $day = $this->dayFilter();
 
-        $matches = match ($this->mode) {
+        return match ($this->mode) {
             'subject' => $this->explorer()->subjects($term, $day),
             'room' => $this->explorer()->rooms($term, $day),
             'section' => $this->explorer()->sections($term, $day),
             default => $this->explorer()->teachers($term, $day),
         };
+    }
+
+    /**
+     * @return array{items: Collection<int, mixed>, total: int}|null
+     */
+    #[Computed]
+    public function results(): ?array
+    {
+        $matches = $this->allMatches();
+
+        if ($matches === null) {
+            return null;
+        }
 
         return [
             'items' => $matches->take(self::RESULT_LIMIT),
@@ -291,25 +306,25 @@ class TimetableExplorer extends Component
     }
 
     /**
-     * The classes the weekly and daily grids draw: those of the current
-     * search, or the whole day when only a day is chosen (or, in the daily
-     * view, nothing is typed).
+     * The classes the weekly and daily grids draw: the whole department
+     * timetable (the chosen day only, when a day is chosen), narrowed to
+     * every match once something is typed.
      *
      * @return Collection<int, TimetableClass>
      */
     #[Computed]
     public function gridClasses(): Collection
     {
-        $results = $this->results();
+        $matches = $this->allMatches();
 
-        if ($results !== null) {
-            $classes = $results['items']->flatMap(fn (mixed $item): Collection => is_array($item) ? $this->classesOfItem($item) : collect());
+        if ($matches !== null) {
+            $classes = $matches->flatMap(fn (mixed $item): Collection => is_array($item) ? $this->classesOfItem($item) : collect());
+        } elseif ($this->explorer() === null) {
+            return new Collection;
         } elseif ($this->dayOnlyClasses() !== null) {
             $classes = $this->dayOnlyClasses();
-        } elseif ($this->display === 'daily' && $this->explorer() !== null) {
-            $classes = $this->explorer()->dayClasses($this->dailyDay());
         } else {
-            return new Collection;
+            $classes = $this->explorer()->allClasses();
         }
 
         if ($this->display === 'daily') {
@@ -383,7 +398,7 @@ class TimetableExplorer extends Component
      * Where each quick action leads for the signed-in role; null when that
      * page is not available to them.
      *
-     * @return array{timetable: ?string, counseling: ?string, support: ?string}
+     * @return array{timetable: ?string, support: ?string}
      */
     #[Computed]
     public function quickLinks(): array
@@ -393,25 +408,17 @@ class TimetableExplorer extends Component
         return match (true) {
             $user->hasRole(RoleName::Student->value) => [
                 'timetable' => route('student.timetable'),
-                'counseling' => route('student.counseling-hours'),
                 'support' => route('student.applications.create'),
             ],
-            $user->hasRole(RoleName::AdminOfficer->value) => [
+            $user->hasAnyRole([RoleName::AdminOfficer->value, RoleName::Hod->value, RoleName::Dean->value]) => [
                 'timetable' => null,
-                'counseling' => route('admin.counseling-hours.index'),
-                'support' => route('support.create'),
-            ],
-            $user->hasAnyRole([RoleName::Hod->value, RoleName::Dean->value]) => [
-                'timetable' => null,
-                'counseling' => null,
                 'support' => route('support.create'),
             ],
             $user->hasRole(RoleName::SuperAdmin->value) => [
                 'timetable' => null,
-                'counseling' => null,
                 'support' => route('super-admin.support.index'),
             ],
-            default => ['timetable' => null, 'counseling' => null, 'support' => null],
+            default => ['timetable' => null, 'support' => null],
         };
     }
 

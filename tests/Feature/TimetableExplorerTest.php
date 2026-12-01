@@ -81,8 +81,14 @@ test('the explorer shows a weekly grid by default and can switch to daily and li
 
     $component = Livewire::actingAs($student)->test(StudentExplorer::class)
         ->assertSet('display', 'weekly')
-        ->assertDontSeeHtml('data-test="week-grid"')
-        ->set('mode', 'teacher')->set('term', 'ali')
+        ->assertSeeHtml('data-test="week-grid"')
+        ->assertDontSee('Enter a search term')
+        ->assertSee('Databases')
+        ->assertSee('Operating Systems');
+
+    expect($component->get('gridClasses'))->toHaveCount(4);
+
+    $component->set('mode', 'teacher')->set('term', 'ali')
         ->assertSeeHtml('data-test="week-grid"')
         ->assertSee('Operating Systems')
         ->assertSee('Lecture Room # 22')
@@ -167,12 +173,45 @@ test('quick actions switch the search and link by role', function () {
         ->assertSet('display', 'list')
         ->tap(fn ($component) => expect($component->get('quickLinks'))->toBe([
             'timetable' => route('student.timetable'),
-            'counseling' => route('student.counseling-hours'),
             'support' => route('student.applications.create'),
         ]));
 
     Livewire::actingAs(createHod($this->department))->test(StudentExplorer::class)
-        ->tap(fn ($component) => expect($component->get('quickLinks'))->toBe(['timetable' => null, 'counseling' => null, 'support' => route('support.create')]));
+        ->tap(fn ($component) => expect($component->get('quickLinks'))->toBe(['timetable' => null, 'support' => route('support.create')]));
+});
+
+test('the quick actions have no counseling button', function () {
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->assertSeeHtml('data-test="quick-actions"')
+        ->assertDontSee('Counseling');
+});
+
+test('the daily grid shows the whole day by default and a search filters it', function () {
+    $this->travelTo(Carbon::parse('2026-12-02 10:00:00'));
+    seedTimetable($this->version);
+
+    $component = Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->set('display', 'daily')
+        ->assertSee('Wednesday, 2 Dec 2026')
+        ->assertSee('Databases');
+
+    expect($component->get('gridClasses')->pluck('course')->all())->toBe(['Databases']);
+
+    $component->set('term', 'nobody')->assertSee('No matches found.');
+});
+
+test('the grid draws every match of a search, not just the first ten', function () {
+    foreach (range(1, 12) as $number) {
+        addClass($this->version, ['day' => 1, 'starts_at' => '08:00', 'room' => "Room $number", 'course' => "Course $number", 'teacher' => "Mr. Teacher $number"]);
+    }
+
+    $component = Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->set('mode', 'teacher')->set('term', 'teacher');
+
+    expect($component->get('results')['items'])->toHaveCount(10)
+        ->and($component->get('gridClasses'))->toHaveCount(12);
 });
 
 test('the weekly date bar moves by weeks, shows the range and returns to today', function () {

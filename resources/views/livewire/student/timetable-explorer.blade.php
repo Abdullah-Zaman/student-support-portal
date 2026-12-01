@@ -127,16 +127,11 @@
                         ? [$this->dailyDay]
                         : array_values(array_unique([...range(1, 6), ...$this->gridClasses->where('day', 7)->pluck('day')->all()]));
                 @endphp
-                @if ($results !== null && $results['total'] > $results['items']->count())
-                    <p class="m-0 text-sm text-subtle">{{ __('Showing the first :shown of :total matches. Narrow the search to see others.', ['shown' => $results['items']->count(), 'total' => $results['total']]) }}</p>
-                @endif
                 @include('livewire.student.partials.week-grid', ['classes' => $this->gridClasses, 'dayNumbers' => $dayNumbers, 'weekStart' => $this->weekStart])
             @elseif ($results !== null)
                 <p class="m-0 text-sm text-subtle" data-test="no-results">{{ __('No matches found.') }}</p>
-            @elseif ($display === 'daily')
-                <p class="m-0 text-sm text-subtle" data-test="no-results">{{ __('No classes on this day.') }}</p>
             @else
-                <p class="m-0 text-sm text-subtle">{{ __('Enter a search term to see results.') }}</p>
+                <p class="m-0 text-sm text-subtle" data-test="no-results">{{ $display === 'daily' ? __('No classes on this day.') : __('No classes in this timetable.') }}</p>
             @endif
         @elseif ($results === null && $this->dayOnlyClasses !== null)
             @include('livewire.admin.timetables.partials.class-rows', ['title' => __(\App\Models\TimetableClass::DAY_NAMES[(int) $day]), 'classes' => $this->dayOnlyClasses, 'columns' => ['time', 'course', 'teacher', 'sections', 'room']])
@@ -193,7 +188,6 @@
                     ['label' => __('Check Rooms'), 'icon' => 'building-office-2', 'href' => null, 'wire' => "\$set('mode', 'room')"],
                     ['label' => __('Find Teacher'), 'icon' => 'user-group', 'href' => null, 'wire' => "\$set('mode', 'teacher')"],
                     ['label' => __('Free Slots'), 'icon' => 'clock', 'href' => null, 'wire' => 'showFreeSlots'],
-                    ['label' => __('Counseling'), 'icon' => 'chat-bubble-left-right', 'href' => $links['counseling'], 'wire' => null],
                     ['label' => __('Support'), 'icon' => 'lifebuoy', 'href' => $links['support'], 'wire' => null],
                 ];
                 $actionClasses = 'flex flex-col items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-1 py-3 text-center text-xs font-semibold text-zinc-700 no-underline transition hover:border-indigo-500 hover:text-indigo-600';
