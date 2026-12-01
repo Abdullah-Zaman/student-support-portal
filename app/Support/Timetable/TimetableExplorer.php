@@ -253,17 +253,17 @@ final class TimetableExplorer
     public function rooms(string $term, ?int $day, bool $exact = false): Collection
     {
         $needle = self::normalize($term);
-        $slots = $this->atomicSlots();
         $days = $day === null ? $this->days() : [$day];
 
         return $this->classes
             ->filter(fn (TimetableClass $class): bool => self::matches(self::normalize($class->room), $needle, $exact))
             ->groupBy(fn (TimetableClass $class): string => self::normalize($class->room))
             ->sortKeys()
-            ->map(function (Collection $roomClasses) use ($days, $slots): array {
+            ->map(function (Collection $roomClasses) use ($days): array {
                 $perDay = [];
 
                 foreach ($days as $dayNumber) {
+                    $slots = $this->atomicSlots($dayNumber);
                     $booked = $this->sorted($roomClasses->where('day', $dayNumber));
                     $free = array_values(array_filter($slots, fn (array $slot): bool => $booked->doesntContain(fn (TimetableClass $class): bool => $slot[0] < self::hm($class->ends_at) && self::hm($class->starts_at) < $slot[1])));
                     $perDay[$dayNumber] = ['booked' => $booked, 'free' => array_map(fn (array $slot): string => self::twelveHour($slot[0]).' – '.self::twelveHour($slot[1]), $free)];
@@ -296,14 +296,118 @@ final class TimetableExplorer
     }
 
     /**
-     * The distinct time slots of the timetable as [start, end] pairs,
-     * leaving out merged slots that span shorter ones.
+     * Every room that has a class, A to Z.
+     *
+     * @return list<string>
+     */
+    public function roomNames(): array
+    {
+        $names = $this->classes
+            ->filter(fn (TimetableClass $class): bool => self::normalize($class->room) !== '')
+            ->groupBy(fn (TimetableClass $class): string => self::normalize($class->room))
+            ->sortKeys()
+            ->map(fn (Collection $roomClasses): string => self::tidy($roomClasses->first()->room))
+            ->all();
+
+        return array_values($names);
+    }
+
+    /**
+     * Rooms with their floor, weekly class count and, per day, what is
+     * booked and which slots are free. One room when `$room` is given.
+     *
+     * @return Collection<int, array{name: string, floor: string|null, totalClasses: int, days: array<int, array{booked: Collection<int, TimetableClass>, free: list<string>}>}>
+     */
+    public function roomAvailability(?string $room, ?int $day): Collection
+    {
+        $byRoom = $this->classes->groupBy(fn (TimetableClass $class): string => self::normalize($class->room));
+
+        return $this->rooms($room ?? '', $day, $room !== null && $room !== '')
+            ->map(function (array $entry) use ($byRoom): array {
+                $roomClasses = $byRoom->get(self::normalize($entry['name']), new Collection);
+                $floor = $roomClasses->pluck('floor')->filter()->first();
+
+                return [
+                    'name' => $entry['name'],
+                    'floor' => is_string($floor) ? $floor : null,
+                    'totalClasses' => $roomClasses->count(),
+                    'days' => $entry['days'],
+                ];
+            });
+    }
+
+    /**
+     * For each day's time slot, the rooms that are free and the ones
+     * taken. Limited to one day and/or one slot ("08:00-09:20") when given.
+     *
+     * @return Collection<int, array{day: int, slot: string, label: string, start: string, end: string, freeRooms: list<string>, occupiedRooms: list<string>, totalRooms: int, freeCount: int}>
+     */
+    public function freeRooms(?int $day, ?string $time = null): Collection
+    {
+        $rooms = $this->roomNames();
+        $results = new Collection;
+
+        foreach ($day === null ? $this->days() : [$day] as $dayNumber) {
+            $dayClasses = $this->onDay($dayNumber);
+
+            foreach ($this->atomicSlots($dayNumber) as [$start, $end]) {
+                if ($time !== null && $time !== '' && $time !== $start.'-'.$end) {
+                    continue;
+                }
+
+                $busy = $dayClasses
+                    ->filter(fn (TimetableClass $class): bool => $start < self::hm($class->ends_at) && self::hm($class->starts_at) < $end)
+                    ->map(fn (TimetableClass $class): string => self::normalize($class->room))
+                    ->unique()
+                    ->all();
+
+                $free = array_values(array_filter($rooms, fn (string $name): bool => ! in_array(self::normalize($name), $busy, true)));
+                $occupied = array_values(array_filter($rooms, fn (string $name): bool => in_array(self::normalize($name), $busy, true)));
+
+                $results->push([
+                    'day' => $dayNumber,
+                    'slot' => $start.' - '.$end,
+                    'label' => self::twelveHour($start).' – '.self::twelveHour($end),
+                    'start' => $start,
+                    'end' => $end,
+                    'freeRooms' => $free,
+                    'occupiedRooms' => $occupied,
+                    'totalRooms' => count($rooms),
+                    'freeCount' => count($free),
+                ]);
+            }
+        }
+
+        return $results;
+    }
+
+    /**
+     * Every slot of any day, for a picker: value "08:00-09:20" and a
+     * 12-hour label, by start time.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public function slotOptions(): array
+    {
+        $options = collect($this->days())
+            ->flatMap(fn (int $day): array => $this->atomicSlots($day))
+            ->unique(fn (array $slot): string => $slot[0].$slot[1])
+            ->sortBy(fn (array $slot): string => $slot[0].$slot[1])
+            ->map(fn (array $slot): array => ['value' => $slot[0].'-'.$slot[1], 'label' => self::twelveHour($slot[0]).' – '.self::twelveHour($slot[1])])
+            ->all();
+
+        return array_values($options);
+    }
+
+    /**
+     * The distinct time slots of one day (all days when none is given) as
+     * [start, end] pairs, leaving out merged slots that span shorter ones.
      *
      * @return list<array{0: string, 1: string}>
      */
-    private function atomicSlots(): array
+    public function atomicSlots(?int $day = null): array
     {
-        $slots = $this->classes
+        $slots = $this->onDay($day)
             ->map(fn (TimetableClass $class): array => [self::hm($class->starts_at), self::hm($class->ends_at)])
             ->unique(fn (array $slot): string => $slot[0].$slot[1])
             ->sortBy(fn (array $slot): string => $slot[0].$slot[1])

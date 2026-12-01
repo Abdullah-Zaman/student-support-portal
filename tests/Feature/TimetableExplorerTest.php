@@ -274,6 +274,103 @@ test('the hub has no Support card', function () {
         ->assertDontSee('Raise an application');
 });
 
+test('room availability lists each room with its floor, class count and free slots per day', function () {
+    seedTimetable($this->version);
+    TimetableClass::query()->where('room', 'Lecture Room # 22')->update(['floor' => '2nd Floor']);
+
+    $component = Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class);
+    $rooms = $component->get('roomAvailability');
+
+    expect($rooms->pluck('name')->all())->toBe(['Lecture Room # 22', 'Lecture Room # 23', 'Lecture Room # 24'])
+        ->and($component->get('roomsList'))->toBe(['Lecture Room # 22', 'Lecture Room # 23', 'Lecture Room # 24']);
+
+    $room = $rooms->first();
+
+    expect($room['floor'])->toBe('2nd Floor')
+        ->and($room['totalClasses'])->toBe(2)
+        ->and(array_keys($room['days']))->toBe([1, 2, 3])
+        ->and($room['days'][1]['booked'])->toHaveCount(1)
+        ->and($room['days'][1]['free'])->toBe(['9:30 AM – 10:50 AM'])
+        ->and($room['days'][2]['free'])->toBe([])
+        ->and($room['days'][3]['free'])->toBe(['9:30 AM – 10:50 AM']);
+
+    $component->set('selectedRoom', 'Lecture Room # 24')->set('day', '3');
+    $narrowed = $component->get('roomAvailability');
+
+    expect($narrowed->pluck('name')->all())->toBe(['Lecture Room # 24'])
+        ->and(array_keys($narrowed->first()['days']))->toBe([3]);
+});
+
+test('free slots show which rooms are free in each slot of each day', function () {
+    seedTimetable($this->version);
+
+    $component = Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class);
+    $results = $component->get('freeSlotResults');
+
+    expect($results)->toHaveCount(4)
+        ->and($results->first())->toMatchArray([
+            'day' => 1,
+            'slot' => '08:00 - 09:20',
+            'label' => '8:00 AM – 9:20 AM',
+            'freeRooms' => ['Lecture Room # 23', 'Lecture Room # 24'],
+            'occupiedRooms' => ['Lecture Room # 22'],
+            'totalRooms' => 3,
+            'freeCount' => 2,
+        ])
+        ->and($component->get('timeSlotsList'))->toBe([
+            ['value' => '08:00-09:20', 'label' => '8:00 AM – 9:20 AM'],
+            ['value' => '09:30-10:50', 'label' => '9:30 AM – 10:50 AM'],
+        ]);
+
+    $component->set('day', '1');
+    expect($component->get('freeSlotResults'))->toHaveCount(2);
+
+    $component->set('day', '')->set('selectedTime', '08:00-09:20');
+    expect($component->get('freeSlotResults')->pluck('day')->all())->toBe([1, 2]);
+
+    $component->set('selectedTime', 'not a slot')->assertSet('selectedTime', '');
+});
+
+test('the room and free slot views render and their selections behave', function () {
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->set('display', 'rooms')
+        ->assertSeeHtml('data-test="room-card"')
+        ->assertSee('Lecture Room # 22')
+        ->assertSee('2 classes this week')
+        ->assertSeeHtml('data-test="free-slot"')
+        ->assertSeeHtml('data-test="booked-slot"')
+        ->set('display', 'free-slots')
+        ->assertSeeHtml('data-test="free-slot-card"')
+        ->assertSee('2 of 3 rooms free')
+        ->assertSee('8:00 AM – 9:20 AM')
+        ->call('selectRoom', 'Lecture Room # 23')
+        ->assertSet('display', 'rooms')
+        ->assertSet('selectedRoom', 'Lecture Room # 23')
+        ->call('clearRoom')
+        ->assertSet('selectedRoom', '')
+        ->call('selectTimeSlot', '08:00-09:20')
+        ->assertSet('display', 'free-slots')
+        ->assertSet('selectedTime', '08:00-09:20')
+        ->call('clearTimeSlot')
+        ->assertSet('selectedTime', '')
+        ->call('selectTimeSlot', 'nonsense')
+        ->assertSet('selectedTime', '')
+        ->set('selectedRoom', 'x')
+        ->set('display', 'hub')
+        ->assertSet('selectedRoom', '');
+});
+
+test('the hub cards open the room and free slot views', function () {
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->assertSee('Room Availability')
+        ->set('display', 'rooms')->assertSet('display', 'rooms')
+        ->set('display', 'free-slots')->assertSet('display', 'free-slots');
+});
+
 test('the quick actions have no counseling button', function () {
     seedTimetable($this->version);
 

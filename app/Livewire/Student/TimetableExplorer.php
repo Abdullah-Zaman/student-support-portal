@@ -21,7 +21,7 @@ class TimetableExplorer extends Component
 {
     public const MODES = ['teacher', 'subject', 'room', 'section'];
 
-    public const DISPLAYS = ['hub', 'teacher', 'section'];
+    public const DISPLAYS = ['hub', 'teacher', 'section', 'rooms', 'free-slots'];
 
     public const RESULT_LIMIT = 10;
 
@@ -34,6 +34,10 @@ class TimetableExplorer extends Component
     public string $display = 'hub';
 
     public string $selectedSection = '';
+
+    public string $selectedRoom = '';
+
+    public string $selectedTime = '';
 
     public function mount(): void
     {
@@ -93,9 +97,50 @@ class TimetableExplorer extends Component
         }
     }
 
+    public function updatedSelectedRoom(): void
+    {
+        $this->selectedRoom = Str::limit(trim($this->selectedRoom), 100, '');
+    }
+
+    public function updatedSelectedTime(): void
+    {
+        if (! $this->isTimeSlot($this->selectedTime)) {
+            $this->selectedTime = '';
+        }
+    }
+
+    public function selectRoom(string $name): void
+    {
+        $this->selectedRoom = Str::limit(trim($name), 100, '');
+        $this->display = 'rooms';
+    }
+
+    public function clearRoom(): void
+    {
+        $this->selectedRoom = '';
+    }
+
+    public function selectTimeSlot(string $slot): void
+    {
+        $this->selectedTime = $this->isTimeSlot($slot) ? $slot : '';
+        $this->display = 'free-slots';
+    }
+
+    public function clearTimeSlot(): void
+    {
+        $this->selectedTime = '';
+    }
+
+    private function isTimeSlot(string $value): bool
+    {
+        return $value === '' || preg_match('/^\d{2}:\d{2}-\d{2}:\d{2}$/', $value) === 1;
+    }
+
     public function updatedDisplay(): void
     {
         $this->day = '';
+        $this->selectedRoom = '';
+        $this->selectedTime = '';
 
         if (! in_array($this->display, self::DISPLAYS, true)) {
             $this->display = 'hub';
@@ -316,6 +361,48 @@ class TimetableExplorer extends Component
             ->all();
 
         return array_values(array_map('strval', $sections));
+    }
+
+    /**
+     * Each room with its floor, weekly class count and, per day, what is
+     * booked and which slots are free; narrowed to the chosen room and day.
+     *
+     * @return Collection<int, array{name: string, floor: string|null, totalClasses: int, days: array<int, array{booked: Collection<int, TimetableClass>, free: list<string>}>}>
+     */
+    #[Computed]
+    public function roomAvailability(): Collection
+    {
+        return $this->explorer()?->roomAvailability($this->selectedRoom === '' ? null : $this->selectedRoom, $this->dayFilter()) ?? new Collection;
+    }
+
+    /**
+     * @return list<string>
+     */
+    #[Computed]
+    public function roomsList(): array
+    {
+        return $this->explorer()?->roomNames() ?? [];
+    }
+
+    /**
+     * Which rooms are free in each time slot, narrowed to the chosen slot
+     * and day.
+     *
+     * @return Collection<int, array{day: int, slot: string, label: string, start: string, end: string, freeRooms: list<string>, occupiedRooms: list<string>, totalRooms: int, freeCount: int}>
+     */
+    #[Computed]
+    public function freeSlotResults(): Collection
+    {
+        return $this->explorer()?->freeRooms($this->dayFilter(), $this->selectedTime === '' ? null : $this->selectedTime) ?? new Collection;
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    #[Computed]
+    public function timeSlotsList(): array
+    {
+        return $this->explorer()?->slotOptions() ?? [];
     }
 
     /**
