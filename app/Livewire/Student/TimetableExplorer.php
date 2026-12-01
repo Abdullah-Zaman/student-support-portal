@@ -8,7 +8,6 @@ use App\Models\Department;
 use App\Models\TimetableClass;
 use App\Models\TimetableVersion;
 use App\Support\Timetable\TimetableExplorer as Explorer;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +21,7 @@ class TimetableExplorer extends Component
 {
     public const MODES = ['teacher', 'subject', 'room', 'section'];
 
-    public const DISPLAYS = ['weekly', 'daily', 'list'];
+    public const DISPLAYS = ['hub', 'teacher', 'section'];
 
     public const RESULT_LIMIT = 10;
 
@@ -32,11 +31,9 @@ class TimetableExplorer extends Component
 
     public string $day = '';
 
-    public string $display = 'weekly';
+    public string $display = 'hub';
 
-    public int $offset = 0;
-
-    public bool $showAll = false;
+    public string $selectedSection = '';
 
     public function mount(): void
     {
@@ -65,47 +62,61 @@ class TimetableExplorer extends Component
         return $departmentId === null ? null : (int) $departmentId;
     }
 
+    /**
+     * Rooms, subjects and sections are searched in the hub, so choosing
+     * one of those modes brings the hub forward.
+     */
     public function updatedMode(): void
     {
-        $this->showAll = false;
-
         if (! in_array($this->mode, self::MODES, true)) {
             $this->mode = 'teacher';
+        }
+
+        if ($this->mode !== 'teacher') {
+            $this->display = 'hub';
         }
     }
 
     public function updatedTerm(): void
     {
-        $this->showAll = false;
+        $this->term = Str::limit(trim($this->term), 100, '');
+
+        if ($this->display === 'teacher') {
+            $this->mode = 'teacher';
+        }
     }
 
     public function updatedDay(): void
     {
-        $this->showAll = false;
+        if (! in_array((int) $this->day, range(1, 7), true)) {
+            $this->day = '';
+        }
+    }
+
+    public function updatedDisplay(): void
+    {
+        $this->day = '';
+
+        if (! in_array($this->display, self::DISPLAYS, true)) {
+            $this->display = 'hub';
+        }
+
+        if ($this->display === 'teacher') {
+            $this->mode = 'teacher';
+        }
     }
 
     public function searchTeacher(string $name): void
     {
         $this->mode = 'teacher';
         $this->term = Str::limit(trim($name), 100, '');
-        $this->showAll = false;
+        $this->display = 'teacher';
     }
 
-    public function showFreeSlots(): void
+    public function selectSection(string $name): void
     {
-        $this->mode = 'room';
-        $this->display = 'list';
-        $this->showAll = false;
-    }
-
-    public function updatedDisplay(): void
-    {
-        $this->offset = 0;
-        $this->showAll = false;
-
-        if (! in_array($this->display, self::DISPLAYS, true)) {
-            $this->display = 'weekly';
-        }
+        $this->selectedSection = Str::limit(trim($name), 50, '');
+        $this->display = 'section';
     }
 
     #[Computed]
@@ -153,20 +164,12 @@ class TimetableExplorer extends Component
     }
 
     /**
-     * All classes of the chosen day when no search term is typed.
-     *
-     * @return Collection<int, TimetableClass>|null
+     * @return Collection<int, TimetableClass>
      */
     #[Computed]
-    public function dayOnlyClasses(): ?Collection
+    public function allClasses(): Collection
     {
-        $day = $this->dayFilter();
-
-        if ($this->explorer() === null || $day === null || Explorer::normalize($this->term) !== '') {
-            return null;
-        }
-
-        return $this->explorer()->dayClasses($day);
+        return $this->explorer()?->allClasses() ?? new Collection;
     }
 
     /**
@@ -212,149 +215,112 @@ class TimetableExplorer extends Component
     }
 
     /**
-     * The date the daily view shows: today moved by the offset, or, when a
-     * day pill is chosen, that weekday of the same week.
-     */
-    #[Computed]
-    public function dailyDate(): CarbonImmutable
-    {
-        $reference = now()->toImmutable()->startOfDay()->addDays(max(-366, min(366, $this->offset)));
-        $chosen = $this->dayFilter();
-
-        return $chosen === null ? $reference : $reference->startOfWeek()->addDays($chosen - 1);
-    }
-
-    #[Computed]
-    public function dailyDay(): int
-    {
-        return $this->dailyDate()->dayOfWeekIso;
-    }
-
-    /**
-     * Monday of the week the grid shows.
-     */
-    #[Computed]
-    public function weekStart(): CarbonImmutable
-    {
-        return $this->display === 'daily'
-            ? $this->dailyDate()->startOfWeek()
-            : now()->toImmutable()->startOfWeek()->addWeeks(max(-52, min(52, $this->offset)));
-    }
-
-    #[Computed]
-    public function dateLabel(): string
-    {
-        if ($this->display === 'daily') {
-            return __($this->dailyDate()->englishDayOfWeek).', '.$this->dailyDate()->format('j M Y');
-        }
-
-        $start = $this->weekStart();
-        $end = $start->addDays(6);
-
-        return $start->year === $end->year
-            ? $start->format('j M').' – '.$end->format('j M, Y')
-            : $start->format('j M Y').' – '.$end->format('j M Y');
-    }
-
-    public function previous(): void
-    {
-        $this->shift(-1);
-    }
-
-    public function next(): void
-    {
-        $this->shift(1);
-    }
-
-    public function goToToday(): void
-    {
-        $this->offset = 0;
-
-        if ($this->display === 'daily') {
-            $this->day = '';
-        }
-    }
-
-    private function shift(int $step): void
-    {
-        if ($this->display === 'daily') {
-            $target = $this->dailyDate()->addDays($step);
-            $this->offset = max(-366, min(366, (int) round(now()->startOfDay()->diffInDays($target, false))));
-            $this->day = '';
-
-            return;
-        }
-
-        $this->offset = max(-52, min(52, $this->offset + $step));
-    }
-
-    /**
-     * @return Collection<int, TimetableClass>
-     */
-    #[Computed]
-    public function allClasses(): Collection
-    {
-        return $this->explorer()?->allClasses() ?? new Collection;
-    }
-
-    public function showAllClasses(): void
-    {
-        $this->display = 'list';
-        $this->term = '';
-        $this->day = '';
-        $this->showAll = true;
-    }
-
-    /**
-     * The classes the weekly and daily grids draw: the whole department
-     * timetable (the chosen day only, when a day is chosen), narrowed to
-     * every match once something is typed.
+     * One entry per individual teacher (a combined class counts for each
+     * of its teachers), A to Z. A typed teacher search narrows the names
+     * and a chosen day narrows the classes.
      *
-     * @return Collection<int, TimetableClass>
+     * @return Collection<int, array{name: string, initials: string, classes: Collection<int, TimetableClass>, activeDays: int, weeklyLectures: int}>
      */
     #[Computed]
-    public function gridClasses(): Collection
+    public function teacherSchedules(): Collection
     {
-        $matches = $this->allMatches();
+        $needle = $this->mode === 'teacher' ? Explorer::normalize($this->term) : '';
+        $day = $this->dayFilter();
 
-        if ($matches !== null) {
-            $classes = $matches->flatMap(fn (mixed $item): Collection => is_array($item) ? $this->classesOfItem($item) : collect());
-        } elseif ($this->explorer() === null) {
-            return new Collection;
-        } elseif ($this->dayOnlyClasses() !== null) {
-            $classes = $this->dayOnlyClasses();
-        } else {
-            $classes = $this->explorer()->allClasses();
-        }
+        return $this->allClasses()
+            ->when($day !== null, fn (Collection $classes): Collection => $classes->where('day', $day))
+            ->flatMap(fn (TimetableClass $class): array => array_map(
+                fn (string $name): array => ['name' => $name, 'class' => $class],
+                Explorer::splitTeachers($class->teacher),
+            ))
+            ->groupBy(fn (array $row): string => Explorer::normalize($row['name']))
+            ->filter(fn (Collection $rows, string $key): bool => $needle === '' || str_contains($key, $needle))
+            ->sortKeys()
+            ->map(function (Collection $rows): array {
+                $classes = $this->inScheduleOrder($rows->pluck('class')->unique('id'));
 
-        if ($this->display === 'daily') {
-            $classes = $classes->where('day', $this->dailyDay());
-        }
-
-        return $classes->unique('id')->values();
+                return [
+                    'name' => (string) $rows->first()['name'],
+                    'initials' => $this->initials((string) $rows->first()['name']),
+                    'classes' => $classes,
+                    'activeDays' => $classes->pluck('day')->unique()->count(),
+                    'weeklyLectures' => $classes->count(),
+                ];
+            })
+            ->values();
     }
 
     /**
-     * @param  array{byDay?: iterable<Collection<int, TimetableClass>>, days?: array<int, array{booked: Collection<int, TimetableClass>}>, classes?: Collection<int, TimetableClass>}  $item
+     * One entry per section, A to Z, narrowed to the chosen section and
+     * day.
+     *
+     * @return Collection<int, array{name: string, classes: Collection<int, TimetableClass>, activeDays: int, weeklyClasses: int, teacherCount: int}>
+     */
+    #[Computed]
+    public function sectionSchedule(): Collection
+    {
+        $chosen = Explorer::sectionKey($this->selectedSection);
+        $day = $this->dayFilter();
+
+        return $this->allClasses()
+            ->when($day !== null, fn (Collection $classes): Collection => $classes->where('day', $day))
+            ->flatMap(fn (TimetableClass $class): array => $class->sections->pluck('section')
+                ->map(fn (string $section): array => ['name' => $section, 'class' => $class])
+                ->all())
+            ->groupBy('name')
+            ->filter(fn (Collection $rows, string $name): bool => $chosen === '' || Explorer::sectionKey($name) === $chosen)
+            ->sortKeys(SORT_NATURAL | SORT_FLAG_CASE)
+            ->map(function (Collection $rows, string $name): array {
+                $classes = $this->inScheduleOrder($rows->pluck('class')->unique('id'));
+
+                return [
+                    'name' => $name,
+                    'classes' => $classes,
+                    'activeDays' => $classes->pluck('day')->unique()->count(),
+                    'weeklyClasses' => $classes->count(),
+                    'teacherCount' => $classes
+                        ->flatMap(fn (TimetableClass $class): array => Explorer::splitTeachers($class->teacher))
+                        ->map(fn (string $name): string => Explorer::normalize($name))
+                        ->unique()
+                        ->count(),
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * @return list<string>
+     */
+    #[Computed]
+    public function sectionsList(): array
+    {
+        $sections = $this->allClasses()
+            ->flatMap(fn (TimetableClass $class): array => $class->sections->pluck('section')->all())
+            ->unique()
+            ->sort(SORT_NATURAL | SORT_FLAG_CASE)
+            ->all();
+
+        return array_values(array_map('strval', $sections));
+    }
+
+    /**
+     * Monday first, then by start time.
+     *
+     * @param  Collection<int, TimetableClass>  $classes
      * @return Collection<int, TimetableClass>
      */
-    private function classesOfItem(array $item): Collection
+    private function inScheduleOrder(Collection $classes): Collection
     {
-        $classes = new Collection;
+        return $classes->sortBy([['day', 'asc'], ['starts_at', 'asc']])->values();
+    }
 
-        if ($this->mode === 'teacher') {
-            foreach ($item['byDay'] ?? [] as $dayClasses) {
-                $classes = $classes->concat($dayClasses);
-            }
-        } elseif ($this->mode === 'room') {
-            foreach ($item['days'] ?? [] as $dayData) {
-                $classes = $classes->concat($dayData['booked']);
-            }
-        } elseif (isset($item['classes'])) {
-            $classes = $classes->concat($item['classes']);
-        }
-
-        return $classes->values();
+    private function initials(string $name): string
+    {
+        return Str::of($name)
+            ->replaceMatches('/^(mr|mrs|ms|miss|dr|prof|engr)\.?\s*/i', '')
+            ->explode(' ')->filter()->take(2)
+            ->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))
+            ->implode('');
     }
 
     /**
@@ -384,6 +350,22 @@ class TimetableExplorer extends Component
     public function busiestTeachers(): Collection
     {
         return $this->explorer()?->busiestTeachers(3) ?? new Collection;
+    }
+
+    /**
+     * "Fall 2026", read from the uploaded file's name (e.g.
+     * "Timetable_SE_Department_Fall-26.xlsx"); null when it names no term.
+     */
+    #[Computed]
+    public function termLabel(): ?string
+    {
+        if ($this->version() === null || ! preg_match('/(fall|spring|summer)[\s_-]*(\d{2}|\d{4})/i', $this->version()->original_name, $matches)) {
+            return null;
+        }
+
+        $year = strlen($matches[2]) === 2 ? '20'.$matches[2] : $matches[2];
+
+        return ucfirst(strtolower($matches[1])).' '.$year;
     }
 
     #[Computed]

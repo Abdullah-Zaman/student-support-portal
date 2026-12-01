@@ -1,153 +1,239 @@
 <div class="flex flex-col gap-6 py-8">
-    <div class="flex flex-col gap-5 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <x-superior-logo class="h-10 w-auto" />
-                <div class="flex flex-col leading-tight">
-                    <span class="text-base font-bold text-zinc-900">{{ __('Superior University') }}</span>
-                    <span class="text-sm text-zinc-500">{{ __('SE Department Timetable') }}</span>
-                </div>
-            </div>
-
-            @if ($this->stats !== null)
-                <div class="relative w-full min-w-0 sm:w-80 lg:w-96">
-                    <flux:icon name="magnifying-glass" variant="mini" class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-zinc-400" />
-                    <input
-                        type="search"
-                        wire:model.live.debounce.300ms="term"
-                        maxlength="100"
-                        placeholder="{{ __('Search teachers, subjects, rooms...') }}"
-                        aria-label="{{ __('Search') }}"
-                        data-test="explorer-search"
-                        class="w-full rounded-full border border-zinc-200 bg-white py-2.5 pr-4 pl-11 text-sm text-zinc-900 shadow-sm placeholder:text-zinc-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                    />
-                </div>
-            @endif
-        </div>
-
-        <div class="flex flex-wrap items-end justify-between gap-3 border-t border-zinc-100 pt-4">
-            <div class="flex flex-col gap-0.5">
-                <h1 class="m-0 text-2xl font-extrabold tracking-tight text-zinc-900">{{ __('Welcome back!') }}</h1>
-                <p class="m-0 text-sm text-zinc-500">{{ __('Your personalized timetable explorer') }}</p>
-            </div>
-            <flux:button :href="route('student.timetable')" variant="ghost" size="sm" icon="arrow-left" wire:navigate>{{ __('My timetable') }}</flux:button>
-        </div>
-    </div>
-
-    @if ($this->stats === null)
-        <x-empty-state icon="calendar-days" :title="__('No published timetable')" :description="__('The department timetable has not been published yet. Please check back later.')" />
-    @else
-        <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-            @foreach ([
-                ['label' => __('Teachers'), 'value' => $this->stats['teachers'], 'icon' => 'user-group', 'tone' => 'bg-indigo-50 text-indigo-600', 'wire' => "\$set('mode', 'teacher')", 'test' => 'teachers'],
-                ['label' => __('Total Classes'), 'value' => $this->stats['classes'], 'icon' => 'calendar-days', 'tone' => 'bg-emerald-50 text-emerald-600', 'wire' => 'showAllClasses', 'test' => 'classes'],
-                ['label' => __('Rooms & Labs'), 'value' => $this->stats['rooms'], 'icon' => 'building-office-2', 'tone' => 'bg-amber-50 text-amber-600', 'wire' => "\$set('mode', 'room')", 'test' => 'rooms'],
-                ['label' => __('Sections'), 'value' => $this->stats['sections'], 'icon' => 'squares-2x2', 'tone' => 'bg-rose-50 text-rose-600', 'wire' => "\$set('mode', 'section')", 'test' => 'sections'],
-            ] as $tile)
-                <button type="button" wire:click="{{ $tile['wire'] }}" data-test="stat-{{ $tile['test'] }}" class="flex cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm transition hover:border-indigo-500 focus-visible:border-indigo-500 focus-visible:outline-none" wire:key="stat-{{ $loop->index }}">
-                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full {{ $tile['tone'] }}">
-                        <flux:icon :name="$tile['icon']" variant="mini" class="size-5" />
-                    </span>
-                    <span class="flex min-w-0 flex-col">
-                        <span class="text-2xl leading-none font-extrabold text-zinc-900 tabular-nums">{{ $tile['value'] }}</span>
-                        <span class="mt-1 truncate text-xs text-zinc-500">{{ $tile['label'] }}</span>
-                    </span>
-                </button>
-            @endforeach
-        </div>
-
-        <div class="flex flex-col gap-3">
-            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{{ __('Search by') }}">
-                <span class="mr-1 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{{ __('Search by') }}</span>
-                @foreach (['teacher' => __('Teacher'), 'subject' => __('Subject'), 'room' => __('Room'), 'section' => __('Section')] as $key => $label)
-                    <button
-                        type="button"
-                        wire:click="$set('mode', '{{ $key }}')"
-                        aria-pressed="{{ $mode === $key ? 'true' : 'false' }}"
-                        class="rounded-full border px-4 py-1.5 text-sm font-semibold transition {{ $mode === $key ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:border-indigo-500 hover:text-indigo-600' }}"
-                    >{{ $label }}</button>
-                @endforeach
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{{ __('Day (optional)') }}">
-                <span class="mr-1 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{{ __('Day') }}</span>
-                <button
-                    type="button"
-                    wire:click="$set('day', '')"
-                    aria-pressed="{{ $day === '' ? 'true' : 'false' }}"
-                    class="rounded-full border px-4 py-1.5 text-sm font-semibold transition {{ $day === '' ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:border-indigo-500 hover:text-indigo-600' }}"
-                >{{ __('All days') }}</button>
-                @foreach ($this->days as $dayNumber)
-                    <button
-                        type="button"
-                        wire:click="$set('day', '{{ $dayNumber }}')"
-                        aria-pressed="{{ $day === (string) $dayNumber ? 'true' : 'false' }}"
-                        class="rounded-full border px-4 py-1.5 text-sm font-semibold transition {{ $day === (string) $dayNumber ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:border-indigo-500 hover:text-indigo-600' }}"
-                    >{{ __(\App\Models\TimetableClass::DAY_NAMES[$dayNumber]) }}</button>
-                @endforeach
-            </div>
-        </div>
-
-        <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_300px]">
-        <div class="flex min-w-0 flex-col gap-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2" role="group" aria-label="{{ __('View') }}">
-            <span class="mr-1 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{{ __('View') }}</span>
-            @foreach (['weekly' => __('Weekly View'), 'daily' => __('Daily View'), 'list' => __('List View')] as $key => $label)
+            @foreach (['hub' => __('Hub'), 'teacher' => __('Teacher Timetable'), 'section' => __('Section Timetable')] as $key => $label)
                 <button
                     type="button"
                     wire:click="$set('display', '{{ $key }}')"
                     aria-pressed="{{ $display === $key ? 'true' : 'false' }}"
                     data-test="view-{{ $key }}"
-                    class="rounded-full border px-4 py-1.5 text-sm font-semibold transition {{ $display === $key ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:border-indigo-500 hover:text-indigo-600' }}"
+                    class="rounded-full border px-4 py-1.5 text-sm font-semibold transition {{ $display === $key ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-400 dark:bg-indigo-400 dark:text-zinc-900' : 'border-zinc-200 bg-white text-zinc-600 hover:border-indigo-600 hover:text-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300' }}"
                 >{{ $label }}</button>
             @endforeach
         </div>
+    </div>
 
+    @if ($this->stats === null)
+        <x-empty-state icon="calendar-days" :title="__('No published timetable')" :description="__('The department timetable has not been published yet. Please check back later.')" />
+    @elseif ($display === 'teacher')
         @php
-            $results = $this->results;
+            $teachers = $this->teacherSchedules;
+            $avatarColors = ['bg-indigo-600', 'bg-emerald-600', 'bg-amber-600', 'bg-blue-600', 'bg-pink-600', 'bg-teal-600'];
         @endphp
 
-        @if ($display !== 'list')
-            <div class="flex flex-wrap items-center justify-between gap-3" data-test="date-nav">
-                <div class="flex items-center gap-2">
-                    <button type="button" wire:click="previous" aria-label="{{ $display === 'daily' ? __('Previous day') : __('Previous week') }}" data-test="date-prev" class="flex size-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-indigo-500 hover:text-indigo-600">
-                        <flux:icon name="chevron-left" variant="mini" class="size-4" />
-                    </button>
-                    <span class="min-w-44 text-center text-sm font-semibold text-zinc-900" data-test="date-label" aria-live="polite">{{ $this->dateLabel }}</span>
-                    <button type="button" wire:click="next" aria-label="{{ $display === 'daily' ? __('Next day') : __('Next week') }}" data-test="date-next" class="flex size-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-indigo-500 hover:text-indigo-600">
-                        <flux:icon name="chevron-right" variant="mini" class="size-4" />
-                    </button>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <h1 class="m-0 text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{{ __('Teacher Timetable') }}</h1>
+            <div class="relative w-full min-w-0 sm:w-80">
+                <flux:icon name="magnifying-glass" variant="mini" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-zinc-400" />
+                <input
+                    type="search"
+                    wire:model.live.debounce.300ms="term"
+                    maxlength="100"
+                    placeholder="{{ __('Search teachers...') }}"
+                    aria-label="{{ __('Search teachers') }}"
+                    data-test="explorer-search"
+                    class="w-full rounded-lg border border-zinc-200 bg-white py-2 pr-3 pl-10 text-sm text-zinc-900 shadow-sm placeholder:text-zinc-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+            </div>
+        </div>
+
+        @if ($teachers->isEmpty())
+            <p class="m-0 rounded-xl border border-zinc-200 bg-white p-6 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900" data-test="no-results">{{ __('No teachers found.') }}</p>
+        @elseif ($teachers->count() > 20)
+            <p class="m-0 text-sm text-zinc-500">{{ __('Showing the first :shown of :total teachers. Search to narrow the list.', ['shown' => 20, 'total' => $teachers->count()]) }}</p>
+        @endif
+
+        @foreach ($teachers->take(20) as $teacher)
+            <section class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900" data-test="teacher-card" wire:key="teacher-card-{{ $loop->index }}-{{ $teacher['name'] }}">
+                <div class="flex flex-wrap items-center gap-3 px-5 py-4">
+                    <span class="flex size-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white {{ $avatarColors[$loop->index % count($avatarColors)] }}">{{ $teacher['initials'] }}</span>
+                    <div class="flex min-w-0 flex-1 flex-col">
+                        <h2 class="m-0 truncate text-base font-bold text-zinc-900 dark:text-zinc-100">{{ $teacher['name'] }}</h2>
+                        <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ trans_choice('{1} :count Active Day|[2,*] :count Active Days', $teacher['activeDays']) }} &middot; {{ trans_choice('{1} :count Weekly Lecture|[2,*] :count Weekly Lectures', $teacher['weeklyLectures']) }}</span>
+                    </div>
                 </div>
-                <button type="button" wire:click="goToToday" data-test="date-today" class="rounded-full border border-indigo-200 bg-indigo-50 px-4 py-1.5 text-sm font-semibold text-indigo-600 transition hover:border-indigo-500">{{ __('Today') }}</button>
+
+                <div class="flex flex-wrap items-center gap-2 border-t border-zinc-200 px-5 py-3 dark:border-zinc-700" role="group" aria-label="{{ __('Filter by day') }}">
+                    <button
+                        type="button"
+                        wire:click="$set('day', '')"
+                        aria-pressed="{{ $day === '' ? 'true' : 'false' }}"
+                        data-test="teacher-day-all"
+                        class="rounded-full border px-3 py-1 text-xs font-semibold transition {{ $day === '' ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:border-indigo-600 hover:text-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300' }}"
+                    >{{ __('All') }}</button>
+                    @foreach ($teacher['classes']->pluck('day')->unique()->sort()->values() as $dayNumber)
+                        <button
+                            type="button"
+                            wire:click="$set('day', '{{ $dayNumber }}')"
+                            aria-pressed="{{ $day === (string) $dayNumber ? 'true' : 'false' }}"
+                            data-test="teacher-day-{{ $dayNumber }}"
+                            class="rounded-full border px-3 py-1 text-xs font-semibold transition {{ $day === (string) $dayNumber ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:border-indigo-600 hover:text-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300' }}"
+                        >{{ __(\App\Models\TimetableClass::DAY_NAMES[$dayNumber]) }}</button>
+                    @endforeach
+                </div>
+
+                <div class="border-t border-zinc-200 dark:border-zinc-700">
+                    @include('livewire.student.partials.class-table', ['classes' => $teacher['classes'], 'lastColumn' => 'sections'])
+                </div>
+            </section>
+        @endforeach
+    @elseif ($display === 'section')
+        @php
+            $sectionCards = $this->sectionSchedule;
+        @endphp
+
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <h1 class="m-0 text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{{ __('Section Timetable') }}</h1>
+            <div class="w-full sm:w-64">
+                <flux:select wire:model.live="selectedSection" :label="__('Section')" data-test="section-select">
+                    <flux:select.option value="">{{ __('All sections') }}</flux:select.option>
+                    @foreach ($this->sectionsList as $sectionName)
+                        <flux:select.option :value="$sectionName">{{ $sectionName }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
+        </div>
+
+        @if ($sectionCards->isEmpty())
+            <p class="m-0 rounded-xl border border-zinc-200 bg-white p-6 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900" data-test="no-results">{{ __('No sections found.') }}</p>
+        @elseif ($sectionCards->count() > 20)
+            <p class="m-0 text-sm text-zinc-500">{{ __('Showing the first :shown of :total sections. Choose a section to see one.', ['shown' => 20, 'total' => $sectionCards->count()]) }}</p>
+        @endif
+
+        @foreach ($sectionCards->take(20) as $sectionCard)
+            @php
+                $semester = preg_match('/-(\d{1,2})[A-Za-z]*$/', $sectionCard['name'], $semesterMatch) ? (int) $semesterMatch[1] : null;
+            @endphp
+            <section class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900" data-test="section-card" wire:key="section-card-{{ $loop->index }}-{{ $sectionCard['name'] }}">
+                <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <div class="flex min-w-0 flex-col">
+                        <h2 class="m-0 truncate text-base font-bold text-zinc-900 dark:text-zinc-100">{{ $sectionCard['name'] }}</h2>
+                        <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ $this->departmentName ?? __('Department') }}@if ($semester !== null) &middot; {{ __('Semester :n', ['n' => $semester]) }}@endif</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <span class="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-600/20 ring-inset">{{ trans_choice('{1} :count Active Day|[2,*] :count Active Days', $sectionCard['activeDays']) }}</span>
+                        <span class="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-500/20 ring-inset">{{ trans_choice('{1} :count Class|[2,*] :count Classes', $sectionCard['weeklyClasses']) }}</span>
+                        <span class="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-500/20 ring-inset">{{ trans_choice('{1} :count Teacher|[2,*] :count Teachers', $sectionCard['teacherCount']) }}</span>
+                    </div>
+                </div>
+
+                <div class="border-t border-zinc-200 dark:border-zinc-700">
+                    @include('livewire.student.partials.class-table', ['classes' => $sectionCard['classes'], 'lastColumn' => 'teacher'])
+                </div>
+            </section>
+        @endforeach
+    @else
+        @php
+            $results = $this->results;
+            $links = $this->quickLinks;
+            $quickActions = [
+                ['label' => __('Teacher Timetable'), 'hint' => __('Any teacher\'s week'), 'icon' => 'user-group', 'wire' => "\$set('display', 'teacher')", 'href' => null],
+                ['label' => __('Section Timetable'), 'hint' => __('Any section\'s week'), 'icon' => 'squares-2x2', 'wire' => "\$set('display', 'section')", 'href' => null],
+                ['label' => __('Room Availability'), 'hint' => __('Who is in a room'), 'icon' => 'building-office-2', 'wire' => "\$set('mode', 'room')", 'href' => null],
+                ['label' => __('Free Slots'), 'hint' => __('When a room is free'), 'icon' => 'clock', 'wire' => "\$set('mode', 'room')", 'href' => null],
+                ['label' => __('My Timetable'), 'hint' => __('Your own classes'), 'icon' => 'calendar-days', 'wire' => null, 'href' => $links['timetable']],
+                ['label' => __('Support'), 'hint' => __('Raise an application'), 'icon' => 'lifebuoy', 'wire' => null, 'href' => $links['support']],
+            ];
+            $actionClasses = 'flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 text-left no-underline shadow-sm transition hover:border-indigo-600 dark:border-zinc-700 dark:bg-zinc-900';
+            $statTiles = [
+                ['label' => __('Teachers'), 'value' => $this->stats['teachers'], 'wire' => "\$set('display', 'teacher')", 'test' => 'teachers'],
+                ['label' => __('Classes'), 'value' => $this->stats['classes'], 'wire' => null, 'test' => 'classes'],
+                ['label' => __('Rooms'), 'value' => $this->stats['rooms'], 'wire' => "\$set('mode', 'room')", 'test' => 'rooms'],
+                ['label' => __('Sections'), 'value' => $this->stats['sections'], 'wire' => "\$set('display', 'section')", 'test' => 'sections'],
+            ];
+        @endphp
+
+        <div class="flex flex-wrap items-center gap-4 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <x-superior-logo class="h-12 w-auto" />
+            <div class="flex min-w-0 flex-1 flex-col leading-tight">
+                <h1 class="m-0 text-xl font-bold text-zinc-900 dark:text-zinc-100">{{ __('SE Department Timetable') }}</h1>
+                <span class="text-sm text-zinc-500 dark:text-zinc-400">{{ __('Superior University') }}@if ($this->termLabel) &middot; {{ $this->termLabel }}@endif</span>
+            </div>
+            @if ($this->departmentName)
+                <span class="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-600/20 ring-inset dark:bg-indigo-950 dark:text-indigo-300">{{ $this->departmentName }}</span>
+            @endif
+        </div>
+
+        <div class="mx-auto flex w-full max-w-xl flex-col gap-3">
+            <div class="relative">
+                <flux:icon name="magnifying-glass" variant="mini" class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-zinc-400" />
+                <input
+                    type="search"
+                    wire:model.live.debounce.300ms="term"
+                    maxlength="100"
+                    placeholder="{{ __('Search teachers, subjects, rooms...') }}"
+                    aria-label="{{ __('Search') }}"
+                    data-test="explorer-search"
+                    class="w-full rounded-full border border-zinc-200 bg-white py-3 pr-4 pl-11 text-sm text-zinc-900 shadow-sm placeholder:text-zinc-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="{{ __('Search by') }}">
+                @foreach (['teacher' => __('Teacher'), 'subject' => __('Subject'), 'room' => __('Room'), 'section' => __('Section')] as $key => $label)
+                    <button
+                        type="button"
+                        wire:click="$set('mode', '{{ $key }}')"
+                        aria-pressed="{{ $mode === $key ? 'true' : 'false' }}"
+                        class="rounded-full border px-4 py-1 text-sm font-semibold transition {{ $mode === $key ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:border-indigo-600 hover:text-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300' }}"
+                    >{{ $label }}</button>
+                @endforeach
+            </div>
+        </div>
+
+        @if ($results === null)
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-test="quick-actions">
+                @foreach ($quickActions as $action)
+                    @if ($action['wire'] !== null)
+                        <button type="button" wire:click="{{ $action['wire'] }}" class="{{ $actionClasses }}">
+                            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400"><flux:icon :name="$action['icon']" variant="mini" class="size-5" /></span>
+                            <span class="flex min-w-0 flex-col">
+                                <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">{{ $action['label'] }}</span>
+                                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ $action['hint'] }}</span>
+                            </span>
+                        </button>
+                    @elseif ($action['href'] !== null)
+                        <a href="{{ $action['href'] }}" wire:navigate class="{{ $actionClasses }}">
+                            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400"><flux:icon :name="$action['icon']" variant="mini" class="size-5" /></span>
+                            <span class="flex min-w-0 flex-col">
+                                <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">{{ $action['label'] }}</span>
+                                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ $action['hint'] }}</span>
+                            </span>
+                        </a>
+                    @else
+                        <span class="{{ $actionClasses }} cursor-not-allowed opacity-50" aria-disabled="true" title="{{ __('Not available for your role') }}">
+                            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-400"><flux:icon :name="$action['icon']" variant="mini" class="size-5" /></span>
+                            <span class="flex min-w-0 flex-col">
+                                <span class="text-sm font-bold text-zinc-900 dark:text-zinc-100">{{ $action['label'] }}</span>
+                                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ $action['hint'] }}</span>
+                            </span>
+                        </span>
+                    @endif
+                @endforeach
             </div>
 
-            @if ($this->gridClasses->isNotEmpty())
-                @php
-                    $dayNumbers = $display === 'daily'
-                        ? [$this->dailyDay]
-                        : array_values(array_unique([...range(1, 6), ...$this->gridClasses->where('day', 7)->pluck('day')->all()]));
-                @endphp
-                @include('livewire.student.partials.week-grid', ['classes' => $this->gridClasses, 'dayNumbers' => $dayNumbers, 'weekStart' => $this->weekStart])
-            @elseif ($results !== null)
-                <p class="m-0 text-sm text-subtle" data-test="no-results">{{ __('No matches found.') }}</p>
-            @else
-                <p class="m-0 text-sm text-subtle" data-test="no-results">{{ $display === 'daily' ? __('No classes on this day.') : __('No classes in this timetable.') }}</p>
-            @endif
-        @elseif ($results === null && $this->dayOnlyClasses !== null)
-            @include('livewire.admin.timetables.partials.class-rows', ['title' => __(\App\Models\TimetableClass::DAY_NAMES[(int) $day]), 'classes' => $this->dayOnlyClasses, 'columns' => ['time', 'course', 'teacher', 'sections', 'room']])
-        @elseif ($results === null && $showAll)
-            @foreach ($this->allClasses->groupBy('day') as $dayNumber => $dayClasses)
-                @include('livewire.admin.timetables.partials.class-rows', ['title' => __(\App\Models\TimetableClass::DAY_NAMES[$dayNumber]), 'classes' => $dayClasses, 'columns' => ['time', 'course', 'teacher', 'sections', 'room']])
-            @endforeach
-        @elseif ($results === null)
-            <p class="m-0 text-sm text-subtle">{{ __('Enter a search term to see results.') }}</p>
+            <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                @foreach ($statTiles as $tile)
+                    @if ($tile['wire'] !== null)
+                        <button type="button" wire:click="{{ $tile['wire'] }}" data-test="stat-{{ $tile['test'] }}" class="flex cursor-pointer flex-col rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-sm transition hover:border-indigo-600 dark:border-zinc-700 dark:bg-zinc-900">
+                            <span class="text-2xl leading-none font-extrabold text-zinc-900 tabular-nums dark:text-zinc-100">{{ $tile['value'] }}</span>
+                            <span class="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">{{ $tile['label'] }}</span>
+                        </button>
+                    @else
+                        <div data-test="stat-{{ $tile['test'] }}" class="flex flex-col rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+                            <span class="text-2xl leading-none font-extrabold text-zinc-900 tabular-nums dark:text-zinc-100">{{ $tile['value'] }}</span>
+                            <span class="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">{{ $tile['label'] }}</span>
+                        </div>
+                    @endif
+                @endforeach
+            </div>
+
+            <p class="m-0 text-center text-sm text-zinc-500" data-test="hub-hint">{{ __('Enter a search term to see results.') }}</p>
         @else
             @if ($results['items']->isEmpty())
-                <p class="m-0 text-sm text-subtle" data-test="no-results">{{ __('No matches found.') }}</p>
+                <p class="m-0 text-sm text-zinc-500" data-test="no-results">{{ __('No matches found.') }}</p>
             @endif
 
             @if ($results['total'] > $results['items']->count())
-                <p class="m-0 text-sm text-subtle">{{ __('Showing the first :shown of :total matches. Narrow the search to see others.', ['shown' => $results['items']->count(), 'total' => $results['total']]) }}</p>
+                <p class="m-0 text-sm text-zinc-500">{{ __('Showing the first :shown of :total matches. Narrow the search to see others.', ['shown' => $results['items']->count(), 'total' => $results['total']]) }}</p>
             @endif
 
             @foreach ($results['items'] as $item)
@@ -177,104 +263,7 @@
                 </x-panel>
             @endforeach
         @endif
-        </div>
-
-        <aside class="flex min-w-0 flex-col gap-5" data-test="explorer-sidebar">
-            @php
-                $dotColors = ['bg-emerald-500', 'bg-indigo-500', 'bg-orange-500', 'bg-blue-500', 'bg-pink-500', 'bg-teal-500'];
-                $links = $this->quickLinks;
-                $quickActions = [
-                    ['label' => __('My Timetable'), 'icon' => 'calendar-days', 'href' => $links['timetable'], 'wire' => null],
-                    ['label' => __('Check Rooms'), 'icon' => 'building-office-2', 'href' => null, 'wire' => "\$set('mode', 'room')"],
-                    ['label' => __('Find Teacher'), 'icon' => 'user-group', 'href' => null, 'wire' => "\$set('mode', 'teacher')"],
-                    ['label' => __('Free Slots'), 'icon' => 'clock', 'href' => null, 'wire' => 'showFreeSlots'],
-                    ['label' => __('Support'), 'icon' => 'lifebuoy', 'href' => $links['support'], 'wire' => null],
-                ];
-                $actionClasses = 'flex flex-col items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-1 py-3 text-center text-xs font-semibold text-zinc-700 no-underline transition hover:border-indigo-500 hover:text-indigo-600';
-            @endphp
-
-            <section class="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm" data-test="upcoming-classes">
-                <div class="mb-3 flex items-center justify-between gap-2">
-                    <h2 class="m-0 text-sm font-bold text-zinc-900">{{ $this->showsOwnClasses ? __('My Upcoming Classes') : __('Upcoming Classes') }}</h2>
-                    @if ($links['timetable'])
-                        <a href="{{ $links['timetable'] }}" wire:navigate class="text-xs font-semibold text-indigo-600 no-underline hover:underline">{{ __('View All') }}</a>
-                    @endif
-                </div>
-                @forelse ($this->upcoming as $entry)
-                    @php
-                        $upcomingClass = $entry['class'];
-                    @endphp
-                    <div class="flex items-center gap-3 border-t border-zinc-100 py-2.5 first:border-t-0" wire:key="upcoming-{{ $upcomingClass->id }}-{{ $entry['daysAhead'] }}">
-                        <span class="size-2.5 shrink-0 rounded-full {{ $dotColors[$upcomingClass->paletteIndex(count($dotColors))] }}"></span>
-                        <div class="flex min-w-0 flex-1 flex-col">
-                            <span class="truncate text-sm font-bold text-zinc-900" title="{{ $upcomingClass->course }}">{{ $upcomingClass->baseCourseName() }}</span>
-                            <span class="truncate text-xs text-zinc-500">
-                                @if ($entry['daysAhead'] > 0)
-                                    {{ $entry['daysAhead'] === 1 ? __('Tomorrow') : __($upcomingClass->dayName()) }} &middot;
-                                @endif
-                                {{ $upcomingClass->type?->label() }}{{ $upcomingClass->type !== null ? ' · ' : '' }}{{ $upcomingClass->timeLabel() }}
-                            </span>
-                        </div>
-                        @if ($upcomingClass->room)
-                            <span class="max-w-24 shrink-0 truncate rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-600" title="{{ $upcomingClass->room }}">{{ $upcomingClass->room }}</span>
-                        @endif
-                    </div>
-                @empty
-                    <p class="m-0 text-sm text-zinc-500" data-test="no-upcoming">{{ __('No upcoming classes this week.') }}</p>
-                @endforelse
-            </section>
-
-            <section class="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm" data-test="quick-actions">
-                <h2 class="m-0 mb-3 text-sm font-bold text-zinc-900">{{ __('Quick Actions') }}</h2>
-                <div class="grid grid-cols-3 gap-2">
-                    @foreach ($quickActions as $action)
-                        @if ($action['wire'] !== null)
-                            <button type="button" wire:click="{{ $action['wire'] }}" class="{{ $actionClasses }}">
-                                <flux:icon :name="$action['icon']" variant="mini" class="size-5 text-indigo-600" />
-                                {{ $action['label'] }}
-                            </button>
-                        @elseif ($action['href'] !== null)
-                            <a href="{{ $action['href'] }}" wire:navigate class="{{ $actionClasses }}">
-                                <flux:icon :name="$action['icon']" variant="mini" class="size-5 text-indigo-600" />
-                                {{ $action['label'] }}
-                            </a>
-                        @else
-                            <span class="{{ str_replace(['hover:border-indigo-500', 'hover:text-indigo-600', 'bg-white'], ['', '', 'bg-zinc-50'], $actionClasses) }} cursor-not-allowed opacity-50" aria-disabled="true" title="{{ __('Not available for your role') }}">
-                                <flux:icon :name="$action['icon']" variant="mini" class="size-5 text-zinc-400" />
-                                {{ $action['label'] }}
-                            </span>
-                        @endif
-                    @endforeach
-                </div>
-            </section>
-
-            <section class="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm" data-test="faculty-directory">
-                <div class="mb-3 flex items-center justify-between gap-2">
-                    <h2 class="m-0 text-sm font-bold text-zinc-900">{{ __('Faculty Directory') }}</h2>
-                    <button type="button" wire:click="$set('mode', 'teacher')" class="text-xs font-semibold text-indigo-600 hover:underline">{{ __('See All') }}</button>
-                </div>
-                @forelse ($this->busiestTeachers as $teacher)
-                    @php
-                        $initials = \Illuminate\Support\Str::of($teacher['name'])
-                            ->replaceMatches('/^(mr|mrs|ms|miss|dr|prof|engr)\.?\s*/i', '')
-                            ->explode(' ')->filter()->take(2)
-                            ->map(fn ($word) => mb_strtoupper(mb_substr($word, 0, 1)))->implode('');
-                    @endphp
-                    <button type="button" wire:click='searchTeacher(@js($teacher['name']))' class="flex w-full items-center gap-3 border-t border-zinc-100 py-2.5 text-left first:border-t-0 hover:opacity-80" wire:key="faculty-{{ $loop->index }}">
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 to-violet-600 text-xs font-bold text-white">{{ $initials }}</span>
-                        <span class="flex min-w-0 flex-1 flex-col">
-                            <span class="truncate text-sm font-bold text-zinc-900">{{ $teacher['name'] }}</span>
-                            @if ($this->departmentName)
-                                <span class="truncate text-xs text-zinc-500">{{ $this->departmentName }}</span>
-                            @endif
-                        </span>
-                        <span class="shrink-0 text-xs font-semibold text-zinc-600">{{ trans_choice('{1} :count class|[2,*] :count classes', $teacher['total']) }}</span>
-                    </button>
-                @empty
-                    <p class="m-0 text-sm text-zinc-500">{{ __('No teachers in this timetable.') }}</p>
-                @endforelse
-            </section>
-        </aside>
-        </div>
     @endif
+
+    <p class="m-0 border-t border-zinc-200 pt-4 text-center text-xs text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">{{ __('Superior University') }} &middot; {{ __('SE Department') }} &middot; {{ __('Timetable Explorer') }}</p>
 </div>

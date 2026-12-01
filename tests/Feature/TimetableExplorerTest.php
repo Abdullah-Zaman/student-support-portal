@@ -7,7 +7,6 @@ use App\Models\Department;
 use App\Models\Student;
 use App\Models\TimetableClass;
 use App\Models\TimetableVersion;
-use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -66,7 +65,7 @@ test('the department explorer page opens for every signed-in role and shows thei
         'super' => createSuperAdmin(),
     };
 
-    $this->actingAs($user)->get(route('student.timetable.explorer'))->assertOk()->assertSee('Welcome back!');
+    $this->actingAs($user)->get(route('student.timetable.explorer'))->assertOk()->assertSee('SE Department Timetable');
     Livewire::actingAs($user)->test(StudentExplorer::class)->assertOk();
 
     if ($who !== 'super') {
@@ -75,52 +74,69 @@ test('the department explorer page opens for every signed-in role and shows thei
     }
 })->with(['student', 'admin', 'hod', 'dean', 'super']);
 
-test('the explorer shows a weekly grid by default and can switch to daily and list views', function () {
+test('the explorer opens on the hub and switches between the hub, teacher and section views', function () {
     seedTimetable($this->version);
-    $student = createStudentUser($this->department);
 
-    $component = Livewire::actingAs($student)->test(StudentExplorer::class)
-        ->assertSet('display', 'weekly')
-        ->assertSeeHtml('data-test="week-grid"')
-        ->assertDontSee('Enter a search term')
-        ->assertSee('Databases')
-        ->assertSee('Operating Systems');
-
-    expect($component->get('gridClasses'))->toHaveCount(4);
-
-    $component->set('mode', 'teacher')->set('term', 'ali')
-        ->assertSeeHtml('data-test="week-grid"')
-        ->assertSee('Operating Systems')
-        ->assertSee('Lecture Room # 22')
-        ->assertSee('Sat');
-
-    expect($component->get('gridClasses'))->toHaveCount(2);
-
-    $component->set('display', 'daily')->set('day', '1')
-        ->assertSeeHtml('data-test="week-grid"')
-        ->assertDontSee('Sat')
-        ->assertSee('Operating Systems');
-
-    $component->set('display', 'list')
-        ->assertDontSeeHtml('data-test="week-grid"')
-        ->assertSee('Classes per week');
-
-    $component->set('display', 'nonsense')->assertSet('display', 'weekly');
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->assertSet('display', 'hub')
+        ->assertSeeHtml('data-test="hub-hint"')
+        ->set('display', 'teacher')
+        ->assertSeeHtml('data-test="teacher-card"')
+        ->assertSee('Mr. Ali Khan')
+        ->set('display', 'section')
+        ->assertSeeHtml('data-test="section-card"')
+        ->assertSee('BSSE-5B')
+        ->set('display', 'nonsense')
+        ->assertSet('display', 'hub');
 });
 
-test('the weekly grid draws a current time line in today\'s column', function () {
-    $this->travelTo(now()->startOfWeek()->setTime(10, 15));
+test('teacher schedules list each individual teacher with their week, A to Z', function () {
+    seedTimetable($this->version);
+    addClass($this->version, ['day' => 4, 'starts_at' => '08:00', 'ends_at' => '09:20', 'course' => 'Team Course', 'teacher' => 'Ms. Sara, Mr.Zed']);
+
+    $component = Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class);
+    $teachers = $component->get('teacherSchedules');
+
+    expect($teachers->pluck('name')->all())->toBe(['Mr. Ali Khan', 'Mr. Zed', 'Ms. Sara']);
+
+    $ali = $teachers->firstWhere('name', 'Mr. Ali Khan');
+    $sara = $teachers->firstWhere('name', 'Ms. Sara');
+
+    expect($ali['initials'])->toBe('AK')
+        ->and($ali['weeklyLectures'])->toBe(2)
+        ->and($ali['activeDays'])->toBe(1)
+        ->and($sara['weeklyLectures'])->toBe(3)
+        ->and($sara['activeDays'])->toBe(3)
+        ->and($sara['classes']->pluck('day')->all())->toBe([2, 3, 4]);
+
+    $component->set('mode', 'teacher')->set('term', 'sara');
+    expect($component->get('teacherSchedules')->pluck('name')->all())->toBe(['Ms. Sara']);
+
+    $component->set('day', '4');
+    expect($component->get('teacherSchedules')->first()['weeklyLectures'])->toBe(1);
+
+    $component->set('day', '')->set('mode', 'room')->set('term', 'sara');
+    expect($component->get('teacherSchedules'))->toHaveCount(3);
+});
+
+test('the section schedule groups classes by section and can be narrowed', function () {
     seedTimetable($this->version);
 
-    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
-        ->set('mode', 'teacher')->set('term', 'ali')
-        ->assertSeeHtml('data-test="now-line"');
+    $component = Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class);
+    $sections = $component->get('sectionSchedule');
 
-    $this->travelTo(now()->startOfWeek()->addDays(2)->setTime(20, 0));
+    expect($sections->pluck('name')->all())->toBe(['BSSE-3A', 'BSSE-5B'])
+        ->and($component->get('sectionsList'))->toBe(['BSSE-3A', 'BSSE-5B'])
+        ->and($sections->firstWhere('name', 'BSSE-3A'))->toMatchArray(['weeklyClasses' => 2, 'activeDays' => 1, 'teacherCount' => 1])
+        ->and($sections->firstWhere('name', 'BSSE-5B'))->toMatchArray(['weeklyClasses' => 2, 'activeDays' => 2, 'teacherCount' => 1]);
 
-    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
-        ->set('mode', 'teacher')->set('term', 'ali')
-        ->assertDontSeeHtml('data-test="now-line"');
+    $component->call('selectSection', 'bsse-5b')
+        ->assertSet('display', 'section');
+
+    expect($component->get('sectionSchedule')->pluck('name')->all())->toBe(['BSSE-5B']);
+
+    $component->set('day', '2');
+    expect($component->get('sectionSchedule')->first()['weeklyClasses'])->toBe(1);
 });
 
 test('the sidebar lists the next three classes, running one included', function () {
@@ -134,8 +150,7 @@ test('the sidebar lists the next three classes, running one included', function 
     Livewire::actingAs(createAdminOfficer($this->department))->test(StudentExplorer::class)
         ->tap(fn ($component) => expect($component->get('upcoming')->map(fn ($entry) => $entry['class']->course)->all())
             ->toBe(['Running Class (Lab)', 'Later Today', 'Tomorrow Class']))
-        ->assertSee('Upcoming Classes')
-        ->assertSee('Tomorrow');
+        ->assertOk();
 });
 
 test('a student with a section sees only their own upcoming classes', function () {
@@ -146,20 +161,74 @@ test('a student with a section sees only their own upcoming classes', function (
     $student->student->update(['section' => 'BSSE-5B']);
 
     Livewire::actingAs($student)->test(StudentExplorer::class)
-        ->tap(fn ($component) => expect($component->get('upcoming')->map(fn ($entry) => $entry['class']->course)->all())->toBe(['Mine']))
-        ->assertSee('My Upcoming Classes');
+        ->tap(fn ($component) => expect($component->get('upcoming')->map(fn ($entry) => $entry['class']->course)->all())->toBe(['Mine'])
+            ->and($component->get('showsOwnClasses'))->toBeTrue());
+});
+
+test('the hub shows the header, the term from the file name and the quick action cards', function () {
+    seedTimetable($this->version);
+    $this->version->update(['original_name' => 'Timetable_SE_Department_Fall-26.xlsx']);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->assertSee('SE Department Timetable')
+        ->assertSee('Superior University')
+        ->assertSee('Fall 2026')
+        ->assertSee($this->department->name)
+        ->assertSeeHtml('data-test="quick-actions"')
+        ->assertSee('Room Availability')
+        ->assertSee('Section Timetable')
+        ->assertSeeHtml('data-test="stat-sections"')
+        ->assertSee('Timetable Explorer')
+        ->set('term', 'databases')->set('mode', 'subject')
+        ->assertDontSeeHtml('data-test="quick-actions"')
+        ->assertSee('Databases');
+});
+
+test('the teacher view shows cards with day tabs and always searches teachers', function () {
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->set('mode', 'room')
+        ->set('display', 'teacher')
+        ->assertSet('mode', 'teacher')
+        ->assertSeeHtml('data-test="teacher-card"')
+        ->assertSeeHtml('data-test="teacher-day-all"')
+        ->assertSeeHtml('data-test="teacher-day-3"')
+        ->assertSee('Mr. Ali Khan')
+        ->set('term', 'sara')
+        ->assertSee('Ms. Sara')
+        ->assertDontSee('Mr. Ali Khan')
+        ->set('day', '2')
+        ->assertSeeHtml('data-test="teacher-day-2"')
+        ->assertDontSeeHtml('data-test="teacher-day-3"')
+        ->set('term', 'zzz')
+        ->assertSee('No teachers found.');
+});
+
+test('the section view shows cards with the semester and the instructor column', function () {
+    seedTimetable($this->version);
+
+    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
+        ->set('display', 'section')
+        ->assertSeeHtml('data-test="section-card"')
+        ->assertSee('BSSE-5B')
+        ->assertSee('Semester 5')
+        ->assertSee('Instructor')
+        ->set('selectedSection', 'BSSE-3A')
+        ->tap(fn ($component) => expect($component->get('sectionSchedule')->pluck('name')->all())->toBe(['BSSE-3A']))
+        ->set('selectedSection', 'BSSE-9Z')
+        ->assertSee('No sections found.');
 });
 
 test('the faculty directory shows the busiest teachers and a click searches for them', function () {
     seedTimetable($this->version);
 
     Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
-        ->assertSeeHtml('data-test="faculty-directory"')
         ->tap(fn ($component) => expect($component->get('busiestTeachers')->pluck('name')->all())->toBe(['Mr. Ali Khan', 'Ms. Sara']))
-        ->assertSee('AK')
         ->call('searchTeacher', 'Ms. Sara')
         ->assertSet('mode', 'teacher')
         ->assertSet('term', 'Ms. Sara')
+        ->assertSet('display', 'teacher')
         ->assertSee('Databases');
 });
 
@@ -168,9 +237,9 @@ test('quick actions switch the search and link by role', function () {
 
     Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
         ->assertSeeHtml('data-test="quick-actions"')
-        ->call('showFreeSlots')
-        ->assertSet('mode', 'room')
-        ->assertSet('display', 'list')
+        ->set('display', 'section')
+        ->set('mode', 'room')
+        ->assertSet('display', 'hub')
         ->tap(fn ($component) => expect($component->get('quickLinks'))->toBe([
             'timetable' => route('student.timetable'),
             'support' => route('student.applications.create'),
@@ -188,78 +257,14 @@ test('the quick actions have no counseling button', function () {
         ->assertDontSee('Counseling');
 });
 
-test('the daily grid shows the whole day by default and a search filters it', function () {
-    $this->travelTo(Carbon::parse('2026-12-02 10:00:00'));
-    seedTimetable($this->version);
-
-    $component = Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
-        ->set('display', 'daily')
-        ->assertSee('Wednesday, 2 Dec 2026')
-        ->assertSee('Databases');
-
-    expect($component->get('gridClasses')->pluck('course')->all())->toBe(['Databases']);
-
-    $component->set('term', 'nobody')->assertSee('No matches found.');
-});
-
-test('the grid draws every match of a search, not just the first ten', function () {
-    foreach (range(1, 12) as $number) {
-        addClass($this->version, ['day' => 1, 'starts_at' => '08:00', 'room' => "Room $number", 'course' => "Course $number", 'teacher' => "Mr. Teacher $number"]);
-    }
-
-    $component = Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
-        ->set('mode', 'teacher')->set('term', 'teacher');
-
-    expect($component->get('results')['items'])->toHaveCount(10)
-        ->and($component->get('gridClasses'))->toHaveCount(12);
-});
-
-test('the weekly date bar moves by weeks, shows the range and returns to today', function () {
-    $this->travelTo(Carbon::parse('2026-12-02 10:00:00'));
+test('an invalid day is dropped and the search term is capped', function () {
     seedTimetable($this->version);
 
     Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
-        ->set('term', 'ali')
-        ->assertSee('30 Nov – 6 Dec, 2026')
-        ->assertSee('Mon')
-        ->assertSeeHtml('aria-current="date"')
-        ->call('next')->assertSee('7 Dec – 13 Dec, 2026')->assertDontSeeHtml('aria-current="date"')->assertDontSeeHtml('data-test="now-line"')
-        ->call('previous')->call('previous')->assertSee('23 Nov – 29 Nov, 2026')
-        ->call('goToToday')->assertSet('offset', 0)->assertSee('30 Nov – 6 Dec, 2026');
-
-    $this->travelTo(Carbon::parse('2026-12-30 10:00:00'));
-
-    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
-        ->assertSee('28 Dec 2026 – 3 Jan 2027');
-});
-
-test('the daily date bar moves by days and a day pill jumps within the shown week', function () {
-    $this->travelTo(Carbon::parse('2026-12-02 10:00:00'));
-    seedTimetable($this->version);
-
-    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
-        ->set('display', 'daily')
-        ->assertSee('Wednesday, 2 Dec 2026')
-        ->call('next')->assertSee('Thursday, 3 Dec 2026')
-        ->set('day', '1')->assertSee('Monday, 30 Nov 2026')
-        ->call('next')->assertSet('day', '')->assertSee('Tuesday, 1 Dec 2026')
-        ->call('goToToday')->assertSee('Wednesday, 2 Dec 2026')
-        ->set('display', 'weekly')->assertSet('offset', 0);
-});
-
-test('the stat tiles drive the search mode and the all classes list', function () {
-    seedTimetable($this->version);
-
-    Livewire::actingAs(createStudentUser($this->department))->test(StudentExplorer::class)
-        ->assertSeeHtml('data-test="stat-teachers"')
-        ->call('showAllClasses')
-        ->assertSet('display', 'list')
-        ->assertSet('showAll', true)
-        ->assertSee('Operating Systems (Theory)')
-        ->assertSee('Databases')
-        ->set('term', 'sara')
-        ->assertSet('showAll', false)
-        ->tap(fn ($component) => expect($component->get('results')['items']->pluck('name')->all())->toBe(['Ms. Sara']));
+        ->set('day', '99')->assertSet('day', '')
+        ->set('day', '2')->assertSet('day', '2')
+        ->set('display', 'teacher')->assertSet('day', '')
+        ->set('term', str_repeat('a', 150))->tap(fn ($component) => expect(strlen($component->get('term')))->toBe(100));
 });
 
 test('guests cannot open the department explorer page', function () {
