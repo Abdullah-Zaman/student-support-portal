@@ -16,7 +16,7 @@ Schedule::command('monitoring:housekeeping')->hourly()->withoutOverlapping();
 Schedule::command('monitoring:heartbeat')->everyMinute();
 Schedule::command('monitoring:check')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('monitoring:notify')->everyMinute()->withoutOverlapping();
-Schedule::command('monitoring:notify --summary')->dailyAt((string) config('monitoring.email.summary_time', '08:00'))->withoutOverlapping();
+Schedule::command('monitoring:notify --summary')->dailyAt((string) config('monitoring.email.summary_time', '20:00'))->timezone('Asia/Karachi')->withoutOverlapping();
 
 Schedule::command('backup:run')->dailyAt('02:00')->timezone('Asia/Karachi')->withoutOverlapping()
     ->when(fn () => OffsiteBackup::isConfigured())

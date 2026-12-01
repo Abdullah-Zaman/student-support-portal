@@ -22,7 +22,7 @@ use Throwable;
  *  - warning: the same alert at most once a day;
  *  - summary-only types (CSP reports, browser errors, open support
  *    requests, Insights rebuild results) and everything still open: the
- *    8 AM daily summary.
+ *    8 PM daily summary.
  */
 class AlertMailer
 {
@@ -174,20 +174,20 @@ class AlertMailer
     }
 
     /**
-     * Active Super Admins, or the fallback address from the environment.
+     * The address in MONITORING_ALERT_EMAIL when set, otherwise the active Super Admins.
      *
      * @return Collection<int, User>|AnonymousNotifiable|null
      */
     private static function recipients(): Collection|AnonymousNotifiable|null
     {
-        $admins = User::query()->role(RoleName::SuperAdmin->value)->where('status', UserStatus::Active)->get();
+        $configured = config('monitoring.recipients_fallback');
 
-        if ($admins->isNotEmpty()) {
-            return $admins;
+        if (is_string($configured) && $configured !== '') {
+            return Notification::route('mail', $configured);
         }
 
-        $fallback = config('monitoring.recipients_fallback');
+        $admins = User::query()->role(RoleName::SuperAdmin->value)->where('status', UserStatus::Active)->get();
 
-        return is_string($fallback) && $fallback !== '' ? Notification::route('mail', $fallback) : null;
+        return $admins->isNotEmpty() ? $admins : null;
     }
 }

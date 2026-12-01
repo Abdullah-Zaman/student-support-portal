@@ -245,6 +245,8 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
     ->group(function () {
         Route::get('dashboard', SuperAdminDashboardController::class)->name('dashboard');
 
+        Route::redirect('settings', '/super-admin/dashboard');
+
         /*
          * Super Admin monitors the system, not individual applications.
          * Every path under /super-admin/applications answers 403.

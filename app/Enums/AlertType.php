@@ -7,7 +7,7 @@ namespace App\Enums;
  * the five-minute checks, which resolve it when the condition clears; every
  * other type is an event stream that resolves itself after a quiet period.
  * A "summary only" type is never emailed on its own, only listed in the
- * 8 AM daily summary.
+ * 8 PM daily summary.
  */
 enum AlertType: string
 {

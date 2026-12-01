@@ -17,7 +17,7 @@ return [
     'email' => [
         'critical_cooldown_minutes' => 60,
         'warning_cooldown_minutes' => 1440,
-        'summary_time' => '08:00',
+        'summary_time' => '20:00',
     ],
 
     'retention' => [
