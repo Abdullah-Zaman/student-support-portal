@@ -17,9 +17,14 @@ class ApplicationRejected extends ApplicationStudentNotification
         parent::__construct($application);
     }
 
-    protected function subject(): string
+    protected function statusTone(): string
     {
-        return __('Application rejected');
+        return 'red';
+    }
+
+    protected function statusLabel(): string
+    {
+        return __('Rejected');
     }
 
     protected function message(): string

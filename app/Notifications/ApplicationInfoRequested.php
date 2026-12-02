@@ -18,11 +18,16 @@ class ApplicationInfoRequested extends ApplicationStudentNotification
         parent::__construct($application);
     }
 
-    protected function subject(): string
+    protected function statusTone(): string
+    {
+        return 'amber';
+    }
+
+    protected function statusLabel(): string
     {
         return $this->requestType === MessageType::DocumentRequest
-            ? __('Document requested')
-            : __('Information requested');
+            ? __('Document Required')
+            : __('Information Required');
     }
 
     protected function message(): string

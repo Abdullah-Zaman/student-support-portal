@@ -232,27 +232,29 @@ test('an active student gets both database and mail channels', function () {
     expect($notification->via($student))->toBe(['database', 'mail']);
 });
 
-test('a student notification mail is branded with the subject prefix, no reply-to and a button to the application', function () {
+test('a student notification mail has a status subject, no reply-to and a button to the application', function () {
     $department = Department::factory()->create();
     $student = createStudentUser($department);
     $application = createApplicationInDepartment($department, $student);
+    $application->update(['application_no' => 'SE-2026-000007']);
 
     $mail = (new ApplicationClosed($application))->toMail($student);
 
-    expect($mail->subject)->toBe(config('mail.subject_prefix').' '.__('Application closed'));
+    expect($mail->subject)->toBe('Application SE-2026-000007 — Closed');
     expect($mail->replyTo)->toBeEmpty();
+    expect($mail->actionText)->toBe('View Application');
     expect($mail->actionUrl)->toBe(route('student.applications.show', $application));
-    expect($mail->outroLines)->toContain('Superior University, SE Department. This is an automated email, please do not reply. For any query, log in to the portal.');
 });
 
-test('the branded mail layout actually renders, with the logo and a view-application button', function () {
+test('the branded mail layout actually renders, with the indigo header, button and footer', function () {
     $department = Department::factory()->create();
     $student = createStudentUser($department);
     $application = createApplicationInDepartment($department, $student);
 
     $html = (string) (new ApplicationClosed($application))->toMail($student)->render();
 
-    expect($html)->toContain('superior-logo-white.png');
-    expect($html)->toContain(__('View application'));
+    expect($html)->toContain('Superior University', 'Software Engineering Department', 'background-color: #4F46E5');
+    expect($html)->toContain('View Application');
+    expect($html)->toContain('This is an automated notification. Please do not reply to this email.');
     expect($html)->toContain(route('student.applications.show', $application));
 });

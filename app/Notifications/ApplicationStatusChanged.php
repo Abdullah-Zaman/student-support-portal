@@ -19,9 +19,20 @@ class ApplicationStatusChanged extends ApplicationStudentNotification
         parent::__construct($application);
     }
 
-    protected function subject(): string
+    protected function statusTone(): string
     {
-        return __('Status updated');
+        return match ($this->to) {
+            ApplicationStatus::UnderReview, ApplicationStatus::InfoRequired => 'amber',
+            ApplicationStatus::InProgress => 'purple',
+            ApplicationStatus::Resolved => 'green',
+            ApplicationStatus::Rejected => 'red',
+            default => 'gray',
+        };
+    }
+
+    protected function statusLabel(): string
+    {
+        return Str::headline($this->to->value);
     }
 
     protected function message(): string

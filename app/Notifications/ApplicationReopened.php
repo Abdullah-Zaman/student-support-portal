@@ -17,9 +17,14 @@ class ApplicationReopened extends ApplicationStudentNotification
         parent::__construct($application);
     }
 
-    protected function subject(): string
+    protected function statusTone(): string
     {
-        return __('Application reopened');
+        return 'amber';
+    }
+
+    protected function statusLabel(): string
+    {
+        return __('Under Review');
     }
 
     protected function message(): string

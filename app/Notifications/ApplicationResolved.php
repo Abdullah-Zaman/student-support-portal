@@ -17,9 +17,14 @@ class ApplicationResolved extends ApplicationStudentNotification
         parent::__construct($application);
     }
 
-    protected function subject(): string
+    protected function statusTone(): string
     {
-        return __('Application resolved');
+        return 'green';
+    }
+
+    protected function statusLabel(): string
+    {
+        return __('Resolved');
     }
 
     protected function message(): string

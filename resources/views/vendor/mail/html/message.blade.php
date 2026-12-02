@@ -3,7 +3,7 @@
 {{-- Header --}}
 <x-slot:header>
 <x-mail::header :url="config('app.url')">
-<img src="{{ $logo ?? asset(\App\Support\MailLogo::PATH) }}" class="logo" alt="{{ config('app.name') }}" height="40" style="height: 40px; width: auto;">
+<span class="header-title">Superior University</span><br><span class="header-subtitle">Software Engineering Department</span>
 </x-mail::header>
 </x-slot:header>
 
@@ -22,7 +22,9 @@
 {{-- Footer --}}
 <x-slot:footer>
 <x-mail::footer>
-© {{ date('Y') }} {{ __('SE Department, Superior University') }}
+{{ __('Superior University — Software Engineering Department') }}
+
+{{ __('This is an automated notification. Please do not reply to this email.') }}
 </x-mail::footer>
 </x-slot:footer>
 </x-mail::layout>

@@ -7,13 +7,13 @@ use App\Enums\StudentEmailType;
 use App\Enums\UserStatus;
 use App\Models\Application;
 use App\Models\User;
-use App\Support\BrandedMailMessage;
 use App\Support\Mail\StudentMail;
 use App\Support\StudentEmailSettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Str;
 
 /**
  * Shared shape for every notification sent to a student about their own
@@ -46,19 +46,23 @@ abstract class ApplicationStudentNotification extends Notification implements Sh
     {
         $message = (new MailMessage)
             ->markdown('notifications::email', [
+                'firstName' => Str::of($notifiable->name)->squish()->title()->before(' ')->toString(),
+                'statusLabel' => $this->statusLabel(),
+                'statusTone' => $this->statusTone(),
                 'applicationNo' => $this->application->application_no,
                 'applicationSubject' => $this->application->subject,
                 'adminMessage' => $this->adminMessage(),
             ])
-            ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
-            ->line($this->message())
-            ->action(__('View application'), route('student.applications.show', $this->application));
+            ->action(__('View Application'), route('student.applications.show', $this->application));
 
         foreach ($this->extraLines() as $line) {
             $message->line($line);
         }
 
-        return StudentMail::route(BrandedMailMessage::finalize($message, $this->subject()), $notifiable);
+        return StudentMail::route(
+            $message->subject(__('Application :number — :status', ['number' => $this->application->application_no, 'status' => $this->statusLabel()])),
+            $notifiable,
+        );
     }
 
     /**
@@ -77,7 +81,18 @@ abstract class ApplicationStudentNotification extends Notification implements Sh
 
     abstract public function emailType(): StudentEmailType;
 
-    abstract protected function subject(): string;
+    /**
+     * The status name shown in the subject and in the badge of the mail.
+     */
+    abstract protected function statusLabel(): string;
+
+    /**
+     * The badge colour: gray, amber, blue, green, red or purple.
+     */
+    protected function statusTone(): string
+    {
+        return 'gray';
+    }
 
     abstract protected function message(): string;
 

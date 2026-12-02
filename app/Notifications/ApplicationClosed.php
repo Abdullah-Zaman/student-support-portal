@@ -17,9 +17,9 @@ class ApplicationClosed extends ApplicationStudentNotification
         parent::__construct($application);
     }
 
-    protected function subject(): string
+    protected function statusLabel(): string
     {
-        return __('Application closed');
+        return __('Closed');
     }
 
     protected function message(): string

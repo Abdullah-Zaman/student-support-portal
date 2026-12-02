@@ -17,9 +17,14 @@ class AdminMessageReceived extends ApplicationStudentNotification
         parent::__construct($application);
     }
 
-    protected function subject(): string
+    protected function statusTone(): string
     {
-        return __('New message');
+        return 'blue';
+    }
+
+    protected function statusLabel(): string
+    {
+        return __('New Message');
     }
 
     protected function message(): string

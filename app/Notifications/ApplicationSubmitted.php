@@ -11,9 +11,9 @@ class ApplicationSubmitted extends ApplicationStudentNotification
         return StudentEmailType::ApplicationSubmitted;
     }
 
-    protected function subject(): string
+    protected function statusLabel(): string
     {
-        return __('Application submitted');
+        return __('Submitted');
     }
 
     protected function message(): string

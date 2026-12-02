@@ -1,6 +1,9 @@
-<x-mail::message :logo="\App\Support\MailLogo::src($message ?? null)">
-{{-- Greeting --}}
-@if (! empty($greeting))
+<x-mail::message>
+{{-- Greeting, or the one-line status update of a student notification --}}
+@if (isset($statusLabel))
+<x-mail::status-line :name="$firstName" :number="$applicationNo" :label="$statusLabel" :tone="$statusTone" />
+
+@elseif (! empty($greeting))
 # {{ $greeting }}
 @else
 @if ($level === 'error')
@@ -11,10 +14,12 @@
 @endif
 
 {{-- Intro Lines --}}
+@unless (isset($statusLabel))
 @foreach ($introLines as $line)
 {{ $line }}
 
 @endforeach
+@endunless
 
 {{-- Application number with its subject underneath --}}
 @isset($applicationNo)
@@ -48,7 +53,7 @@
 {{-- Salutation --}}
 @if (! empty($salutation))
 {{ $salutation }}
-@else
+@elseif (! isset($statusLabel))
 @lang('Regards,')<br>
 {{ config('app.name') }}
 @endif
