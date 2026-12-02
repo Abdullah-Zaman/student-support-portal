@@ -2,6 +2,7 @@
 
 use App\Enums\EmailLogStatus;
 use App\Listeners\RecordEmailLog;
+use App\Livewire\Admin\Applications\Show as ShowApplication;
 use App\Livewire\Admin\EmailLog\Index;
 use App\Models\Application;
 use App\Models\ApplicationCategory;
@@ -279,4 +280,66 @@ test('when a student moves department their emails follow them', function () {
 
     Livewire::actingAs($this->admin)->test(Index::class)->assertDontSee('Moving student email');
     Livewire::actingAs($newAdmin)->test(Index::class)->assertSee('Moving student email');
+});
+
+test('an Admin Officer gets an Open button to the application, the Super Admin does not', function () {
+    $student = createStudentUser($this->department);
+    $application = Application::factory()->create([
+        'student_id' => $student->student->id,
+        'department_id' => $this->department->id,
+        'category_id' => ApplicationCategory::factory()->create(['department_id' => $this->department->id])->id,
+    ]);
+    emailLogFor($student, ['application_id' => $application->id]);
+    emailLogFor($student);
+
+    $url = route('admin.applications.show', $application);
+
+    Livewire::actingAs($this->admin)->test(Index::class)
+        ->assertSeeHtml('href="'.$url.'"')
+        ->assertSeeText('Open');
+
+    Livewire::actingAs(createSuperAdmin())->test(Index::class)
+        ->assertDontSeeHtml('href="'.$url.'"')
+        ->assertDontSeeText('Open');
+});
+
+test('the application page lists its emails in an Email History panel', function () {
+    $student = createStudentUser($this->department);
+    $application = Application::factory()->create([
+        'student_id' => $student->student->id,
+        'department_id' => $this->department->id,
+        'category_id' => ApplicationCategory::factory()->create(['department_id' => $this->department->id])->id,
+    ]);
+    $otherApplication = Application::factory()->create([
+        'student_id' => $student->student->id,
+        'department_id' => $this->department->id,
+        'category_id' => $application->category_id,
+    ]);
+
+    emailLogFor($student, ['application_id' => $application->id, 'subject' => 'Application X — Resolved']);
+    EmailLog::factory()->failed('x')->create(['user_id' => $student->id, 'application_id' => $application->id, 'subject' => 'Application X — Failed one']);
+    EmailLog::factory()->queued()->create(['user_id' => $student->id, 'application_id' => $application->id, 'subject' => 'Application X — Queued one']);
+    emailLogFor($student, ['application_id' => $application->id, 'subject' => 'Hidden one', 'hidden_at' => now()]);
+    emailLogFor($student, ['application_id' => $otherApplication->id, 'subject' => 'Belongs elsewhere']);
+
+    Livewire::actingAs($this->admin)->test(ShowApplication::class, ['application' => $application])
+        ->assertSee('Email History')
+        ->assertSee('Application X — Resolved')
+        ->assertSee('Application X — Failed one')
+        ->assertSee('Application X — Queued one')
+        ->assertDontSee('Hidden one')
+        ->assertDontSee('Belongs elsewhere')
+        ->assertDontSee('No emails sent yet');
+});
+
+test('the Email History panel says so when no email was sent', function () {
+    $student = createStudentUser($this->department);
+    $application = Application::factory()->create([
+        'student_id' => $student->student->id,
+        'department_id' => $this->department->id,
+        'category_id' => ApplicationCategory::factory()->create(['department_id' => $this->department->id])->id,
+    ]);
+
+    Livewire::actingAs($this->admin)->test(ShowApplication::class, ['application' => $application])
+        ->assertSee('No emails sent yet');
 });

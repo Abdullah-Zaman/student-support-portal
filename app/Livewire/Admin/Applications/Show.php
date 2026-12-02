@@ -15,6 +15,7 @@ use App\Livewire\Concerns\HasSubmitToken;
 use App\Models\Application;
 use App\Models\ApplicationEvent;
 use App\Models\ApplicationMessage;
+use App\Models\EmailLog;
 use App\Models\InternalNote;
 use App\Notifications\AdminMessageReceived;
 use App\Notifications\ApplicationClosed;
@@ -122,6 +123,23 @@ class Show extends Component
     public function conversation(): EloquentCollection
     {
         return $this->application->messages()->with(['sender.roles', 'attachments'])->oldest()->oldest('id')->get();
+    }
+
+    /**
+     * The emails sent about this application, newest first. Rows hidden
+     * after the retention period stay out, as in the Email Log.
+     *
+     * @return EloquentCollection<int, EmailLog>
+     */
+    #[Computed]
+    public function emailLogs(): EloquentCollection
+    {
+        return EmailLog::query()
+            ->where('application_id', $this->application->id)
+            ->whereNull('hidden_at')
+            ->latest()
+            ->latest('id')
+            ->get();
     }
 
     /**

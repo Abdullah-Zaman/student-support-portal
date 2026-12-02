@@ -52,9 +52,7 @@
                             <th class="px-3 py-3 font-semibold">{{ __('Status') }}</th>
                             <th class="px-3 py-3 font-semibold">{{ __('Sent at') }}</th>
                             <th class="px-3 py-3 font-semibold">{{ __('Failure reason') }}</th>
-                            @if ($this->isSuperAdmin)
-                                <th class="px-[22px] py-3 font-semibold"><span class="sr-only">{{ __('Action') }}</span></th>
-                            @endif
+                            <th class="px-[22px] py-3 font-semibold"><span class="sr-only">{{ __('Action') }}</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -94,8 +92,11 @@
                                 </td>
                                 <td class="px-3 py-3.5 whitespace-nowrap text-ink-soft tabular-nums">{{ $log->sent_at?->timezone(config('app.timezone'))->format('d M Y, H:i') ?? '—' }}</td>
                                 <td class="px-3 py-3.5 text-ink-soft">{{ $log->failure_reason ?? '—' }}</td>
-                                @if ($this->isSuperAdmin)
-                                    <td class="px-[22px] py-3.5 text-right" x-on:click.stop>
+                                <td class="px-[22px] py-3.5 text-right whitespace-nowrap" x-on:click.stop>
+                                    @if ($applicationUrl)
+                                        <flux:button :href="$applicationUrl" variant="ghost" size="sm" wire:navigate>{{ __('Open') }}</flux:button>
+                                    @endif
+                                    @if ($this->isSuperAdmin)
                                         @can('delete', $log)
                                             <x-confirm-modal
                                                 :name="'delete-email-log-'.$log->id"
@@ -109,8 +110,8 @@
                                                 </x-slot:trigger>
                                             </x-confirm-modal>
                                         @endcan
-                                    </td>
-                                @endif
+                                    @endif
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
