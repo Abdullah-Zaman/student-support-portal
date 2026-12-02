@@ -343,3 +343,24 @@ test('the Email History panel says so when no email was sent', function () {
     Livewire::actingAs($this->admin)->test(ShowApplication::class, ['application' => $application])
         ->assertSee('No emails sent yet');
 });
+
+test('the Open button leads to the admin application page, not the student one', function () {
+    $student = createStudentUser($this->department);
+    $application = Application::factory()->create([
+        'student_id' => $student->student->id,
+        'department_id' => $this->department->id,
+        'category_id' => ApplicationCategory::factory()->create(['department_id' => $this->department->id])->id,
+    ]);
+    emailLogFor($student, ['application_id' => $application->id, 'subject' => 'Application mail']);
+
+    $adminUrl = route('admin.applications.show', $application);
+    $studentUrl = route('student.applications.show', $application);
+
+    expect($adminUrl)->toContain('/admin/applications/')->and($adminUrl)->not->toBe($studentUrl);
+
+    Livewire::actingAs($this->admin)->test(Index::class)
+        ->assertSeeHtml('<a href="'.$adminUrl.'" wire:navigate')
+        ->assertDontSeeHtml($studentUrl);
+
+    $this->actingAs($this->admin)->get($adminUrl)->assertOk()->assertSee('Email History')->assertSee('Application mail');
+});
