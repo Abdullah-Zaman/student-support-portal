@@ -68,6 +68,19 @@
                 </flux:sidebar.item>
                 @endunless
 
+                @if (! $isSuperAdmin && ! $isReviewer)
+                    <flux:sidebar.item
+                        icon="envelope-open"
+                        :href="route('admin.email-log')"
+                        :current="request()->routeIs('admin.email-log')"
+                        wire:navigate
+                        :class="$navItemClass"
+                        data-test="sidebar-email-log"
+                    >
+                        {{ __('Email Log') }}
+                    </flux:sidebar.item>
+                @endif
+
                 @can('view-insights')
                     <flux:sidebar.item
                         icon="chart-bar"
@@ -91,17 +104,6 @@
                         data-test="sidebar-closed"
                     >
                         {{ __('Closed') }}
-                    </flux:sidebar.item>
-
-                    <flux:sidebar.item
-                        icon="lifebuoy"
-                        :href="route('support.index')"
-                        :current="request()->routeIs('support.*')"
-                        wire:navigate
-                        :class="$navItemClass"
-                        data-test="sidebar-contact-super-admin"
-                    >
-                        <livewire:support.sidebar-count :label="__('Help & Support')" />
                     </flux:sidebar.item>
 
                     <flux:sidebar.item
@@ -188,6 +190,16 @@
                 @endif
 
                 <flux:sidebar.item
+                    icon="megaphone"
+                    :href="Route::has($routePrefix.'announcements.index') ? route($routePrefix.'announcements.index') : '#'"
+                    :current="request()->routeIs($routePrefix.'announcements.*')"
+                    wire:navigate
+                    :class="$navItemClass"
+                >
+                    {{ __('Announcements') }}
+                </flux:sidebar.item>
+
+                <flux:sidebar.item
                     icon="users"
                     :href="Route::has($routePrefix.'students.index') ? route($routePrefix.'students.index') : '#'"
                     :current="request()->routeIs($routePrefix.'students.*')"
@@ -266,26 +278,6 @@
                     </flux:sidebar.item>
                 @endif
 
-                <flux:sidebar.item
-                    icon="megaphone"
-                    :href="Route::has($routePrefix.'announcements.index') ? route($routePrefix.'announcements.index') : '#'"
-                    :current="request()->routeIs($routePrefix.'announcements.*')"
-                    wire:navigate
-                    :class="$navItemClass"
-                >
-                    {{ __('Announcements') }}
-                </flux:sidebar.item>
-
-                <flux:sidebar.item
-                    icon="calendar-days"
-                    :href="route($routePrefix.'timetable.index')"
-                    :current="request()->routeIs($routePrefix.'timetable.*')"
-                    wire:navigate
-                    :class="$navItemClass"
-                >
-                    {{ __('Timetable') }}
-                </flux:sidebar.item>
-
                 @can('viewAny', \App\Models\Office::class)
                     <flux:sidebar.item
                         icon="building-office-2"
@@ -298,6 +290,16 @@
                         {{ __('Offices') }}
                     </flux:sidebar.item>
                 @endcan
+
+                <flux:sidebar.item
+                    icon="calendar-days"
+                    :href="route($routePrefix.'timetable.index')"
+                    :current="request()->routeIs($routePrefix.'timetable.*')"
+                    wire:navigate
+                    :class="$navItemClass"
+                >
+                    {{ __('Timetable') }}
+                </flux:sidebar.item>
 
                 @can('viewAny', \App\Models\CounselingSchedule::class)
                     <flux:sidebar.item
@@ -398,6 +400,19 @@
                         {{ __('Settings') }}
                     </flux:sidebar.item>
                 @endif
+
+                @unless ($isSuperAdmin)
+                    <flux:sidebar.item
+                        icon="lifebuoy"
+                        :href="route('support.index')"
+                        :current="request()->routeIs('support.*')"
+                        wire:navigate
+                        :class="$navItemClass"
+                        data-test="sidebar-contact-super-admin"
+                    >
+                        <livewire:support.sidebar-count :label="__('Help & Support')" />
+                    </flux:sidebar.item>
+                @endunless
             </flux:sidebar.nav>
 
             <flux:spacer />
