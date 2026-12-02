@@ -3,13 +3,17 @@
 namespace App\Listeners;
 
 use App\Enums\EmailLogStatus;
+use App\Jobs\DeliverStudentEmail;
 use App\Models\Application;
 use App\Models\EmailLog;
 use App\Models\User;
 use App\Support\Mail\MailSafetyGuard;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Mail\SendQueuedMailable;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
@@ -26,11 +30,14 @@ class RecordEmailLog
 {
     private const APPLICATION_NO_PATTERN = '/\b[A-Z0-9]{1,10}-\d{4}-\d{6}\b/';
 
+    /** @var list<string> */
+    private const EMAIL_JOBS = [SendQueuedNotifications::class, SendQueuedMailable::class, DeliverStudentEmail::class];
+
     private static ?string $pendingLogId = null;
 
     public function handleSending(MessageSending $event): void
     {
-        self::$pendingLogId = null;
+        $this->discardStalePendingLog();
 
         if (MailSafetyGuard::blockedReason() !== null) {
             return;
@@ -81,6 +88,10 @@ class RecordEmailLog
 
     public function handleJobFailed(JobFailed $event): void
     {
+        if (! in_array($event->job->resolveName(), self::EMAIL_JOBS, true)) {
+            return;
+        }
+
         $logId = self::$pendingLogId;
         self::$pendingLogId = null;
 
@@ -91,11 +102,47 @@ class RecordEmailLog
         try {
             EmailLog::query()->whereKey($logId)->update([
                 'status' => EmailLogStatus::Failed,
-                'failure_reason' => Str::limit($event->exception->getMessage(), 500),
+                'failure_reason' => $this->safeReason($event->exception),
             ]);
+
+            Log::warning('Email could not be delivered.', ['email_log_id' => $logId, 'exception' => $event->exception::class]);
         } catch (Throwable) {
             // See handleSending().
         }
+    }
+
+    /**
+     * A retried send must not leave its earlier attempt behind as a row
+     * stuck on "queued".
+     */
+    private function discardStalePendingLog(): void
+    {
+        if (self::$pendingLogId !== null) {
+            try {
+                EmailLog::query()->whereKey(self::$pendingLogId)->where('status', EmailLogStatus::Queued)->delete();
+            } catch (Throwable) {
+                // See handleSending().
+            }
+        }
+
+        self::$pendingLogId = null;
+    }
+
+    /**
+     * A short, fixed reason: the raw error can carry server details or
+     * credentials, so it is only ever written to the application log.
+     */
+    private function safeReason(Throwable $exception): string
+    {
+        $message = Str::lower($exception->getMessage());
+
+        return match (true) {
+            str_contains($message, 'auth'), str_contains($message, '530'), str_contains($message, '535') => 'The mail server refused our login.',
+            str_contains($message, 'quota'), str_contains($message, 'limit') => 'The daily sending limit was reached.',
+            str_contains($message, 'timed out'), str_contains($message, 'connection') => 'Could not connect to the mail server.',
+            str_contains($message, 'recipient'), str_contains($message, '550'), str_contains($message, '553') => 'The recipient address was refused.',
+            default => 'The email could not be delivered.',
+        };
     }
 
     private function firstRecipient(Email $message): ?string

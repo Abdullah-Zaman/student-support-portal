@@ -53,7 +53,9 @@ class Index extends Component
     #[Computed]
     public function logs(): LengthAwarePaginator
     {
-        $search = trim($this->search);
+        $this->authorize('viewAny', EmailLog::class);
+
+        $search = mb_substr(trim($this->search), 0, 100);
         $status = EmailLogStatus::tryFrom($this->status);
 
         return $this->departmentLogs()
@@ -78,6 +80,8 @@ class Index extends Component
     #[Computed]
     public function counts(): array
     {
+        $this->authorize('viewAny', EmailLog::class);
+
         $counts = $this->departmentLogs()
             ->selectRaw('status, count(*) as aggregate')
             ->groupBy('status')

@@ -10,6 +10,7 @@ use App\Models\EmailLog;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Mail\SentMessage;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Jobs\SyncJob;
 use Livewire\Livewire;
@@ -150,14 +151,42 @@ test('a sent email is logged with its recipient, subject and linked application'
     expect($log->refresh()->status)->toBe(EmailLogStatus::Sent)->and($log->sent_at)->not->toBeNull();
 });
 
-test('an email whose job fails for good is logged as failed with the reason', function () {
+function emailLogJob(string $class): SyncJob
+{
+    return new SyncJob(app(), json_encode(['job' => 'Illuminate\\Queue\\CallQueuedHandler@call', 'displayName' => $class, 'data' => ['commandName' => $class]]), 'sync', 'default');
+}
+
+test('an email whose job fails for good is logged as failed with a safe reason', function () {
     $student = createStudentUser($this->department);
     $email = (new Email)->from('office@example.test')->to($student->email)->subject('Hello')->text('Body');
 
     $listener = new RecordEmailLog;
     $listener->handleSending(new MessageSending($email));
-    $listener->handleJobFailed(new JobFailed('sync', new SyncJob(app(), '{}', 'sync', 'default'), new RuntimeException('Authentication required')));
+    $listener->handleJobFailed(new JobFailed('sync', emailLogJob(SendQueuedNotifications::class), new RuntimeException('535 Authentication failed: secret-token-123')));
 
     $log = EmailLog::query()->sole();
-    expect($log->status)->toBe(EmailLogStatus::Failed)->and($log->failure_reason)->toBe('Authentication required');
+    expect($log->status)->toBe(EmailLogStatus::Failed)
+        ->and($log->failure_reason)->toBe('The mail server refused our login.');
+});
+
+test('a failing job that is not an email job leaves the email log alone', function () {
+    $student = createStudentUser($this->department);
+    $email = (new Email)->from('office@example.test')->to($student->email)->subject('Hello')->text('Body');
+
+    $listener = new RecordEmailLog;
+    $listener->handleSending(new MessageSending($email));
+    $listener->handleJobFailed(new JobFailed('sync', emailLogJob('App\\Jobs\\SomethingElse'), new RuntimeException('boom')));
+
+    expect(EmailLog::query()->sole()->status)->toBe(EmailLogStatus::Queued);
+});
+
+test('a retried send leaves one row', function () {
+    $student = createStudentUser($this->department);
+    $email = (new Email)->from('office@example.test')->to($student->email)->subject('Hello')->text('Body');
+
+    $listener = new RecordEmailLog;
+    $listener->handleSending(new MessageSending($email));
+    $listener->handleSending(new MessageSending($email));
+
+    expect(EmailLog::query()->count())->toBe(1);
 });
