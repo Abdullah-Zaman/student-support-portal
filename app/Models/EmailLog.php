@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property EmailLogStatus $status
  * @property string|null $failure_reason
  * @property Carbon|null $sent_at
+ * @property Carbon|null $hidden_at
  */
 class EmailLog extends Model
 {
@@ -35,6 +36,7 @@ class EmailLog extends Model
         'status',
         'failure_reason',
         'sent_at',
+        'hidden_at',
     ];
 
     /**
@@ -45,6 +47,7 @@ class EmailLog extends Model
         return [
             'status' => EmailLogStatus::class,
             'sent_at' => 'datetime',
+            'hidden_at' => 'datetime',
         ];
     }
 

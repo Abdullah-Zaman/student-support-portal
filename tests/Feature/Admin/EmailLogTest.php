@@ -7,6 +7,7 @@ use App\Models\Application;
 use App\Models\ApplicationCategory;
 use App\Models\Department;
 use App\Models\EmailLog;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Mail\SentMessage;
@@ -189,4 +190,93 @@ test('a retried send leaves one row', function () {
     $listener->handleSending(new MessageSending($email));
 
     expect(EmailLog::query()->count())->toBe(1);
+});
+
+test('the Super Admin sees every department\'s emails, including old hidden ones, and can open the page', function () {
+    $superAdmin = createSuperAdmin();
+    $otherDepartment = Department::factory()->create();
+
+    emailLogFor(createStudentUser($this->department), ['subject' => 'Department A email']);
+    emailLogFor(createStudentUser($otherDepartment), ['subject' => 'Department B email']);
+    emailLogFor(createStudentUser($this->department), ['subject' => 'Old hidden email', 'hidden_at' => now()]);
+    EmailLog::factory()->create(['user_id' => null, 'subject' => 'Registrar email', 'recipient_email' => 'registrar@example.test']);
+
+    $this->actingAs($superAdmin)->get(route('super-admin.email-log'))->assertOk()->assertSee('Email Log');
+
+    $component = Livewire::actingAs($superAdmin)->test(Index::class)
+        ->assertSee('Department A email')
+        ->assertSee('Department B email')
+        ->assertSee('Old hidden email')
+        ->assertSee('Registrar email');
+
+    expect($component->instance()->counts()['all'])->toBe(4);
+});
+
+test('the Super Admin sidebar links the email log', function () {
+    $this->actingAs(createSuperAdmin())->get(route('super-admin.dashboard'))->assertSee('data-test="sidebar-email-log"', false);
+    $this->actingAs($this->admin)->get(route('admin.dashboard'))->assertSee('data-test="sidebar-email-log"', false);
+});
+
+test('an Admin Officer never sees other departments or hidden rows and cannot delete', function () {
+    $student = createStudentUser($this->department);
+    $log = emailLogFor($student, ['subject' => 'Visible email']);
+    emailLogFor($student, ['subject' => 'Hidden email', 'hidden_at' => now()]);
+    emailLogFor(createStudentUser(Department::factory()->create()), ['subject' => 'Other department email']);
+
+    $component = Livewire::actingAs($this->admin)->test(Index::class)
+        ->assertSee('Visible email')
+        ->assertDontSee('Hidden email')
+        ->assertDontSee('Other department email')
+        ->assertDontSee('Delete entry');
+
+    expect($component->instance()->counts()['all'])->toBe(1);
+
+    $component->call('delete', $log->id)->assertForbidden();
+    expect(EmailLog::query()->count())->toBe(3);
+});
+
+test('the Super Admin can delete an entry from any department after confirming', function () {
+    $log = emailLogFor(createStudentUser(Department::factory()->create()), ['subject' => 'Doomed email']);
+
+    Livewire::actingAs(createSuperAdmin())->test(Index::class)
+        ->assertSee('Delete entry')
+        ->call('delete', $log->id)
+        ->assertDontSee('Doomed email');
+
+    expect(EmailLog::query()->find($log->id))->toBeNull();
+});
+
+test('the hide command hides rows older than 90 days without deleting them', function () {
+    $student = createStudentUser($this->department);
+    $old = emailLogFor($student, ['subject' => 'Old email', 'created_at' => now()->subDays(91)]);
+    $recent = emailLogFor($student, ['subject' => 'Recent email', 'created_at' => now()->subDays(89)]);
+
+    $this->artisan('email-log:hide-old')->assertSuccessful();
+
+    expect($old->refresh()->hidden_at)->not->toBeNull()
+        ->and($recent->refresh()->hidden_at)->toBeNull();
+
+    Livewire::actingAs($this->admin)->test(Index::class)->assertSee('Recent email')->assertDontSee('Old email');
+    Livewire::actingAs(createSuperAdmin())->test(Index::class)->assertSee('Recent email')->assertSee('Old email');
+});
+
+test('the hide command is scheduled daily', function () {
+    $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains($event->command, 'email-log:hide-old'));
+
+    expect($event)->not->toBeNull()->and($event->expression)->toBe('30 3 * * *');
+});
+
+test('when a student moves department their emails follow them', function () {
+    $newDepartment = Department::factory()->create();
+    $newAdmin = createAdminOfficer($newDepartment);
+    $student = createStudentUser($this->department);
+    emailLogFor($student, ['subject' => 'Moving student email']);
+
+    Livewire::actingAs($this->admin)->test(Index::class)->assertSee('Moving student email');
+    Livewire::actingAs($newAdmin)->test(Index::class)->assertDontSee('Moving student email');
+
+    $student->update(['department_id' => $newDepartment->id]);
+
+    Livewire::actingAs($this->admin)->test(Index::class)->assertDontSee('Moving student email');
+    Livewire::actingAs($newAdmin)->test(Index::class)->assertSee('Moving student email');
 });

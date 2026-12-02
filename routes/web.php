@@ -254,6 +254,8 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
 
         Route::redirect('settings', '/super-admin/dashboard');
 
+        Route::livewire('email-log', AdminEmailLogIndex::class)->name('email-log');
+
         /*
          * Super Admin monitors the system, not individual applications.
          * Every path under /super-admin/applications answers 403.

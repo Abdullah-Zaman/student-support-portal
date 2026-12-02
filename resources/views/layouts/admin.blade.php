@@ -68,11 +68,11 @@
                 </flux:sidebar.item>
                 @endunless
 
-                @if (! $isSuperAdmin && ! $isReviewer)
+                @if (! $isReviewer)
                     <flux:sidebar.item
                         icon="envelope-open"
-                        :href="route('admin.email-log')"
-                        :current="request()->routeIs('admin.email-log')"
+                        :href="route($routePrefix.'email-log')"
+                        :current="request()->routeIs($routePrefix.'email-log')"
                         wire:navigate
                         :class="$navItemClass"
                         data-test="sidebar-email-log"

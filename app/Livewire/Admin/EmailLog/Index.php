@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\EmailLog;
 
 use App\Enums\EmailLogStatus;
+use App\Enums\RoleName;
 use App\Models\EmailLog;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
@@ -15,8 +16,9 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * The Admin Officer's log of every email sent to students of their own
- * department, with what became of each one.
+ * The log of emails sent to students and what became of each one: an
+ * Admin Officer sees their own department's (recent ones only), the Super
+ * Admin sees every row and can delete entries.
  */
 #[Title('Email Log')]
 class Index extends Component
@@ -59,7 +61,7 @@ class Index extends Component
         $status = EmailLogStatus::tryFrom($this->status);
 
         return $this->departmentLogs()
-            ->with(['user.student', 'application'])
+            ->with(['user.student', 'user.department', 'application'])
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $like = '%'.addcslashes($search, '\\%_').'%';
@@ -102,13 +104,40 @@ class Index extends Component
         return view('livewire.admin.email-log.index');
     }
 
+    #[Computed]
+    public function isSuperAdmin(): bool
+    {
+        return Auth::user()->hasRole(RoleName::SuperAdmin->value);
+    }
+
+    public function delete(string $id): void
+    {
+        $log = EmailLog::query()->findOrFail($id);
+
+        $this->authorize('delete', $log);
+
+        $log->delete();
+
+        activity()->causedBy(Auth::user())->withProperties(['recipient' => $log->recipient_email])->log('email log entry deleted');
+    }
+
     /**
+     * What the viewer may see: the Super Admin everything; an Admin Officer
+     * the emails of students currently in their department, minus rows
+     * hidden after the retention period.
+     *
      * @return Builder<EmailLog>
      */
     private function departmentLogs(): Builder
     {
+        if ($this->isSuperAdmin()) {
+            return EmailLog::query();
+        }
+
         $departmentId = Auth::user()->department_id;
 
-        return EmailLog::query()->whereHas('user', fn (Builder $query) => $query->where('department_id', $departmentId));
+        return EmailLog::query()
+            ->whereNull('hidden_at')
+            ->whereHas('user', fn (Builder $query) => $query->where('department_id', $departmentId));
     }
 }
