@@ -34,7 +34,7 @@ test('a student email puts the admin message above the button and links the logo
     $email = lastSentEmail();
     $html = (string) $email->getHtmlBody();
 
-    expect($email->getAttachments())->toBeEmpty()->and($html)->toContain('src="'.asset('images/superior-logo.svg').'"');
+    expect($email->getAttachments())->toBeEmpty()->and($html)->toContain('src="'.asset('images/superior-logo.png').'"');
 
     expect($html)->toContain('Message from the Admin Office:', 'Please bring your fee slip.<br>The office is open till 3 PM.')
         ->and(strpos($html, 'Message from the Admin Office:'))->toBeLessThan(strpos($html, 'View Application'))
