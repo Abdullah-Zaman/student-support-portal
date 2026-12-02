@@ -31,8 +31,6 @@ yarn-error.log
 /.kiro
 /.pi
 /.mcp.json
-/AGENTS.md
-/PROJECT_SPEC.md
 /boost.json
 /design-reference
 /opencode.json

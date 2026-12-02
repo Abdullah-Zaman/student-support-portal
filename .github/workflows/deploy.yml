@@ -5,7 +5,9 @@ name: deploy
 # every commit that reaches main has already been tested. The server copy
 # is not a git checkout: the release is a git archive of the tested commit
 # plus the built frontend assets, extracted over /var/www/portal. .env,
-# storage, bootstrap/cache and the database are never touched.
+# storage and bootstrap/cache are never touched. The site is put in
+# maintenance mode while the release is extracted and pending migrations
+# run, then brought back up; if a step fails it stays down.
 #
 # The build job runs composer and npm with no secrets (vendor/ is needed
 # for the Flux CSS the Vite build imports, but is not shipped); only the
@@ -127,6 +129,12 @@ jobs:
           trap 'rm -f "$ARCHIVE"' EXIT
           cd "$APP_DIR"
 
+          # Visitors see the maintenance page while the files, dependencies
+          # and database change, so no request runs new code on the old
+          # schema. An earlier failed deploy may have left the site down.
+          php artisan down --retry=60 || true
+          trap 'echo "Deploy failed: the site is left in maintenance mode. Fix the problem and deploy again, or run php artisan up." >&2' ERR
+
           old_lock_hash=$(sha256sum composer.lock 2>/dev/null | cut -d' ' -f1 || true)
 
           tar -xzf "$ARCHIVE" --anchored \
@@ -141,11 +149,15 @@ jobs:
             echo "composer.lock unchanged, skipping composer install"
           fi
 
+          php artisan migrate --force
+
+          php artisan optimize:clear
           php artisan config:cache
           php artisan route:cache
           php artisan view:cache
 
           sudo -n systemctl reload php8.4-fpm nginx
+          php artisan up
           echo "Deployed"
           REMOTE
 

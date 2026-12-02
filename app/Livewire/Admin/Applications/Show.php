@@ -265,6 +265,8 @@ class Show extends Component
             'resolved_at' => now(),
         ]);
 
+        $this->reset('resolution_note');
+
         ApplicationEvent::create([
             'application_id' => $this->application->id,
             'user_id' => Auth::id(),
@@ -300,6 +302,8 @@ class Show extends Component
             'status' => ApplicationStatus::Rejected,
             'rejection_reason' => $validated,
         ]);
+
+        $this->reset('rejection_reason');
 
         ApplicationEvent::create([
             'application_id' => $this->application->id,
@@ -348,9 +352,9 @@ class Show extends Component
                 'type' => MessageType::Message,
                 'body' => $closingMessage,
             ]);
-
-            $this->message_body = '';
         }
+
+        $this->reset('message_body');
 
         ApplicationEvent::create([
             'application_id' => $this->application->id,

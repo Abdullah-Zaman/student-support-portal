@@ -105,6 +105,7 @@ test('resolving an application sets resolved_at and creates a visible event', fu
         ->set('resolution_note', 'Fee challan corrected.')
         ->call('resolve')
         ->assertHasNoErrors()
+        ->assertSet('resolution_note', '')
         ->assertDispatched('modal-close', name: 'confirm-resolve');
 
     $application->refresh();
@@ -143,6 +144,7 @@ test('rejecting an application with a reason records a visible event', function 
         ->set('rejection_reason', 'Outside department scope.')
         ->call('reject')
         ->assertHasNoErrors()
+        ->assertSet('rejection_reason', '')
         ->assertDispatched('modal-close', name: 'confirm-reject');
 
     $application->refresh();
@@ -171,6 +173,21 @@ test('close is allowed even from resolved', function () {
     expect($application->status)->toBe(ApplicationStatus::Closed);
     expect($application->closed_at)->not->toBeNull();
 });
+
+test('closing clears the message box, even when it only held spaces', function (string $typed) {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $application = createApplicationInDepartment($department, createStudentUser($department));
+
+    Livewire::actingAs($admin)
+        ->test(Show::class, ['application' => $application])
+        ->set('message_body', $typed)
+        ->call('close')
+        ->assertHasNoErrors()
+        ->assertSet('message_body', '');
+
+    expect($application->refresh()->status)->toBe(ApplicationStatus::Closed);
+})->with(['   ', 'Closing note for the student.']);
 
 test('resolved applications only allow closing, not priority, status or rejection changes', function () {
     $department = Department::factory()->create();
