@@ -23,7 +23,7 @@ function lastSentEmail(): Email
     return $email;
 }
 
-test('a student email puts the admin message above the button and has no logo image', function () {
+test('a student email puts the admin message above the button and links the logo by URL', function () {
     $department = Department::factory()->create();
     $student = createStudentUser($department);
     $application = createApplicationInDepartment($department, $student);
@@ -34,7 +34,7 @@ test('a student email puts the admin message above the button and has no logo im
     $email = lastSentEmail();
     $html = (string) $email->getHtmlBody();
 
-    expect($email->getAttachments())->toBeEmpty()->and($html)->not->toContain('<img');
+    expect($email->getAttachments())->toBeEmpty()->and($html)->toContain('src="'.asset('images/superior-logo.svg').'"');
 
     expect($html)->toContain('Message from the Admin Office:', 'Please bring your fee slip.<br>The office is open till 3 PM.')
         ->and(strpos($html, 'Message from the Admin Office:'))->toBeLessThan(strpos($html, 'View Application'))

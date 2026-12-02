@@ -97,24 +97,25 @@ img {
 /* Header */
 
 .header {
-    background-color: #4F46E5;
-    padding: 28px 0;
+    background-color: #F9FAFB;
+    border-top: 4px solid #4F46E5;
+    padding: 24px 0;
     text-align: center;
 }
 
 .header a {
-    color: #ffffff;
+    color: #111827;
     text-decoration: none;
 }
 
 .header-title {
-    color: #ffffff;
-    font-size: 22px;
+    color: #111827;
+    font-size: 20px;
     font-weight: bold;
 }
 
 .header-subtitle {
-    color: #E0E7FF;
+    color: #6B7280;
     font-size: 14px;
 }
 

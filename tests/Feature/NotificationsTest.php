@@ -253,7 +253,8 @@ test('the branded mail layout actually renders, with the indigo header, button a
 
     $html = (string) (new ApplicationClosed($application))->toMail($student)->render();
 
-    expect($html)->toContain('Superior University', 'Software Engineering Department', 'background-color: #4F46E5');
+    expect($html)->toContain('Superior University', 'Software Engineering Department', 'background-color: #F9FAFB', 'border-top: 4px solid #4F46E5');
+    expect($html)->toContain(asset('images/superior-logo.svg'));
     expect($html)->toContain('View Application');
     expect($html)->toContain('This is an automated notification. Please do not reply to this email.');
     expect($html)->toContain(route('student.applications.show', $application));
