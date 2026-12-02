@@ -1,23 +1,29 @@
 @php
-    $firstName = explode(' ', auth()->user()->name)[0];
-    $greeting = \App\Support\Greeting::for();
     $student = auth()->user()->student;
-    $supportingLine = collect([
+    $bannerSubtitle = collect([
+        __('Student'),
         $student?->current_semester !== null ? __('Semester :n', ['n' => $student->current_semester]) : null,
         filled($student?->section) ? __('Section :section', ['section' => $student->section]) : null,
-        $openRequestCount > 0 ? trans_choice('{1} :count request waiting for your response|[2,*] :count requests waiting for your response', $openRequestCount) : __('Nothing is waiting for your response'),
     ])->filter()->implode(' · ');
+    $bannerSupport = $openRequestCount > 0
+        ? trans_choice('{1} :count request waiting for your response|[2,*] :count requests waiting for your response', $openRequestCount)
+        : __('Nothing is waiting for your response');
 @endphp
 
 <x-layouts::student :title="__('Student Dashboard')">
     <div class="flex flex-col gap-6 py-8">
-        <x-page-header :title="__(':greeting, :name', ['greeting' => $greeting, 'name' => $firstName])" :subtitle="$supportingLine">
+        <x-dashboard-banner :subtitle="$bannerSubtitle" :support="$bannerSupport" :tiles="[
+            ['label' => __('Total applications'), 'value' => $stats['total']],
+            ['label' => __('Waiting on you'), 'value' => $stats['waiting_on_you'], 'main' => $stats['waiting_on_you'] > 0],
+            ['label' => __('Being processed'), 'value' => $stats['processing']],
+            ['label' => __('Resolved'), 'value' => $stats['resolved']],
+        ]">
             <x-slot:actions>
-                <flux:button :href="route('student.applications.create')" variant="primary" icon="plus" wire:navigate>
+                <flux:button :href="route('student.applications.create')" variant="primary" icon="plus" class="bg-white! text-[#4A2C42]! hover:bg-[#F6F4F5]!" wire:navigate>
                     {{ __('New application') }}
                 </flux:button>
             </x-slot:actions>
-        </x-page-header>
+        </x-dashboard-banner>
 
         <section aria-label="{{ __('Your profile') }}" class="flex flex-wrap items-center gap-x-10 gap-y-5 rounded-[14px] border border-border bg-white px-6 py-5">
             <div class="flex flex-1 basis-64 items-center gap-3.5">
@@ -64,13 +70,6 @@
         @endif
 
         <x-timetable-today-card :schedule="$schedule" />
-
-        <section aria-label="{{ __('Summary') }}" class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-            <x-stat-tile :label="__('Total applications')" icon="clipboard-document-list" :value="$stats['total']" />
-            <x-stat-tile :label="__('Waiting on you')" icon="exclamation-circle" :value="$stats['waiting_on_you']" :note="__('Information requested')" />
-            <x-stat-tile :label="__('Being processed')" icon="arrow-path" :value="$stats['processing']" :note="__('Under review or in progress')" />
-            <x-stat-tile :label="__('Resolved')" icon="check-circle" :value="$stats['resolved']" />
-        </section>
 
         @if ($recentlyClosed->isNotEmpty())
             <x-panel :title="__('Recently closed')" data-test="recently-closed">

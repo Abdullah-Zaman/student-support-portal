@@ -109,6 +109,7 @@ test('the greeting supporting line uses a proper middle dot separator', function
     $content = $this->actingAs($student)->get(route('student.dashboard'))->assertOk()->getContent();
 
     expect($content)
-        ->toContain('Semester 8 · Section BSSE-8A · Nothing is waiting for your response')
+        ->toContain('Student · Semester 8 · Section BSSE-8A')
+        ->toContain('Nothing is waiting for your response')
         ->not->toContain("\u{FFFD}");
 });

@@ -1,22 +1,33 @@
 @props([
     'tiles' => [],
     'support' => null,
+    'subtitle' => null,
 ])
 
 @php
     $user = auth()->user();
-    $roleLabel = __($user->staffRole()?->fullLabel() ?? 'Admin Officer');
-    $scope = $user->hasRole(\App\Enums\RoleName::Dean->value) ? $user->faculty?->name : $user->department?->name;
+
+    if ($subtitle === null) {
+        $roleLabel = __($user->staffRole()?->fullLabel() ?? 'Admin Officer');
+        $scope = $user->hasRole(\App\Enums\RoleName::Dean->value) ? $user->faculty?->name : $user->department?->name;
+        $subtitle = $roleLabel.($scope ? ' · '.$scope : '');
+    }
 @endphp
 
 <section aria-label="{{ __('Overview') }}" {{ $attributes->class(['rounded-[20px] bg-[#744F6A] px-5 py-6 text-white sm:px-9 sm:py-8']) }} data-test="dashboard-banner">
-    <div class="flex items-center gap-4">
-        <x-avatar :user="$user" class="!size-[60px] !text-xl" />
-        <div class="flex min-w-0 flex-col gap-1">
-            <p class="m-0 text-sm text-[#EADCF0]">{{ now()->format('l, j F Y') }}</p>
-            <h1 class="m-0 text-2xl leading-tight font-bold text-white sm:text-[30px]">{{ \App\Support\Greeting::forUser($user) }}</h1>
-            <p class="m-0 text-sm text-[#EADCF0]">{{ $roleLabel }}@if ($scope) · {{ $scope }}@endif</p>
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+            <x-avatar :user="$user" class="!size-[60px] !text-xl" />
+            <div class="flex min-w-0 flex-col gap-1">
+                <p class="m-0 text-sm text-[#EADCF0]">{{ now()->format('l, j F Y') }}</p>
+                <h1 class="m-0 text-2xl leading-tight font-bold text-white sm:text-[30px]">{{ \App\Support\Greeting::forUser($user) }}</h1>
+                <p class="m-0 text-sm text-[#EADCF0]">{{ $subtitle }}</p>
+            </div>
         </div>
+
+        @isset($actions)
+            <div class="flex items-center gap-3">{{ $actions }}</div>
+        @endisset
     </div>
 
     @if ($support)
