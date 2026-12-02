@@ -28,6 +28,7 @@ use App\Livewire\Admin\Applications\Index as AdminApplicationsIndex;
 use App\Livewire\Admin\Applications\Show as AdminApplicationsShow;
 use App\Livewire\Admin\CounselingSchedules\Index as AdminCounselingSchedulesIndex;
 use App\Livewire\Admin\EmailLog\Index as AdminEmailLogIndex;
+use App\Livewire\Admin\EmailLog\Show as AdminEmailLogShow;
 use App\Livewire\Admin\Offices\Index as AdminOfficesIndex;
 use App\Livewire\Admin\RegistrarSettings;
 use App\Livewire\Admin\Settings\Edit as AdminSettingsEdit;
@@ -214,6 +215,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::AdminOfficer->value])
         Route::livewire('applications/{application}', AdminApplicationsShow::class)->name('applications.show');
         Route::livewire('closed', StaffClosedIndex::class)->name('closed');
         Route::livewire('email-log', AdminEmailLogIndex::class)->name('email-log');
+        Route::livewire('email-log/{student}', AdminEmailLogShow::class)->name('email-log.show');
         Route::livewire('inbox', CorrespondenceInbox::class)->name('inbox');
         Route::livewire('insights', InsightsIndex::class)->middleware('can:view-insights')->name('insights');
 
@@ -255,6 +257,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
         Route::redirect('settings', '/super-admin/dashboard');
 
         Route::livewire('email-log', AdminEmailLogIndex::class)->name('email-log');
+        Route::livewire('email-log/{student}', AdminEmailLogShow::class)->name('email-log.show');
 
         /*
          * Super Admin monitors the system, not individual applications.

@@ -72,7 +72,7 @@
                     <flux:sidebar.item
                         icon="envelope-open"
                         :href="route($routePrefix.'email-log')"
-                        :current="request()->routeIs($routePrefix.'email-log')"
+                        :current="request()->routeIs($routePrefix.'email-log', $routePrefix.'email-log.*')"
                         wire:navigate
                         :class="$navItemClass"
                         data-test="sidebar-email-log"

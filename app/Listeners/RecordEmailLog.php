@@ -12,7 +12,10 @@ use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Mail\SendQueuedMailable;
 use Illuminate\Notifications\SendQueuedNotifications;
+use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\Mime\Address;
@@ -35,15 +38,34 @@ class RecordEmailLog
 
     private static ?string $pendingLogId = null;
 
+    /** The uuid of the queue job being processed, so a retry reuses its log row. */
+    private static ?string $currentJobUuid = null;
+
+    public function handleJobProcessing(JobProcessing $event): void
+    {
+        self::$currentJobUuid = $event->job->uuid();
+    }
+
+    public function handleJobProcessed(JobProcessed $event): void
+    {
+        self::$currentJobUuid = null;
+    }
+
     public function handleSending(MessageSending $event): void
     {
-        $this->discardStalePendingLog();
-
         if (MailSafetyGuard::blockedReason() !== null) {
+            $this->discardStalePendingLog();
+
             return;
         }
 
         try {
+            if ($this->reuseLogOfRetriedJob()) {
+                return;
+            }
+
+            $this->discardStalePendingLog();
+
             $recipient = $this->firstRecipient($event->message);
 
             if ($recipient === null) {
@@ -58,6 +80,7 @@ class RecordEmailLog
                 'recipient_email' => $recipient,
                 'subject' => Str::limit((string) $event->message->getSubject(), 250, ''),
                 'status' => EmailLogStatus::Queued,
+                'job_uuid' => self::$currentJobUuid,
             ]);
 
             self::$pendingLogId = $log->id;
@@ -86,8 +109,31 @@ class RecordEmailLog
         }
     }
 
+    /**
+     * An attempt failed and the job will be retried: the row stays queued
+     * but remembers why, so the log can say why it is retrying.
+     */
+    public function handleJobExceptionOccurred(JobExceptionOccurred $event): void
+    {
+        $logId = self::$pendingLogId;
+
+        if ($logId === null || ! in_array($event->job->resolveName(), self::EMAIL_JOBS, true)) {
+            return;
+        }
+
+        try {
+            EmailLog::query()->whereKey($logId)->where('status', EmailLogStatus::Queued)->update([
+                'failure_reason' => $this->safeReason($event->exception),
+            ]);
+        } catch (Throwable) {
+            // See handleSending().
+        }
+    }
+
     public function handleJobFailed(JobFailed $event): void
     {
+        self::$currentJobUuid = null;
+
         if (! in_array($event->job->resolveName(), self::EMAIL_JOBS, true)) {
             return;
         }
@@ -112,7 +158,33 @@ class RecordEmailLog
     }
 
     /**
-     * A retried send must not leave its earlier attempt behind as a row
+     * A queue job that is retried sends the same email again: its row is
+     * reused and its attempt count goes up, even when another worker
+     * process picks up the retry.
+     */
+    private function reuseLogOfRetriedJob(): bool
+    {
+        if (self::$currentJobUuid === null) {
+            return false;
+        }
+
+        $log = EmailLog::query()
+            ->where('job_uuid', self::$currentJobUuid)
+            ->where('status', EmailLogStatus::Queued)
+            ->first();
+
+        if ($log === null) {
+            return false;
+        }
+
+        $log->increment('attempts');
+        self::$pendingLogId = $log->id;
+
+        return true;
+    }
+
+    /**
+     * A send with no queue job that never finished must not leave its earlier attempt behind as a row
      * stuck on "queued".
      */
     private function discardStalePendingLog(): void
