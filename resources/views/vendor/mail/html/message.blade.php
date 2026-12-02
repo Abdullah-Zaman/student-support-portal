@@ -3,7 +3,7 @@
 {{-- Header --}}
 <x-slot:header>
 <x-mail::header :url="config('app.url')">
-<img src="{{ asset('images/superior-logo.png') }}" alt="Superior University" width="96" height="28" style="display: block; width: 96px; height: auto; margin: 0 auto 8px; border: 0;"><span class="header-subtitle">Software Engineering Department</span>
+<img src="{{ asset('images/superior-logo-white.png') }}" alt="Superior University" width="96" height="28" style="display: block; width: 96px; height: auto; margin: 0 auto 8px; border: 0;"><span class="header-subtitle">Software Engineering Department</span>
 </x-mail::header>
 </x-slot:header>
 

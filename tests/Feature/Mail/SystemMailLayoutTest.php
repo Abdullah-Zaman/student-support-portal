@@ -34,7 +34,7 @@ test('a student email puts the admin message above the button and links the logo
     $email = lastSentEmail();
     $html = (string) $email->getHtmlBody();
 
-    expect($email->getAttachments())->toBeEmpty()->and($html)->toContain('src="'.asset('images/superior-logo.png').'"');
+    expect($email->getAttachments())->toBeEmpty()->and($html)->toContain('src="'.asset('images/superior-logo-white.png').'"');
 
     expect($html)->toContain('Message from the Admin Office:', 'Please bring your fee slip.<br>The office is open till 3 PM.')
         ->and(strpos($html, 'Message from the Admin Office:'))->toBeLessThan(strpos($html, 'View Application'))
@@ -83,7 +83,8 @@ test('a student email greets by the properly capitalised first name and shows a 
         ->and($html)->toContain('SE-2026-000007')
         ->and($html)->toContain('has been updated to:')
         ->and($html)->toContain('background-color: #FEF3C7')
-        ->and($html)->toContain('background-color: #4F46E5')
+        ->and($html)->toContain('background-color: #4A2C42')
+        ->and($html)->toContain('background-color: #374151')
         ->and($html)->not->toContain('maryam MASOOD')
         ->and($email->getFrom()[0]->getName())->toBe('Superior University SE');
 });

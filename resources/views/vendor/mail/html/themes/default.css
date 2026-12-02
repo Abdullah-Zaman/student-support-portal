@@ -97,19 +97,18 @@ img {
 /* Header */
 
 .header {
-    background-color: #F9FAFB;
-    border-top: 4px solid #4F46E5;
-    padding: 24px 0;
+    background-color: #4A2C42;
+    padding: 28px 0;
     text-align: center;
 }
 
 .header a {
-    color: #111827;
+    color: #ffffff;
     text-decoration: none;
 }
 
 .header-subtitle {
-    color: #6B7280;
+    color: #D1D5DB;
     font-size: 14px;
 }
 
@@ -242,11 +241,11 @@ img {
 
 .button-blue,
 .button-primary {
-    background-color: #4F46E5;
-    border-bottom: 8px solid #4F46E5;
-    border-left: 18px solid #4F46E5;
-    border-right: 18px solid #4F46E5;
-    border-top: 8px solid #4F46E5;
+    background-color: #374151;
+    border-bottom: 8px solid #374151;
+    border-left: 18px solid #374151;
+    border-right: 18px solid #374151;
+    border-top: 8px solid #374151;
 }
 
 .button-green,
