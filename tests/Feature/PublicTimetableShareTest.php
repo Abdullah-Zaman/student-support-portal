@@ -89,7 +89,7 @@ test('the public page is throttled per IP', function () {
     $this->get(route('public.timetable', $this->link->token))->assertStatus(429);
 });
 
-test('only the department admin officer and super admin may manage the link', function (string $who, bool $allowed) {
+test('only the department admin officer may manage the link', function (string $who, bool $allowed) {
     $user = match ($who) {
         'admin' => $this->admin,
         'super' => createSuperAdmin(),
@@ -102,9 +102,9 @@ test('only the department admin officer and super admin may manage the link', fu
     expect($user->can('manage', [TimetableShareLink::class, $this->department->id]))->toBe($allowed);
 
     $component = Livewire::actingAs($user)->test(ShareCard::class, ['departmentId' => (string) $this->department->id]);
-    in_array($who, ['hod', 'dean', 'student'], true) ? $component->assertForbidden() : $component->assertOk();
+    in_array($who, ['super', 'hod', 'dean', 'student'], true) ? $component->assertForbidden() : $component->assertOk();
 })->with([
-    ['admin', true], ['super', true], ['other_admin', false], ['hod', false], ['dean', false], ['student', false],
+    ['admin', true], ['super', false], ['other_admin', false], ['hod', false], ['dean', false], ['student', false],
 ]);
 
 test('regenerating replaces the token and logs it, toggling logs activation', function () {
@@ -141,4 +141,46 @@ test('an admin of another department cannot touch this link through the card', f
     Livewire::actingAs($other)->test(ShareCard::class, ['departmentId' => (string) $this->department->id])->call('generate');
 
     expect($this->link->fresh()->token)->toBe($oldToken);
+});
+
+test('the public page shows a section selector and that section weekly grid', function () {
+    TimetableClass::factory()->forSections(['BSSE-5A'])->create([
+        'timetable_version_id' => TimetableVersion::query()->where('department_id', $this->department->id)->value('id'),
+        'day' => 2,
+        'starts_at' => '10:00',
+        'ends_at' => '11:20',
+        'room' => 'Lab 1',
+        'course' => 'Compiler Construction (Lab)',
+        'teacher' => 'Ms. Sana Iqbal',
+    ]);
+
+    $this->get(route('public.timetable', $this->link->token))
+        ->assertOk()
+        ->assertSee('data-test="timetable-section-form"', false)
+        ->assertSee('BSSE-3A')
+        ->assertSee('BSSE-5A')
+        ->assertSee('Choose a section to see its weekly timetable.')
+        ->assertDontSee('data-test="weekly-grid"', false)
+        ->assertDontSee('Compiler Construction');
+
+    $this->get(route('public.timetable', ['token' => $this->link->token, 'section' => 'BSSE-3A']))
+        ->assertOk()
+        ->assertSee('data-test="weekly-grid"', false)
+        ->assertSee('Operating Systems (Theory)')
+        ->assertDontSee('Compiler Construction')
+        ->assertSee('data-test="timetable-search-form"', false);
+});
+
+test('an unknown or array section is ignored on the public page', function () {
+    $this->get(route('public.timetable', ['token' => $this->link->token, 'section' => 'NOPE-1']))
+        ->assertOk()->assertDontSee('data-test="weekly-grid"', false);
+    $this->get(route('public.timetable', ['token' => $this->link->token, 'section' => ['BSSE-3A']]))
+        ->assertOk()->assertDontSee('data-test="weekly-grid"', false);
+});
+
+test('the super admin timetable page has no share link card', function () {
+    $this->actingAs(createSuperAdmin())->get(route('super-admin.timetable.index'))
+        ->assertOk()
+        ->assertDontSee('Share timetable');
+    $this->actingAs($this->admin)->get(route('admin.timetable.index'))->assertOk()->assertSee('Share timetable');
 });

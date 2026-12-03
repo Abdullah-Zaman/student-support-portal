@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Enums\RoleName;
 use App\Enums\TimetableVersionStatus;
+use App\Models\Department;
 use App\Models\TimetableVersion;
 use App\Models\User;
 
@@ -49,9 +50,23 @@ class TimetableVersionPolicy
             return true;
         }
 
+        if ($user->hasRole(RoleName::Dean->value)) {
+            return $this->deanReviews($user, $departmentId);
+        }
+
         return $user->hasAnyRole([RoleName::AdminOfficer->value, RoleName::Hod->value, RoleName::Student->value])
             && $departmentId !== null
             && $user->department_id === $departmentId;
+    }
+
+    /**
+     * A Dean reads the departments of their own faculty.
+     */
+    private function deanReviews(User $user, ?int $departmentId): bool
+    {
+        return $user->faculty_id !== null
+            && $departmentId !== null
+            && Department::query()->whereKey($departmentId)->where('faculty_id', $user->faculty_id)->exists();
     }
 
     /**
@@ -61,7 +76,8 @@ class TimetableVersionPolicy
     public function viewPage(User $user): bool
     {
         return $this->viewAny($user)
-            || ($user->hasRole(RoleName::Hod->value) && $user->department_id !== null);
+            || ($user->hasRole(RoleName::Hod->value) && $user->department_id !== null)
+            || ($user->hasRole(RoleName::Dean->value) && $user->faculty_id !== null);
     }
 
     /**
@@ -73,9 +89,16 @@ class TimetableVersionPolicy
             return true;
         }
 
+        if ($version->status !== TimetableVersionStatus::Published) {
+            return false;
+        }
+
+        if ($user->hasRole(RoleName::Dean->value)) {
+            return $this->deanReviews($user, $version->department_id);
+        }
+
         return $user->hasRole(RoleName::Hod->value)
-            && $user->department_id === $version->department_id
-            && $version->status === TimetableVersionStatus::Published;
+            && $user->department_id === $version->department_id;
     }
 
     public function create(User $user): bool

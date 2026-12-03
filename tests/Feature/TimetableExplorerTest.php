@@ -4,6 +4,7 @@ use App\Livewire\Admin\Timetables\Explorer;
 use App\Livewire\Admin\Timetables\Index;
 use App\Livewire\Student\TimetableExplorer as StudentExplorer;
 use App\Models\Department;
+use App\Models\Faculty;
 use App\Models\Student;
 use App\Models\TimetableClass;
 use App\Models\TimetableVersion;
@@ -607,4 +608,36 @@ test('opening a name from a tile list matches it exactly while typing still uses
         ->set('term', 'Ali')
         ->assertSee('Networks')
         ->assertSee('Compilers');
+});
+
+test('a dean gets a read-only timetable for the departments of their faculty', function () {
+    $faculty = Faculty::factory()->create();
+    $this->department->update(['faculty_id' => $faculty->id]);
+    $dean = createDean($faculty);
+    seedTimetable($this->version);
+
+    $this->actingAs($dean)->get(route('dean.timetable.index'))
+        ->assertOk()
+        ->assertSee('Open weekly view')
+        ->assertSee($this->department->name)
+        ->assertDontSee('Upload and preview')
+        ->assertDontSee('Share timetable');
+    $this->actingAs($dean)->get(route('dean.timetable.show', $this->version->id))
+        ->assertOk()
+        ->assertDontSee('Download original');
+    $this->actingAs($dean)->get(route('timetable.download', $this->version->id))->assertForbidden();
+
+    $other = TimetableVersion::factory()->published()->create();
+    $this->actingAs($dean)->get(route('dean.timetable.show', $other->id))->assertForbidden();
+    $this->actingAs(createDean())->get(route('dean.timetable.show', $this->version->id))->assertForbidden();
+});
+
+test('a dean cannot upload or publish', function () {
+    $faculty = Faculty::factory()->create();
+    $this->department->update(['faculty_id' => $faculty->id]);
+    $dean = createDean($faculty);
+    $draft = TimetableVersion::factory()->create(['department_id' => $this->department->id]);
+
+    expect($dean->can('create', TimetableVersion::class))->toBeFalse()
+        ->and($dean->can('publish', $draft))->toBeFalse();
 });

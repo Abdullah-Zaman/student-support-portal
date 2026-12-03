@@ -8,7 +8,6 @@ use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\Reactive;
 use Livewire\Component;
 
 /**
@@ -17,19 +16,9 @@ use Livewire\Component;
  */
 class ShareCard extends Component
 {
-    /**
-     * Super Admin only: the department chosen on the page. An Admin
-     * Officer's own department always wins over this value.
-     */
-    #[Reactive]
-    public string $departmentId = '';
-
     private function authorizeManage(): int
     {
-        $user = Auth::user();
-        $departmentId = $user->hasRole(RoleName::SuperAdmin->value)
-            ? ($this->departmentId !== '' ? (int) $this->departmentId : null)
-            : $user->department_id;
+        $departmentId = Auth::user()->department_id;
 
         $this->authorize('manage', [TimetableShareLink::class, $departmentId]);
 
@@ -40,7 +29,7 @@ class ShareCard extends Component
     {
         $user = Auth::user();
 
-        abort_unless($user->hasAnyRole([RoleName::AdminOfficer->value, RoleName::SuperAdmin->value]), 403);
+        abort_unless($user->hasRole(RoleName::AdminOfficer->value), 403);
     }
 
     #[Computed]

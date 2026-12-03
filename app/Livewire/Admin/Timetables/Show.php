@@ -97,6 +97,7 @@ class Show extends Component
     public function routePrefix(): string
     {
         return match (true) {
+            Auth::user()->hasRole(RoleName::Dean->value) => 'dean.',
             $this->isReadOnly() => 'hod.',
             $this->isSuperAdmin() => 'super-admin.',
             default => 'admin.',
@@ -106,7 +107,7 @@ class Show extends Component
     #[Computed]
     public function isReadOnly(): bool
     {
-        return Auth::user()->hasRole(RoleName::Hod->value);
+        return Auth::user()->hasAnyRole([RoleName::Hod->value, RoleName::Dean->value]);
     }
 
     public function render(): View

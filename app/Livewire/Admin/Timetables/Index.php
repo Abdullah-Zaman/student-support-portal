@@ -38,22 +38,46 @@ class Index extends Component
     public function mount(): void
     {
         $this->authorize('viewPage', TimetableVersion::class);
+
+        if ($this->isDean()) {
+            $firstDepartment = $this->departments()->first();
+            $this->department_id = $firstDepartment === null ? '' : (string) $firstDepartment->id;
+        }
     }
 
     /**
-     * The HOD sees the search and statistics only: no upload, versions,
-     * publish, download or share link.
+     * The HOD and Dean see the search, statistics and weekly view only:
+     * no upload, versions, publish, download or share link.
      */
     #[Computed]
     public function isReadOnly(): bool
     {
-        return Auth::user()->hasRole(RoleName::Hod->value);
+        return Auth::user()->hasAnyRole([RoleName::Hod->value, RoleName::Dean->value]);
+    }
+
+    /**
+     * A Dean picks one department of their faculty.
+     */
+    #[Computed]
+    public function isDean(): bool
+    {
+        return Auth::user()->hasRole(RoleName::Dean->value);
     }
 
     #[Computed]
     public function publishedVersion(): ?TimetableVersion
     {
-        return TimetableVersion::publishedForDepartment((int) Auth::user()->department_id);
+        $user = Auth::user();
+
+        if ($this->isDean()) {
+            $departmentId = (int) $this->department_id;
+
+            return $user->can('explore', [TimetableVersion::class, $departmentId])
+                ? TimetableVersion::publishedForDepartment($departmentId)
+                : null;
+        }
+
+        return TimetableVersion::publishedForDepartment((int) $user->department_id);
     }
 
     #[Computed]
@@ -68,7 +92,10 @@ class Index extends Component
     #[Computed]
     public function departments(): Collection
     {
-        return Department::query()->orderBy('name')->get();
+        return Department::query()
+            ->when($this->isDean(), fn ($query) => $query->where('faculty_id', Auth::user()->faculty_id))
+            ->orderBy('name')
+            ->get();
     }
 
     /**
@@ -146,6 +173,7 @@ class Index extends Component
     public function routePrefix(): string
     {
         return match (true) {
+            $this->isDean() => 'dean.',
             $this->isReadOnly() => 'hod.',
             $this->isSuperAdmin() => 'super-admin.',
             default => 'admin.',

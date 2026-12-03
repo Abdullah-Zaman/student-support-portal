@@ -132,7 +132,7 @@ class Explorer extends Component
     private function authorizeExplore(): ?int
     {
         $user = Auth::user();
-        $departmentId = $user->hasRole(RoleName::SuperAdmin->value)
+        $departmentId = $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Dean->value])
             ? ($this->departmentId !== '' ? (int) $this->departmentId : null)
             : $user->department_id;
 

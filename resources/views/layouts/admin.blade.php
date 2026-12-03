@@ -353,11 +353,11 @@
                     </flux:sidebar.item>
                 @endif
 
-                @if ($staffRole === \App\Enums\RoleName::Hod)
+                @if ($isReviewer)
                     <flux:sidebar.item
                         icon="calendar-days"
-                        :href="route('hod.timetable.index')"
-                        :current="request()->routeIs('hod.timetable.*')"
+                        :href="route($staffRole->value.'.timetable.index')"
+                        :current="request()->routeIs($staffRole->value.'.timetable.*')"
                         wire:navigate
                         :class="$navItemClass"
                         data-test="sidebar-timetable"

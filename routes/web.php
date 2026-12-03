@@ -299,7 +299,7 @@ Route::middleware(['auth', 'verified', 'role:'.RoleName::SuperAdmin->value])
 foreach ([RoleName::Hod, RoleName::Dean] as $reviewerRole) {
     Route::middleware(['auth', 'verified', 'role:'.$reviewerRole->value])
         ->prefix($reviewerRole->value)->name($reviewerRole->value.'.')
-        ->group(function () use ($reviewerRole) {
+        ->group(function () {
             Route::livewire('dashboard', ReviewerDashboard::class)->name('dashboard');
             Route::livewire('applications', ReviewerApplicationsIndex::class)->name('applications.index');
             Route::livewire('applications/{application}', ReviewerApplicationsShow::class)->name('applications.show');
@@ -309,10 +309,8 @@ foreach ([RoleName::Hod, RoleName::Dean] as $reviewerRole) {
             Route::livewire('notifications', NotificationsIndex::class)->name('notifications.index');
             Route::livewire('announcements', AdminAnnouncementsIndex::class)->name('announcements.index');
 
-            if ($reviewerRole === RoleName::Hod) {
-                Route::livewire('timetable', AdminTimetablesIndex::class)->name('timetable.index');
-                Route::livewire('timetable/{version}', AdminTimetablesShow::class)->name('timetable.show');
-            }
+            Route::livewire('timetable', AdminTimetablesIndex::class)->name('timetable.index');
+            Route::livewire('timetable/{version}', AdminTimetablesShow::class)->name('timetable.show');
         });
 }
 

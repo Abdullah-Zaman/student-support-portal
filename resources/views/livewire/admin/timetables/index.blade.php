@@ -1,18 +1,26 @@
 <div class="flex flex-col gap-6 py-7">
     <x-page-header :title="__('Timetable')" :subtitle="$this->isReadOnly ? __('View-only look at your department timetable.') : __('Upload the department timetable (.xlsx), check the preview, then publish it to students.')" />
 
+    @if ($this->isDean)
+        <flux:select wire:model.live="department_id" :label="__('Department')" data-test="dean-department">
+            @foreach ($this->departments as $department)
+                <flux:select.option :value="(string) $department->id">{{ $department->name }}</flux:select.option>
+            @endforeach
+        </flux:select>
+    @endif
+
     <livewire:admin.timetables.explorer :department-id="$department_id" />
 
     @if ($this->isReadOnly)
         @if ($this->publishedVersion)
             <div>
-                <flux:button icon="calendar-days" :href="route('hod.timetable.show', ['version' => $this->publishedVersion->id])" wire:navigate data-test="hod-weekly-view">{{ __('Open weekly view') }}</flux:button>
+                <flux:button icon="calendar-days" :href="route($this->routePrefix().'timetable.show', ['version' => $this->publishedVersion->id])" wire:navigate data-test="hod-weekly-view">{{ __('Open weekly view') }}</flux:button>
             </div>
         @endif
     @else
-    @if ($this->isSuperAdmin === false || $department_id !== '')
-        <livewire:admin.timetables.share-card :department-id="$department_id" />
-    @endif
+    @unless ($this->isSuperAdmin)
+        <livewire:admin.timetables.share-card />
+    @endunless
 
     <x-card>
         <form

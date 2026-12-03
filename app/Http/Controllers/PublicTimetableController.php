@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\TimetableShareLink;
 use App\Models\TimetableVersion;
+use App\Support\Timetable\StudentSchedule;
 use App\Support\Timetable\TimetableExplorer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -38,6 +39,10 @@ class PublicTimetableController extends Controller
             $day = (int) $request->query('day');
             $day = in_array($day, $explorer->days(), true) ? $day : null;
 
+            $sectionOptions = $version->sectionNames();
+            $requestedSection = $request->query('section');
+            $section = is_string($requestedSection) && in_array($requestedSection, $sectionOptions, true) ? $requestedSection : null;
+
             $matches = $term === '' ? null : match ($mode) {
                 'subject' => $explorer->subjects($term, $day),
                 'room' => $explorer->rooms($term, $day),
@@ -46,6 +51,9 @@ class PublicTimetableController extends Controller
             };
 
             $data = [...$data, ...[
+                'sectionOptions' => $sectionOptions,
+                'section' => $section,
+                'schedule' => StudentSchedule::forSection($version, $section),
                 'explorer' => $explorer,
                 'stats' => $explorer->stats(),
                 'days' => $explorer->days(),

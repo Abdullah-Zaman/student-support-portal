@@ -35,9 +35,15 @@ final readonly class StudentSchedule
 
     public static function for(Student $student, ?int $departmentId): self
     {
-        $version = TimetableVersion::publishedForDepartment($departmentId);
-        $section = $student->section;
+        return self::forSection(TimetableVersion::publishedForDepartment($departmentId), $student->section);
+    }
 
+    /**
+     * The classes of one section in a given version (for example a
+     * section chosen on the public timetable page).
+     */
+    public static function forSection(?TimetableVersion $version, ?string $section): self
+    {
         $classes = $version !== null && $section !== null
             ? $version->classes()->forSection($section)->inWeekOrder()->get()
             : new Collection;
