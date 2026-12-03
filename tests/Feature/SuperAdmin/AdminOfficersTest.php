@@ -3,12 +3,19 @@
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Livewire\SuperAdmin\AdminOfficers\Index;
+use App\Models\Application;
+use App\Models\ApplicationCategory;
 use App\Models\Department;
+use App\Models\GoogleAccount;
+use App\Models\InternalNote;
 use App\Models\User;
 use App\Notifications\StaffInvitation;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 
 beforeEach(function () {
     createRoles();
@@ -169,4 +176,46 @@ test('a password cannot be set through the edit form', function () {
         ->set('password', 'SneakyPassword1')
         ->call('save')
         ->assertHasErrors('password');
+});
+
+test('a super admin permanently deletes an admin officer with their Gmail connection and sessions', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    GoogleAccount::factory()->create(['user_id' => $admin->id]);
+    DB::table('sessions')->insert(['id' => 'abc', 'user_id' => $admin->id, 'payload' => '', 'last_activity' => time()]);
+    Http::fake();
+
+    Livewire::actingAs(createSuperAdmin())->test(Index::class)->call('delete', $admin->ulid)->assertHasNoErrors();
+
+    expect(User::query()->whereKey($admin->id)->exists())->toBeFalse()
+        ->and(GoogleAccount::query()->where('user_id', $admin->id)->exists())->toBeFalse()
+        ->and(DB::table('sessions')->where('user_id', $admin->id)->exists())->toBeFalse()
+        ->and(Activity::query()->where('description', 'staff account deleted')->where('properties->email', $admin->email)->exists())->toBeTrue();
+});
+
+test('an admin officer who already has portal history is not deleted', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $student = createStudentUser($department);
+    $application = Application::factory()->create([
+        'student_id' => $student->student->id,
+        'department_id' => $department->id,
+        'category_id' => ApplicationCategory::factory()->create(['department_id' => $department->id])->id,
+    ]);
+    InternalNote::query()->create(['application_id' => $application->id, 'admin_id' => $admin->id, 'body' => 'Note']);
+
+    Livewire::actingAs(createSuperAdmin())->test(Index::class)->call('delete', $admin->ulid);
+
+    expect(User::query()->whereKey($admin->id)->exists())->toBeTrue();
+});
+
+test('only a super admin can delete staff and never themselves', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+    $other = createAdminOfficer($department);
+    $superAdmin = createSuperAdmin();
+
+    expect($superAdmin->can('delete', $admin))->toBeTrue()
+        ->and($superAdmin->can('delete', $superAdmin))->toBeFalse()
+        ->and($admin->can('delete', $other))->toBeFalse();
 });

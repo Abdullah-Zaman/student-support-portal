@@ -70,6 +70,15 @@ class UserPolicy
         return ! $enable || $target->isMailboxEligible();
     }
 
+    /**
+     * Permanently deleting an account: Super Admin only, never yourself
+     * and never the last active Super Admin.
+     */
+    public function delete(User $user, User $target): bool
+    {
+        return $this->suspend($user, $target);
+    }
+
     public function reactivate(User $user, User $target): bool
     {
         return $user->hasRole(RoleName::SuperAdmin->value);

@@ -212,3 +212,12 @@ test('an HOD can have an email outside the university domain', function () {
 
     expect(User::query()->where('email', 'dr.hamza@gmail.com')->exists())->toBeTrue();
 });
+
+test('a super admin permanently deletes an HOD', function () {
+    $hod = User::factory()->create(['department_id' => Department::factory()->create()->id]);
+    $hod->assignRole('hod');
+
+    Livewire::actingAs(createSuperAdmin())->test(Index::class)->call('delete', $hod->ulid)->assertHasNoErrors();
+
+    expect(User::query()->whereKey($hod->id)->exists())->toBeFalse();
+});

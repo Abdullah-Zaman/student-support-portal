@@ -4,6 +4,7 @@ namespace App\Livewire\SuperAdmin\Reviewers;
 
 use App\Actions\Mailbox\EndStaffAccessOnEmailChange;
 use App\Actions\Mailbox\SetMailboxAccess;
+use App\Actions\Staff\DeleteStaffAccount;
 use App\Actions\Staff\InviteStaff;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
@@ -17,6 +18,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -278,6 +280,23 @@ class Index extends Component
                     : __('This faculty already has an active Dean.'));
             }
         };
+    }
+
+    public function delete(string $id): void
+    {
+        $reviewer = $this->findReviewer($id);
+        $this->authorize('delete', $reviewer);
+
+        try {
+            app(DeleteStaffAccount::class)->handle(auth()->user(), $reviewer);
+        } catch (ValidationException $exception) {
+            Flux::toast(variant: 'danger', text: $exception->validator->errors()->first('delete'));
+
+            return;
+        }
+
+        unset($this->reviewers);
+        Flux::toast(variant: 'success', text: __('Account deleted.'));
     }
 
     private function findReviewer(string $id): User

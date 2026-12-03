@@ -72,6 +72,20 @@
                                                 </x-slot:trigger>
                                             </x-confirm-modal>
                                         @endif
+                                        @can('delete', $admin)
+                                            <x-confirm-modal
+                                                :name="'confirm-delete-admin-'.$admin->id"
+                                                :heading="__('Are you sure you want to permanently delete this account?')"
+                                                :text="__('Their Gmail connection and sessions are removed. This cannot be undone. Accounts with activity in the portal cannot be deleted; suspend them instead.')"
+                                                :confirmLabel="__('Delete')"
+                                                variant="danger"
+                                                :confirmAction="'delete(\''.$admin->ulid.'\')'"
+                                            >
+                                                <x-slot:trigger>
+                                                    <flux:button variant="ghost" size="sm">{{ __('Delete') }}</flux:button>
+                                                </x-slot:trigger>
+                                            </x-confirm-modal>
+                                        @endcan
                                     </div>
                                 </td>
                             </tr>

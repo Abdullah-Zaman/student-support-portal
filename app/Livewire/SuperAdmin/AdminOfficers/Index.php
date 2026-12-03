@@ -3,6 +3,7 @@
 namespace App\Livewire\SuperAdmin\AdminOfficers;
 
 use App\Actions\Mailbox\EndStaffAccessOnEmailChange;
+use App\Actions\Staff\DeleteStaffAccount;
 use App\Actions\Staff\InviteStaff;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
@@ -14,6 +15,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -173,6 +175,23 @@ class Index extends Component
 
         unset($this->admins);
         Flux::toast(variant: 'success', text: __('Admin Officer reactivated.'));
+    }
+
+    public function delete(string $id): void
+    {
+        $admin = $this->findAdmin($id);
+        $this->authorize('delete', $admin);
+
+        try {
+            app(DeleteStaffAccount::class)->handle(auth()->user(), $admin);
+        } catch (ValidationException $exception) {
+            Flux::toast(variant: 'danger', text: $exception->validator->errors()->first('delete'));
+
+            return;
+        }
+
+        unset($this->admins);
+        Flux::toast(variant: 'success', text: __('Admin Officer deleted.'));
     }
 
     private function findAdmin(string $id): User
