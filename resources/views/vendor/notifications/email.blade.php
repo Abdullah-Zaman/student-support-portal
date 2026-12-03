@@ -59,7 +59,7 @@
 @endif
 
 {{-- Subcopy --}}
-@isset($actionText)
+@if (isset($actionText) && empty($hideLinkFallback))
 <x-slot:subcopy>
 @lang(
     "If you're having trouble clicking the \":actionText\" button, copy and paste the URL below\n".
@@ -69,5 +69,5 @@
     ]
 ) <span class="break-all">[{{ $displayableActionUrl }}]({{ $actionUrl }})</span>
 </x-slot:subcopy>
-@endisset
+@endif
 </x-mail::message>

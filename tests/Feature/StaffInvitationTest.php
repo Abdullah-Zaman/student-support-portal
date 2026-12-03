@@ -212,3 +212,35 @@ test('the invite action replaces the stored hash on every send', function () {
 
     expect($officer->refresh()->invitation_token_hash)->not->toBe($first);
 });
+
+test('both invitation emails are short and welcoming', function () {
+    $officer = createAdminOfficer(Department::factory()->create());
+    $officer->forceFill(['name' => 'Zeeshan Ahmed'])->save();
+
+    $withLink = (new StaffInvitation('tok123'))->toMail($officer);
+    expect($withLink->subject)->toBe('Welcome to SE Student Support Portal')
+        ->and($withLink->greeting)->toBe('Hi Zeeshan,')
+        ->and($withLink->introLines)->toBe(['Your account has been created on the SE Student Support Portal.', 'Set your password to get started.'])
+        ->and($withLink->actionText)->toBe('Set Password')
+        ->and($withLink->actionUrl)->toBe(route('staff-invitation.show', ['token' => 'tok123']))
+        ->and($withLink->outroLines)->toBe([])
+        ->and($withLink->salutation)->toBe('Superior University — Software Engineering Department');
+
+    $withPassword = (new StaffInvitation(null))->toMail($officer);
+    expect($withPassword->introLines)->toBe(['Your account has been created on the SE Student Support Portal.', 'Sign in with your email and the password shared by your administrator.'])
+        ->and($withPassword->actionText)->toBe('Sign in')
+        ->and($withPassword->actionUrl)->toBe(route('login'))
+        ->and($withPassword->outroLines)->toBe([]);
+});
+
+test('the invitation email renders without the link fallback or Google text', function () {
+    $officer = createAdminOfficer(Department::factory()->create());
+
+    foreach (['tok123', null] as $token) {
+        $html = (string) (new StaffInvitation($token))->toMail($officer)->render();
+
+        expect($html)->toContain('Superior University — Software Engineering Department')
+            ->not->toContain('copy and paste the URL')
+            ->not->toContain('Continue with Google');
+    }
+});

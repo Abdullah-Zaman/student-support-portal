@@ -119,7 +119,7 @@ test('a manual password is set directly and the invitation email only says one w
         $text = implode(' ', array_merge($mail->introLines, [$mail->actionText]));
 
         return $notification->token === null
-            && str_contains($text, 'password has already been set')
+            && str_contains($text, 'password shared by your administrator')
             && ! str_contains($text, 'ChosenSecret99');
     });
 });
