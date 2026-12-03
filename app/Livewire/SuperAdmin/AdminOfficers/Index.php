@@ -8,7 +8,6 @@ use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\Department;
 use App\Models\User;
-use Closure;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
@@ -93,17 +92,10 @@ class Index extends Component
 
         $this->authorize($admin ? 'update' : 'create', $admin ?? User::class);
 
-        $emailDomain = config('students.email_domain');
-
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required', 'string', 'email', 'max:255',
-                function (string $attribute, mixed $value, Closure $fail) use ($emailDomain) {
-                    if (! str_ends_with(strtolower((string) $value), strtolower($emailDomain))) {
-                        $fail(__('The email must be a :domain address.', ['domain' => $emailDomain]));
-                    }
-                },
                 Rule::unique(User::class, 'email')->ignore($admin?->id),
             ],
             'department_id' => ['required', Rule::exists(Department::class, 'id')],

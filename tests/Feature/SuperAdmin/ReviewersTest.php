@@ -195,3 +195,20 @@ test('a manual reviewer password needs at least 8 characters and empty keeps the
     expect($dean->has_password)->toBeFalse()->and($dean->invitationStatus())->toBe('invited');
     Notification::assertSentTo($dean, StaffInvitation::class, fn (StaffInvitation $notification) => $notification->token !== null);
 });
+
+test('an HOD can have an email outside the university domain', function () {
+    Notification::fake();
+    $department = Department::factory()->create();
+
+    Livewire::actingAs(createSuperAdmin())
+        ->test(Index::class)
+        ->call('startCreate')
+        ->set('role', 'hod')
+        ->set('name', 'Dr. Hamza')
+        ->set('email', 'Dr.Hamza@gmail.com')
+        ->set('department_id', (string) $department->id)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(User::query()->where('email', 'dr.hamza@gmail.com')->exists())->toBeTrue();
+});

@@ -91,7 +91,7 @@
             <flux:heading size="lg">{{ $editing_id ? __('Edit Admin Officer') : __('New Admin Officer') }}</flux:heading>
 
             <flux:input wire:model="name" autocomplete="off" :label="__('Full name')" />
-            <flux:input type="email" wire:model="email" autocomplete="off" :label="__('University email')" :description="__('Must end with :domain', ['domain' => config('students.email_domain')])" />
+            <flux:input type="email" wire:model="email" autocomplete="off" :label="__('Email')" />
 
             <flux:select wire:model="department_id" :label="__('Department')">
                 <flux:select.option value="">{{ __('Select a department') }}</flux:select.option>

@@ -116,7 +116,6 @@ class Index extends Component
 
         $this->authorize($reviewer ? 'update' : 'create', $reviewer ?? User::class);
 
-        $emailDomain = config('students.email_domain');
         $isHod = $this->role === RoleName::Hod->value;
 
         $validated = $this->validate([
@@ -124,11 +123,6 @@ class Index extends Component
             'name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required', 'string', 'email', 'max:255',
-                function (string $attribute, mixed $value, Closure $fail) use ($emailDomain) {
-                    if (! str_ends_with(strtolower((string) $value), strtolower($emailDomain))) {
-                        $fail(__('The email must be a :domain address.', ['domain' => $emailDomain]));
-                    }
-                },
                 Rule::unique(User::class, 'email')->ignore($reviewer?->id),
             ],
             'department_id' => $isHod

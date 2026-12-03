@@ -55,7 +55,7 @@ test('a super admin can create an admin officer who is active but cannot log in 
     $this->assertGuest();
 });
 
-test('the admin officer email must use the university domain', function () {
+test('an admin officer can have an email outside the university domain', function () {
     $department = Department::factory()->create();
     $superAdmin = createSuperAdmin();
 
@@ -66,7 +66,9 @@ test('the admin officer email must use the university domain', function () {
         ->set('email', 'zeeshan.ahmed@gmail.com')
         ->set('department_id', (string) $department->id)
         ->call('save')
-        ->assertHasErrors(['email']);
+        ->assertHasNoErrors();
+
+    expect(User::query()->where('email', 'zeeshan.ahmed@gmail.com')->exists())->toBeTrue();
 });
 
 test('an admin officer can be edited, suspended and reactivated, with no delete ability', function () {

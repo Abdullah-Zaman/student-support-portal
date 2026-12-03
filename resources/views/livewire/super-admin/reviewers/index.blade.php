@@ -130,7 +130,7 @@
             </flux:radio.group>
 
             <flux:input wire:model="name" autocomplete="off" :label="__('Full name')" />
-            <flux:input type="email" wire:model="email" autocomplete="off" :label="__('University email')" :description="__('Must end with :domain', ['domain' => config('students.email_domain')])" />
+            <flux:input type="email" wire:model="email" autocomplete="off" :label="__('Email')" />
 
             @if ($role === \App\Enums\RoleName::Dean->value)
                 <flux:select wire:model="faculty_id" :label="__('Faculty')">
