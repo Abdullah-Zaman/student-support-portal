@@ -49,7 +49,7 @@ class TimetableExplorer extends Component
      * sees the latest published timetable, within their faculty if they
      * have one.
      */
-    private function departmentId(): ?int
+    protected function departmentId(): ?int
     {
         $user = Auth::user();
 
@@ -482,6 +482,12 @@ class TimetableExplorer extends Component
      * The signed-in student's own section; null for anyone else or a
      * student who has not chosen one.
      */
+    #[Computed]
+    public function offersMyTimetable(): bool
+    {
+        return true;
+    }
+
     #[Computed]
     public function mySection(): ?string
     {

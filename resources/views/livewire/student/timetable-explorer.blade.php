@@ -283,6 +283,9 @@
                 ['label' => __('Free Slots'), 'hint' => __('Which rooms are free'), 'icon' => 'clock', 'wire' => "\$set('display', 'free-slots')"],
                 ['label' => __('My Timetable'), 'hint' => $this->mySection ? __('Your section: :section', ['section' => $this->mySection]) : __('Pick your section'), 'icon' => 'calendar-days', 'wire' => 'myTimetable'],
             ];
+            if (! $this->offersMyTimetable) {
+                array_pop($quickActions);
+            }
             $actionClasses = 'flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 text-left no-underline shadow-sm transition hover:border-indigo-600 dark:border-zinc-700 dark:bg-zinc-900';
             $statTiles = [
                 ['label' => __('Teachers'), 'value' => $this->stats['teachers'], 'wire' => "\$set('display', 'teacher')", 'test' => 'teachers'],

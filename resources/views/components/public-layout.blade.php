@@ -16,6 +16,7 @@
         <main id="main-content" tabindex="-1" class="outline-none mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-8">
             {{ $slot }}
         </main>
+        @fluxScripts(["nonce" => Vite::cspNonce()])
     </body>
 </html>
 

@@ -13,7 +13,6 @@ use App\Http\Controllers\MailboxAttachmentController;
 use App\Http\Controllers\MailboxLinkController;
 use App\Http\Controllers\MailboxMessageBodyController;
 use App\Http\Controllers\ProfilePhotoController;
-use App\Http\Controllers\PublicTimetableController;
 use App\Http\Controllers\Student\AnnouncementAcknowledgementController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\ReopenApplicationController;
@@ -21,6 +20,7 @@ use App\Http\Controllers\StudentVerificationCardController;
 use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
 use App\Http\Controllers\SupportRequestAttachmentController;
 use App\Http\Controllers\TimetableFileController;
+use App\Http\Middleware\PublicPageHeaders;
 use App\Http\Middleware\RequireAnnouncementAcknowledgement;
 use App\Http\Middleware\RequireOnboarding;
 use App\Livewire\Admin\Announcements\Index as AdminAnnouncementsIndex;
@@ -43,6 +43,7 @@ use App\Livewire\Insights\Index as InsightsIndex;
 use App\Livewire\Mailbox\Compose as MailboxCompose;
 use App\Livewire\Mailbox\Index as MailboxIndex;
 use App\Livewire\Notifications\Index as NotificationsIndex;
+use App\Livewire\PublicTimetableExplorer;
 use App\Livewire\Reviewer\Applications\Index as ReviewerApplicationsIndex;
 use App\Livewire\Reviewer\Applications\Show as ReviewerApplicationsShow;
 use App\Livewire\Reviewer\Dashboard as ReviewerDashboard;
@@ -71,12 +72,7 @@ use App\Livewire\SuperAdmin\Users\CreateTest as SuperAdminCreateTestUser;
 use App\Livewire\Support\Create as SupportCreate;
 use App\Livewire\Support\Index as SupportIndex;
 use App\Livewire\Support\Show as SupportShow;
-use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
-use Illuminate\Cookie\Middleware\EncryptCookies;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
-use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
-use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
@@ -86,9 +82,8 @@ Route::get('/', function () {
  * Google OAuth: one sign-in for every role (guests) and connecting Gmail
  * (staff; the controller authorizes). Both come back through one callback URL.
  */
-Route::get('timetable/{token}', [PublicTimetableController::class, 'show'])
-    ->middleware('throttle:60,1')
-    ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])
+Route::livewire('timetable/{token}', PublicTimetableExplorer::class)
+    ->middleware(['throttle:60,1', PublicPageHeaders::class])
     ->name('public.timetable');
 
 Route::middleware(['guest', 'throttle:10,1'])->group(function () {

@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Admin\Timetables\ShareCard;
+use App\Livewire\PublicTimetableExplorer;
 use App\Models\Department;
 use App\Models\TimetableClass;
 use App\Models\TimetableShareLink;
@@ -28,15 +29,30 @@ beforeEach(function () {
     ]);
 });
 
-test('a valid token shows the published timetable without login', function () {
+test('a valid token shows the student-style explorer hub without login', function () {
     $this->get(route('public.timetable', $this->link->token))
         ->assertOk()
-        ->assertSee('data-test="timetable-stats"', false);
+        ->assertSee('SE Department Timetable')
+        ->assertSee('data-test="quick-actions"', false)
+        ->assertSee('Teacher Timetable')
+        ->assertSee('Free Slots')
+        ->assertDontSee('My Timetable');
 
-    $this->get(route('public.timetable', ['token' => $this->link->token, 'mode' => 'teacher', 'term' => 'ali']))
-        ->assertOk()
+    Livewire::test(PublicTimetableExplorer::class, ['token' => $this->link->token])
+        ->set('term', 'ali')
         ->assertSee('Mr. Ali Khan')
-        ->assertSee('data-test="workload"', false);
+        ->assertSee('data-test="workload"', false)
+        ->set('display', 'section')
+        ->assertSee('BSSE-3A')
+        ->assertDontSee('My Timetable');
+});
+
+test('deactivating the link stops a mounted public explorer', function () {
+    $component = Livewire::test(PublicTimetableExplorer::class, ['token' => $this->link->token]);
+
+    $this->link->update(['is_active' => false]);
+
+    $component->set('term', 'ali')->assertNotFound();
 });
 
 test('inactive, replaced and unknown tokens return the same 404', function () {
@@ -55,30 +71,19 @@ test('inactive, replaced and unknown tokens return the same 404', function () {
     expect($bodies->map($withoutFontPreloads)->unique())->toHaveCount(1);
 });
 
-test('the public page has no student data, student search or portal links', function () {
+test('the public page has no student data or portal links and is noindex', function () {
     $student = createStudentUser($this->department);
 
-    $response = $this->get(route('public.timetable', $this->link->token))->assertOk();
-
-    $response->assertDontSee($student->name)
-        ->assertDontSee('Student (Reg. No.)')
-        ->assertDontSee('value="student"', false)
+    $this->get(route('public.timetable', $this->link->token))
+        ->assertOk()
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+        ->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
+        ->assertDontSee($student->name)
         ->assertDontSee(route('login'), false)
         ->assertDontSee(route('dashboard'), false);
 
-    $this->get(route('public.timetable', ['token' => $this->link->token, 'mode' => 'student', 'term' => $student->student->registration_no]))
-        ->assertOk()
-        ->assertDontSee($student->name);
-});
-
-test('the public page is noindex and sets no session cookie', function () {
-    $response = $this->get(route('public.timetable', $this->link->token))
-        ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
-        ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
-
-    expect($response->headers->getCookies())->toBeEmpty();
-
-    $this->get(route('public.timetable', 'unknown-token'))->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    $this->get(route('public.timetable', 'unknown-token'))->assertNotFound();
 });
 
 test('the public page is throttled per IP', function () {
@@ -141,41 +146,6 @@ test('an admin of another department cannot touch this link through the card', f
     Livewire::actingAs($other)->test(ShareCard::class, ['departmentId' => (string) $this->department->id])->call('generate');
 
     expect($this->link->fresh()->token)->toBe($oldToken);
-});
-
-test('the public page shows a section selector and that section weekly grid', function () {
-    TimetableClass::factory()->forSections(['BSSE-5A'])->create([
-        'timetable_version_id' => TimetableVersion::query()->where('department_id', $this->department->id)->value('id'),
-        'day' => 2,
-        'starts_at' => '10:00',
-        'ends_at' => '11:20',
-        'room' => 'Lab 1',
-        'course' => 'Compiler Construction (Lab)',
-        'teacher' => 'Ms. Sana Iqbal',
-    ]);
-
-    $this->get(route('public.timetable', $this->link->token))
-        ->assertOk()
-        ->assertSee('data-test="timetable-section-form"', false)
-        ->assertSee('BSSE-3A')
-        ->assertSee('BSSE-5A')
-        ->assertSee('Choose a section to see its weekly timetable.')
-        ->assertDontSee('data-test="weekly-grid"', false)
-        ->assertDontSee('Compiler Construction');
-
-    $this->get(route('public.timetable', ['token' => $this->link->token, 'section' => 'BSSE-3A']))
-        ->assertOk()
-        ->assertSee('data-test="weekly-grid"', false)
-        ->assertSee('Operating Systems (Theory)')
-        ->assertDontSee('Compiler Construction')
-        ->assertSee('data-test="timetable-search-form"', false);
-});
-
-test('an unknown or array section is ignored on the public page', function () {
-    $this->get(route('public.timetable', ['token' => $this->link->token, 'section' => 'NOPE-1']))
-        ->assertOk()->assertDontSee('data-test="weekly-grid"', false);
-    $this->get(route('public.timetable', ['token' => $this->link->token, 'section' => ['BSSE-3A']]))
-        ->assertOk()->assertDontSee('data-test="weekly-grid"', false);
 });
 
 test('the super admin timetable page has no share link card', function () {
