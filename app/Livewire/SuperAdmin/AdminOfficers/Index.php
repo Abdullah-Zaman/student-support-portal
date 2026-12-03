@@ -33,6 +33,8 @@ class Index extends Component
 
     public string $department_id = '';
 
+    public string $password = '';
+
     public function mount(): void
     {
         $this->authorize('viewAny', User::class);
@@ -64,7 +66,7 @@ class Index extends Component
     {
         $this->authorize('create', User::class);
 
-        $this->reset(['editing_id', 'name', 'email', 'department_id']);
+        $this->reset(['editing_id', 'name', 'email', 'department_id', 'password']);
         $this->resetValidation();
 
         $this->modal('admin-officer-form')->show();
@@ -79,6 +81,7 @@ class Index extends Component
         $this->name = $admin->name;
         $this->email = $admin->email;
         $this->department_id = (string) $admin->department_id;
+        $this->password = '';
         $this->resetValidation();
 
         $this->modal('admin-officer-form')->show();
@@ -104,7 +107,10 @@ class Index extends Component
                 Rule::unique(User::class, 'email')->ignore($admin?->id),
             ],
             'department_id' => ['required', Rule::exists(Department::class, 'id')],
+            'password' => $admin === null ? ['nullable', 'string', 'min:8', 'max:255'] : ['prohibited'],
         ]);
+
+        $manualPassword = $admin === null && ($validated['password'] ?? '') !== '' ? $validated['password'] : null;
 
         $attributes = [
             'name' => $validated['name'],
@@ -114,12 +120,13 @@ class Index extends Component
 
         if ($admin === null) {
             $admin = User::forceCreate(array_merge($attributes, [
-                'password' => Str::random(40),
-                'has_password' => false,
+                'password' => $manualPassword ?? Str::random(40),
+                'has_password' => $manualPassword !== null,
                 'status' => UserStatus::Active,
             ]));
             $admin->assignRole(RoleName::AdminOfficer->value);
-            app(InviteStaff::class)->handle(auth()->user(), $admin);
+            app(InviteStaff::class)->handle(auth()->user(), $admin, passwordSet: $manualPassword !== null);
+            $this->reset('password');
         } else {
             $emailChanged = strtolower($admin->email) !== $attributes['email'];
             $admin->update($attributes);

@@ -149,7 +149,7 @@
             @endif
 
             @unless ($editing_id)
-                <flux:text size="sm">{{ __('No password is set here. They get an email with a one-time link (valid 72 hours) to set their own password, or they can use Continue with Google.') }}</flux:text>
+                <flux:input type="password" wire:model="password" viewable autocomplete="new-password" :label="__('Password (optional)')" :description="__('Leave empty to email them a one-time link (valid 72 hours) to set their own password. If you set one, the email only says a password has been set; share it with them yourself. Minimum 8 characters.')" />
             @endunless
 
             <div class="flex justify-end gap-2">

@@ -7,8 +7,11 @@ use App\Models\Department;
 use App\Models\Faculty;
 use App\Models\GoogleAccount;
 use App\Models\User;
+use App\Notifications\StaffInvitation;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -136,4 +139,59 @@ test('changing a reviewer\'s email ends their sessions and unlinks their Gmail',
     expect(DB::table('sessions')->where('user_id', $hod->id)->count())->toBe(0)
         ->and($hod->fresh()->googleAccount()->exists())->toBeFalse()
         ->and($hod->fresh()->mailbox_enabled)->toBeFalse();
+});
+
+test('a manual password for a new HOD is set directly and the email does not contain it', function () {
+    Notification::fake();
+    $department = Department::factory()->create();
+
+    Livewire::actingAs(createSuperAdmin())
+        ->test(Index::class)
+        ->call('startCreate')
+        ->set('role', 'hod')
+        ->set('name', 'Dr. Hamza')
+        ->set('email', 'hod.it@superior.edu.pk')
+        ->set('department_id', (string) $department->id)
+        ->set('password', 'ChosenSecret99')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $hod = User::query()->where('email', 'hod.it@superior.edu.pk')->sole();
+
+    expect($hod->has_password)->toBeTrue()
+        ->and(Hash::check('ChosenSecret99', $hod->password))->toBeTrue()
+        ->and($hod->invitationStatus())->toBeNull();
+
+    Notification::assertSentTo($hod, StaffInvitation::class, function (StaffInvitation $notification) use ($hod) {
+        $mail = $notification->toMail($hod);
+        $text = implode(' ', array_merge($mail->introLines, [$mail->actionText]));
+
+        return $notification->token === null
+            && str_contains($text, 'password has already been set')
+            && ! str_contains($text, 'ChosenSecret99');
+    });
+});
+
+test('a manual reviewer password needs at least 8 characters and empty keeps the invite link', function () {
+    Notification::fake();
+    $faculty = Faculty::factory()->create();
+
+    $component = Livewire::actingAs(createSuperAdmin())
+        ->test(Index::class)
+        ->call('startCreate')
+        ->set('role', 'dean')
+        ->set('name', 'Dr. Dean')
+        ->set('email', 'dean.foc@superior.edu.pk')
+        ->set('faculty_id', (string) $faculty->id)
+        ->set('password', 'short')
+        ->call('save')
+        ->assertHasErrors(['password' => 'min']);
+
+    expect(User::query()->where('email', 'dean.foc@superior.edu.pk')->exists())->toBeFalse();
+
+    $component->set('password', '')->call('save')->assertHasNoErrors();
+
+    $dean = User::query()->where('email', 'dean.foc@superior.edu.pk')->sole();
+    expect($dean->has_password)->toBeFalse()->and($dean->invitationStatus())->toBe('invited');
+    Notification::assertSentTo($dean, StaffInvitation::class, fn (StaffInvitation $notification) => $notification->token !== null);
 });

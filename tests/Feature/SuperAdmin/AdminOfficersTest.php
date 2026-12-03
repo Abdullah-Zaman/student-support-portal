@@ -5,6 +5,8 @@ use App\Enums\UserStatus;
 use App\Livewire\SuperAdmin\AdminOfficers\Index;
 use App\Models\Department;
 use App\Models\User;
+use App\Notifications\StaffInvitation;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -87,4 +89,82 @@ test('an admin officer can be edited, suspended and reactivated, with no delete 
 
     $component->call('reactivate', $admin->ulid)->assertHasNoErrors();
     expect($admin->refresh()->status)->toBe(UserStatus::Active);
+});
+
+test('a manual password is set directly and the invitation email only says one was set', function () {
+    Notification::fake();
+    $department = Department::factory()->create();
+
+    Livewire::actingAs(createSuperAdmin())
+        ->test(Index::class)
+        ->call('startCreate')
+        ->set('name', 'Zeeshan Ahmed')
+        ->set('email', 'zeeshan.ahmed@superior.edu.pk')
+        ->set('department_id', (string) $department->id)
+        ->set('password', 'ChosenSecret99')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $admin = User::query()->where('email', 'zeeshan.ahmed@superior.edu.pk')->firstOrFail();
+
+    expect($admin->has_password)->toBeTrue()
+        ->and(Hash::check('ChosenSecret99', $admin->password))->toBeTrue()
+        ->and($admin->invitationStatus())->toBeNull()
+        ->and($admin->invitation_token_hash)->toBeNull();
+
+    Notification::assertSentTo($admin, StaffInvitation::class, function (StaffInvitation $notification) use ($admin) {
+        $mail = $notification->toMail($admin);
+        $text = implode(' ', array_merge($mail->introLines, [$mail->actionText]));
+
+        return $notification->token === null
+            && str_contains($text, 'password has already been set')
+            && ! str_contains($text, 'ChosenSecret99');
+    });
+});
+
+test('a manual admin officer password must have at least 8 characters', function () {
+    $department = Department::factory()->create();
+
+    Livewire::actingAs(createSuperAdmin())
+        ->test(Index::class)
+        ->call('startCreate')
+        ->set('name', 'Zeeshan Ahmed')
+        ->set('email', 'zeeshan.ahmed@superior.edu.pk')
+        ->set('department_id', (string) $department->id)
+        ->set('password', 'short')
+        ->call('save')
+        ->assertHasErrors(['password' => 'min']);
+
+    expect(User::query()->where('email', 'zeeshan.ahmed@superior.edu.pk')->exists())->toBeFalse();
+});
+
+test('an empty password keeps the invitation link flow', function () {
+    Notification::fake();
+    $department = Department::factory()->create();
+
+    Livewire::actingAs(createSuperAdmin())
+        ->test(Index::class)
+        ->call('startCreate')
+        ->set('name', 'Zeeshan Ahmed')
+        ->set('email', 'zeeshan.ahmed@superior.edu.pk')
+        ->set('department_id', (string) $department->id)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $admin = User::query()->where('email', 'zeeshan.ahmed@superior.edu.pk')->firstOrFail();
+
+    expect($admin->has_password)->toBeFalse()->and($admin->invitationStatus())->toBe('invited');
+    Notification::assertSentTo($admin, StaffInvitation::class, fn (StaffInvitation $notification) => $notification->token !== null);
+});
+
+test('a password cannot be set through the edit form', function () {
+    $department = Department::factory()->create();
+    $admin = createAdminOfficer($department);
+
+    Livewire::actingAs(createSuperAdmin())
+        ->test(Index::class)
+        ->call('startEdit', $admin->ulid)
+        ->set('password', 'SneakyPassword1')
+        ->call('save')
+        ->assertHasErrors('password');
 });

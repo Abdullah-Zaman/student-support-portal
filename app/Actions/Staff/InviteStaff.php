@@ -15,18 +15,34 @@ class InviteStaff
 {
     public const VALID_HOURS = 72;
 
-    public function handle(User $actor, User $staff, bool $resend = false): void
+    /**
+     * When $passwordSet is true the Super Admin already chose a password, so
+     * no link is created: the email only tells the person that their account
+     * exists and that a password has been set for them.
+     */
+    public function handle(User $actor, User $staff, bool $resend = false, bool $passwordSet = false): void
     {
-        $token = Str::random(64);
+        if ($passwordSet) {
+            $staff->forceFill([
+                'invitation_token_hash' => null,
+                'invited_at' => now(),
+                'invitation_expires_at' => null,
+                'invitation_accepted_at' => now(),
+            ])->save();
 
-        $staff->forceFill([
-            'invitation_token_hash' => hash('sha256', $token),
-            'invited_at' => now(),
-            'invitation_expires_at' => now()->addHours(self::VALID_HOURS),
-            'invitation_accepted_at' => null,
-        ])->save();
+            $staff->notify(new StaffInvitation(null));
+        } else {
+            $token = Str::random(64);
 
-        $staff->notify(new StaffInvitation($token));
+            $staff->forceFill([
+                'invitation_token_hash' => hash('sha256', $token),
+                'invited_at' => now(),
+                'invitation_expires_at' => now()->addHours(self::VALID_HOURS),
+                'invitation_accepted_at' => null,
+            ])->save();
+
+            $staff->notify(new StaffInvitation($token));
+        }
 
         activity()
             ->causedBy($actor)

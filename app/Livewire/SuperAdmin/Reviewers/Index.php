@@ -44,6 +44,8 @@ class Index extends Component
 
     public string $faculty_id = '';
 
+    public string $password = '';
+
     public function mount(): void
     {
         $this->authorize('viewAny', User::class);
@@ -84,7 +86,7 @@ class Index extends Component
     {
         $this->authorize('create', User::class);
 
-        $this->reset(['editing_id', 'role', 'name', 'email', 'department_id', 'faculty_id']);
+        $this->reset(['editing_id', 'role', 'name', 'email', 'department_id', 'faculty_id', 'password']);
         $this->role = RoleName::Hod->value;
         $this->resetValidation();
 
@@ -102,6 +104,7 @@ class Index extends Component
         $this->email = $reviewer->email;
         $this->department_id = (string) $reviewer->department_id;
         $this->faculty_id = (string) $reviewer->faculty_id;
+        $this->password = '';
         $this->resetValidation();
 
         $this->modal('reviewer-form')->show();
@@ -134,7 +137,10 @@ class Index extends Component
             'faculty_id' => $isHod
                 ? ['nullable']
                 : ['required', Rule::exists(Faculty::class, 'id'), $this->onlyActiveReviewerRule(RoleName::Dean, 'faculty_id', $reviewer)],
+            'password' => $reviewer === null ? ['nullable', 'string', 'min:8', 'max:255'] : ['prohibited'],
         ]);
+
+        $manualPassword = $reviewer === null && ($validated['password'] ?? '') !== '' ? $validated['password'] : null;
 
         $attributes = [
             'name' => $validated['name'],
@@ -147,8 +153,8 @@ class Index extends Component
 
         if ($reviewer === null) {
             $reviewer = User::forceCreate(array_merge($attributes, [
-                'password' => Str::random(40),
-                'has_password' => false,
+                'password' => $manualPassword ?? Str::random(40),
+                'has_password' => $manualPassword !== null,
                 'status' => UserStatus::Active,
             ]));
             $isNew = true;
@@ -168,7 +174,8 @@ class Index extends Component
         $reviewer->syncRoles([$validated['role']]);
 
         if ($isNew) {
-            app(InviteStaff::class)->handle(auth()->user(), $reviewer);
+            app(InviteStaff::class)->handle(auth()->user(), $reviewer, passwordSet: $manualPassword !== null);
+            $this->reset('password');
         }
 
         if (! $reviewer->isMailboxEligible() && SetMailboxAccess::hasAccessToClear($reviewer)) {

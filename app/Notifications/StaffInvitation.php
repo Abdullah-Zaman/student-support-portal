@@ -20,7 +20,10 @@ class StaffInvitation extends Notification implements ShouldQueue
     use Queueable;
     use RetriesQueuedDelivery;
 
-    public function __construct(public string $token) {}
+    /**
+     * A null token means the Super Admin already set a password.
+     */
+    public function __construct(public ?string $token) {}
 
     /**
      * @return array<int, string>
@@ -32,6 +35,17 @@ class StaffInvitation extends Notification implements ShouldQueue
 
     public function toMail(User $notifiable): MailMessage
     {
+        if ($this->token === null) {
+            $message = (new MailMessage)
+                ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
+                ->line(__('An account has been created for you on the SE Department Student Support Portal.'))
+                ->line(__('A password has already been set for you by the administrator. Ask them for it, then sign in with this email address. You can change it later from your security settings.'))
+                ->action(__('Sign in'), route('login'))
+                ->line(__('You can also sign in with "Continue with Google" using this email address.'));
+
+            return BrandedMailMessage::finalize($message, __('Sign in'));
+        }
+
         $message = (new MailMessage)
             ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
             ->line(__('You have been invited to the SE Department Student Support Portal.'))
