@@ -131,6 +131,43 @@ test('a manual password is set directly and the invitation email only says one w
     });
 });
 
+test('a staff member created with a manual password is verified so they can sign in', function () {
+    Notification::fake();
+    $department = Department::factory()->create();
+
+    Livewire::actingAs(createSuperAdmin())
+        ->test(Index::class)
+        ->call('startCreate')
+        ->set('name', 'Zeeshan Ahmed')
+        ->set('email', 'zeeshan.ahmed@superior.edu.pk')
+        ->set('department_id', (string) $department->id)
+        ->set('password', 'ChosenSecret99')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $admin = User::query()->where('email', 'zeeshan.ahmed@superior.edu.pk')->firstOrFail();
+
+    expect($admin->email_verified_at)->not->toBeNull();
+
+    $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk();
+});
+
+test('a staff member invited by link stays unverified until the invitation is accepted', function () {
+    Notification::fake();
+    $department = Department::factory()->create();
+
+    Livewire::actingAs(createSuperAdmin())
+        ->test(Index::class)
+        ->call('startCreate')
+        ->set('name', 'Zeeshan Ahmed')
+        ->set('email', 'zeeshan.ahmed@superior.edu.pk')
+        ->set('department_id', (string) $department->id)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(User::query()->where('email', 'zeeshan.ahmed@superior.edu.pk')->firstOrFail()->email_verified_at)->toBeNull();
+});
+
 test('a manual admin officer password must have at least 8 characters', function () {
     $department = Department::factory()->create();
 

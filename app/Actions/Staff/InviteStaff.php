@@ -28,6 +28,7 @@ class InviteStaff
                 'invited_at' => now(),
                 'invitation_expires_at' => null,
                 'invitation_accepted_at' => now(),
+                'email_verified_at' => $staff->email_verified_at ?? now(),
             ])->save();
 
             $staff->notify(new StaffInvitation(null));
