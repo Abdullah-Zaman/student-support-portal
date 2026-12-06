@@ -1,8 +1,9 @@
 {{--
     Recipient picker (Alpine state entangled with a Livewire array property
     named by $model). Used for To and Cc: $otherModel is the other list, so
-    both together stay within the limit. The server still validates and
-    authorizes every recipient.
+    both together stay within the limit. Choices are made from a grouped
+    dropdown (Staff, then one group per office) and shown as chips. The
+    server still validates and authorizes every recipient.
 --}}
 @props([
     'model',
@@ -37,17 +38,11 @@
         other: $wire.$entangle(@js($otherModel)),
         labels: @js($labels),
         max: {{ $maxRecipients }},
-        open: null,
-            get total() { return this.selected.length + this.other.length },
+        get total() { return this.selected.length + this.other.length },
         get atLimit() { return this.total >= this.max },
-        isLocked(value) { return this.atLimit && ! this.selected.includes(value) },
+        unavailable(value) { return this.atLimit || this.selected.includes(value) || this.other.includes(value) },
+        add(value) { if (value && ! this.unavailable(value)) { this.selected = [...this.selected, value] } },
         remove(value) { this.selected = this.selected.filter((item) => item !== value) },
-        selectAll(values) {
-            const next = [...this.selected]
-            values.forEach((value) => { if (! next.includes(value) && next.length + this.other.length < this.max) { next.push(value) } })
-            this.selected = next
-        },
-        clear(values) { this.selected = this.selected.filter((item) => ! values.includes(item)) },
     }"
     class="flex flex-col gap-4"
     data-test="{{ $prefix }}-recipients"
@@ -60,73 +55,45 @@
         <span class="text-[13px] font-semibold text-ink-soft tabular-nums" data-test="{{ $prefix }}-counter" x-text="`${total} of ${max} selected`">{{ __('0 of :max selected', ['max' => $maxRecipients]) }}</span>
     </div>
 
-    @if ($staffTargets->isNotEmpty())
-        <fieldset class="m-0 flex min-w-0 flex-col gap-1 border-0 p-0" data-test="{{ $prefix }}-staff">
-            <legend class="mb-1 p-0 text-xs font-semibold tracking-[0.06em] text-subtle uppercase">{{ __('Staff') }}</legend>
-            @foreach ($staffTargets as $target)
-                <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm text-ink-soft hover:bg-[#FAF8F9]" :class="isLocked(@js($target['value'])) && 'cursor-not-allowed opacity-50'">
-                    <input type="checkbox" value="{{ $target['value'] }}" x-model="selected" :disabled="isLocked(@js($target['value']))" class="size-5 shrink-0 rounded border-border-input accent-plum" />
-                    <span>{{ $target['label'] }}</span>
-                </label>
-            @endforeach
-        </fieldset>
-    @endif
+    <flux:select
+        x-on:change="add($event.target.value); $event.target.value = ''"
+        :placeholder="__('Add a recipient…')"
+        :aria-label="__('Add a recipient')"
+        data-test="{{ $prefix }}-select"
+    >
+        @if ($staffTargets->isNotEmpty())
+            <flux:select.group :label="__('Staff')" data-test="{{ $prefix }}-staff">
+                @foreach ($staffTargets as $target)
+                    <flux:select.option :value="$target['value']" x-bind:disabled="unavailable('{{ $target['value'] }}')">{{ $target['label'] }}</flux:select.option>
+                @endforeach
+            </flux:select.group>
+        @endif
 
-    @if ($offices->isNotEmpty())
-        <div class="flex min-w-0 flex-col gap-2" data-test="{{ $prefix }}-offices">
-            <span class="text-xs font-semibold tracking-[0.06em] text-subtle uppercase">{{ __('Offices') }}</span>
+        @foreach ($offices->filter(fn ($office) => $office->contacts->isNotEmpty()) as $office)
+            <flux:select.group :label="$office->name" data-test="{{ $prefix }}-office">
+                @foreach ($office->contacts as $contact)
+                    @php
+                        $contactLabel = $contact->name.($contact->designation ? ' · '.$contact->designation : '').' ('.$contact->email.')';
+                    @endphp
+                    <flux:select.option :value="'contact:'.$contact->id" x-bind:disabled="unavailable('contact:{{ $contact->id }}')">{{ $contactLabel }}</flux:select.option>
+                @endforeach
+            </flux:select.group>
+        @endforeach
+    </flux:select>
 
-            @foreach ($offices as $office)
-                @php
-                    $contactValues = $office->contacts->map(fn ($contact) => 'contact:'.$contact->id)->values();
-                @endphp
+    <p class="m-0 text-[13px] text-muted" x-show="atLimit" x-cloak>{{ __('You have reached the limit of :max recipients.', ['max' => $maxRecipients]) }}</p>
 
-                @if ($office->contacts->isEmpty())
-                    <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border-soft bg-[#FAF8F9] px-3 py-2 text-muted" data-test="{{ $prefix }}-office-empty">
-                        <span class="min-w-0 text-sm font-medium break-words">{{ $office->name }}</span>
-                        <span class="flex flex-wrap items-center gap-x-3 text-[13px]">
-                            {{ __('No contact added') }}
-                            @if ($isAdminOfficer)
-                                <a href="{{ route('admin.offices.index') }}" wire:navigate class="font-semibold">{{ __('Manage offices') }}</a>
-                            @endif
-                        </span>
-                    </div>
-                @else
-                    <div class="rounded-lg border border-border-soft" data-test="{{ $prefix }}-office">
-                        <button
-                            type="button"
-                            class="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left"
-                            x-on:click="open = open === {{ $office->id }} ? null : {{ $office->id }}"
-                            x-bind:aria-expanded="open === {{ $office->id }}"
-                        >
-                            <span class="min-w-0 text-sm font-semibold break-words text-ink">{{ $office->name }}</span>
-                            <span class="flex shrink-0 items-center gap-2 text-[13px] text-muted">
-                                {{ trans_choice('{1} :count contact|[2,*] :count contacts', $office->contacts->count()) }}
-                                <flux:icon icon="chevron-down" variant="micro" class="size-4 transition" x-bind:class="open === {{ $office->id }} && 'rotate-180'" />
-                            </span>
-                        </button>
-
-                        <div x-show="open === {{ $office->id }}" x-cloak class="flex flex-col gap-1 border-t border-border-soft px-2 py-2">
-                            <div class="flex flex-wrap gap-2 px-1 pb-1">
-                                <button type="button" class="min-h-11 rounded-lg border border-border-input px-3 text-[13px] font-semibold text-plum-dark" x-on:click="selectAll(@js($contactValues))">{{ __('Select all') }}</button>
-                                <button type="button" class="min-h-11 rounded-lg border border-border-input px-3 text-[13px] font-semibold text-plum-dark" x-on:click="clear(@js($contactValues))">{{ __('Clear') }}</button>
-                            </div>
-
-                            @foreach ($office->contacts as $contact)
-                                <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg px-2 py-2 hover:bg-[#FAF8F9]" :class="isLocked('contact:{{ $contact->id }}') && 'cursor-not-allowed opacity-50'">
-                                    <input type="checkbox" value="contact:{{ $contact->id }}" x-model="selected" :disabled="isLocked('contact:{{ $contact->id }}')" class="mt-0.5 size-5 shrink-0 rounded border-border-input accent-plum" />
-                                    <span class="flex min-w-0 flex-col text-sm">
-                                        <span class="font-semibold text-ink-soft">{{ $contact->name }}@if ($contact->designation) <span class="font-normal text-muted">&middot; {{ $contact->designation }}</span>@endif</span>
-                                        <span class="text-[13px] break-all text-muted">{{ $contact->email }}</span>
-                                    </span>
-                                </label>
-                            @endforeach
-                        </div>
-                    </div>
+    @foreach ($offices->filter(fn ($office) => $office->contacts->isEmpty()) as $office)
+        <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border-soft bg-[#FAF8F9] px-3 py-2 text-muted" data-test="{{ $prefix }}-office-empty">
+            <span class="min-w-0 text-sm font-medium break-words">{{ $office->name }}</span>
+            <span class="flex flex-wrap items-center gap-x-3 text-[13px]">
+                {{ __('No contact added') }}
+                @if ($isAdminOfficer)
+                    <a href="{{ route('admin.offices.index') }}" wire:navigate class="font-semibold">{{ __('Manage offices') }}</a>
                 @endif
-            @endforeach
+            </span>
         </div>
-    @endif
+    @endforeach
 
     <div class="flex flex-col gap-2" data-test="{{ $prefix }}-selected">
         <span class="text-xs font-semibold tracking-[0.06em] text-subtle uppercase">{{ __('Selected') }}</span>

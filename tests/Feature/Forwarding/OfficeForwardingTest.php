@@ -164,7 +164,9 @@ test('the picker lists each office contact and hands the chips their name and of
 
     Livewire::actingAs($s['admin'])
         ->test(AdminShow::class, ['application' => $s['application']])
-        ->assertSee('1 contact')
+        ->assertSeeHtml('label="Staff"')
+        ->assertSeeHtml('label="Accounts"')
+        ->assertSee('Ali Raza')
         ->assertSee('ali@superior.edu.pk')
         ->assertSeeHtml('value="'.$value.'"')
         ->assertSeeHtml(str_replace('"', '\\u0022', '"'.$value.'":{"name":"Ali Raza","office":"Accounts"}'))
